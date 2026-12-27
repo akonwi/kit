@@ -18,7 +18,7 @@ public struct ServerSettings: Equatable, Sendable {
     /// Whether sessions discover Claude Code configuration, such as a
     /// project's `.claude/commands`.
     public var readClaudeConfigs = true
-    /// Whether conversations with MCP namespaces are offered `mcp_run`,
+    /// Whether conversations with MCP namespaces are offered `codemode`,
     /// which runs a JavaScript program across them. The server reports it
     /// only while it's off.
     public var mcpCodeMode = true

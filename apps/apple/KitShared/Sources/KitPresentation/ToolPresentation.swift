@@ -166,7 +166,7 @@ public struct ToolPresentation {
         case "show_image": return "Show image"
         case "open_url": return "Open URL"
         case "inspect_image": return "Inspect image"
-        case ProgramRunPresentation.toolName: return "Codemode"
+        case ProgramRunPresentation.toolName, ProgramRunPresentation.legacyToolName: return "Codemode"
         case "subagent_inbox": return "Check inbox"
         case "subagent_send": return "Message sibling"
         case "subagent_post": return "Message agent"
@@ -224,7 +224,7 @@ public struct ToolPresentation {
         case "show_image": return text("path") ?? text("caption")
         case "open_url": return text("url")
         case "inspect_image": return text("path")
-        case ProgramRunPresentation.toolName: return programRun?.chip(servers: servers)
+        case ProgramRunPresentation.toolName, ProgramRunPresentation.legacyToolName: return programRun?.chip(servers: servers)
         default:
             if Self.interactionTools.contains(kind) { return text("title").map(Self.oneLine) }
             if let plugin = pluginTool { return plugin.plugin }
@@ -302,7 +302,7 @@ public struct ToolPresentation {
 
     /// The program run the call is, if it is one.
     public var programRun: ProgramRunPresentation? {
-        kind == ProgramRunPresentation.toolName ? ProgramRunPresentation(tool) : nil
+        ProgramRunPresentation.matches(kind) ? ProgramRunPresentation(tool) : nil
     }
 
     /// Whether the call sent a plain message to the parent or a subagent,

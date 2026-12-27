@@ -213,7 +213,7 @@ test fn show_output() Void!Str {
     },
     Case{
       name: "a running program shows only its program",
-      call: read("mcp_run", program),
+      call: read("codemode", program),
       result: tool_presentation::Result{
         succeeded: false,
         text: "storage.list_buckets()\n",
@@ -233,7 +233,7 @@ test fn show_output() Void!Str {
     },
     Case{
       name: "a finished program shows its answer",
-      call: read("mcp_run", program),
+      call: read("codemode", program),
       result: finished(
         "logs",
         "{{\"outcome\":\"answered\",\"calls\":[{{\"namespace\":\"storage\",\"tool\":\"list_buckets\",\"args\":{{}},\"ok\":true,\"bytes\":3621}},{{\"namespace\":\"team-directory\",\"tool\":\"get_team\",\"args\":{{\"id\":\"t1\"}},\"ok\":false,\"bytes\":0}},{{\"namespace\":\"storage\",\"tool\":\"list_buckets\",\"args\":null,\"args_bytes\":5025,\"ok\":true,\"bytes\":512}}],\"remote_bytes\":4133}}",

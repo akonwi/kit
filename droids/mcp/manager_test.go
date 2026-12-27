@@ -147,6 +147,9 @@ func TestManagerValidationAndNamespaceNames(t *testing.T) {
 	if got, err := namespaceToolName("GitHub Enterprise"); err != nil || got != "github_enterprise" {
 		t.Fatalf("namespaceToolName = %q, %v", got, err)
 	}
+	if got, err := namespaceToolName("mcp__github"); err != nil || got != "mcp__github" {
+		t.Fatalf("namespaceToolName(mcp__github) = %q, %v", got, err)
+	}
 	if _, err := namespaceToolName("mcp_github"); err == nil || !strings.Contains(err.Error(), "reserved tool prefix") {
 		t.Fatalf("reserved mcp_ prefix error = %v", err)
 	}

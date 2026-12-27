@@ -12,7 +12,7 @@ server's settings, not its own.
 | Model overrides | `modelOverrides` | per-model context windows; see [model overrides](model-overrides.md) |
 | Prompt cache retention | `promptCacheRetention` | `short` or `long`; see [prompt caching](prompt-caching.md) |
 | Claude Code configuration | `readClaudeConfigs` | whether to read `.claude/commands`; see [prompt commands](prompt-commands.md) |
-| MCP code mode | `mcp.codeMode` | whether sessions with MCP servers get `mcp_run`; see [MCP code mode](mcp-code-mode.md) |
+| MCP code mode | `mcp.codeMode` | whether sessions with MCP servers get `codemode`; see [MCP code mode](mcp-code-mode.md) |
 
 The server reads its settings each time it uses one, so a change needs no
 restart. The default model applies to the next new session,

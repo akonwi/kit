@@ -33,6 +33,23 @@ func TestAnthropicExtraUsageIsUsageLimit(t *testing.T) {
 	}
 }
 
+func TestAnthropicRateLimitSummary(t *testing.T) {
+	if got := anthropicRateLimitSummary(nil); got != "" {
+		t.Fatalf("nil header summary = %q, want empty", got)
+	}
+	header := http.Header{}
+	header.Set("Anthropic-Ratelimit-Unified-Status", "allowed")
+	header.Set("Anthropic-Ratelimit-Unified-Representative-Claim", "seven_day")
+	header.Set("Anthropic-Ratelimit-Unified-7d-Utilization", "0.56")
+	header.Set("Anthropic-Ratelimit-Unified-Overage-Status", "rejected")
+	header.Set("Retry-After", "120")
+	header.Set("Content-Type", "application/json")
+	want := "unified-status=allowed unified-representative-claim=seven_day unified-overage-status=rejected unified-7d-utilization=0.56 retry-after=120"
+	if got := anthropicRateLimitSummary(header); got != want {
+		t.Fatalf("summary = %q, want %q", got, want)
+	}
+}
+
 func TestAnthropicStreamErrorPreservesRequestID(t *testing.T) {
 	const body = `{"type":"error","error":{"type":"invalid_request_error","message":"You're out of extra usage."}}`
 	for _, tc := range []struct {

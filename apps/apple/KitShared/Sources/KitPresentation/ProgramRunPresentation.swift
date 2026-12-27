@@ -2,10 +2,16 @@ import Foundation
 import KitClient
 
 /// A JavaScript program run across a session's MCP servers, from the
-/// `mcp_run` tool's arguments and details (ADR 0094).
+/// `codemode` tool's arguments and details (ADR 0094).
 public struct ProgramRunPresentation: Sendable {
     /// The tool that runs a program.
-    public static let toolName = "mcp_run"
+    public static let toolName = "codemode"
+    /// The tool's name before it was renamed; persisted runs still use it.
+    public static let legacyToolName = "mcp_run"
+    /// Whether a tool call named `name` is a program run.
+    public static func matches(_ name: String) -> Bool {
+        name == toolName || name == legacyToolName
+    }
 
     /// One remote call the program made.
     public struct Call: Equatable, Sendable {

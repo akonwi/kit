@@ -60,7 +60,7 @@ type RuntimeBundle struct {
 	// configured. The owning session runtime closes it; subagents of that session
 	// borrow its tools and must not close it.
 	MCP *mcp.Manager
-	// MCPRun is the mcp_run tool over MCP's namespaces when code mode is on,
+	// MCPRun is the codemode tool over MCP's namespaces when code mode is on,
 	// and otherwise nil. It is in Tools too, and subagents borrow it with
 	// the namespace tools.
 	MCPRun droids.AnyTool
@@ -116,7 +116,7 @@ type RuntimeBundleOptions struct {
 	MCPLauncher MCPLauncher
 	// MCPCodeMode reports the mcp.codeMode setting when a bundle is built.
 	// When it is on and the session has MCP namespaces, the bundle offers
-	// the mcp_run tool. Nil means off.
+	// the codemode tool. Nil means off.
 	MCPCodeMode func() bool
 }
 

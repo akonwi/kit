@@ -49,7 +49,7 @@ type Settings struct {
 	// that the daemon accepts in Origin headers in addition to its own host.
 	ServerAllowedOrigins []string
 	// MCPCodeMode is mcp.codeMode: whether conversations with MCP namespaces
-	// get the mcp_run tool, which runs JavaScript programs across them. It
+	// get the codemode tool, which runs JavaScript programs across them. It
 	// defaults to true.
 	MCPCodeMode bool
 	// MCPResourceReactions is mcp.resourceReactions. It defaults to true.

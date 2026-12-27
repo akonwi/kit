@@ -15,8 +15,10 @@ let middle_dot = "·"
 
 let ellipsis = "…"
 
-// The tool that runs a JavaScript program across the session's MCP servers.
-let mcp_run = "mcp_run"
+// The tool that runs a JavaScript program across the session's MCP servers,
+// and the name it had before it was renamed, which persisted runs still use.
+let codemode = "codemode"
+let legacy_codemode = "mcp_run"
 
 let max_argument_summary_length = 80
 
@@ -246,7 +248,7 @@ fn present(call: Call, result: Result, servers: [Str]) Presentation {
   let server = mcp_server(call.name, servers)
   match {
     server != "" => present_mcp(call, arguments, server),
-    call.name == mcp_run => present_mcp_run(arguments, result, servers),
+    call.name == codemode or call.name == legacy_codemode => present_mcp_run(arguments, result, servers),
     _ => {
       mut presentation = present_tool(call, arguments, path, result)
       presentation.path = path

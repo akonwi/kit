@@ -1,6 +1,6 @@
 // Package codemode runs JavaScript programs that call the read-only tools of
 // a conversation's MCP namespaces, and offers them to the model as the
-// mcp_run tool (ADR 0094).
+// codemode tool (ADR 0094).
 package codemode
 
 import (
@@ -95,7 +95,7 @@ type Call struct {
 // records of a run stay small whatever its programs send.
 const maxRecordedArgs = 4 << 10
 
-// Details are persisted with an mcp_run result for the UI and for assessing
+// Details are persisted with a codemode result for the UI and for assessing
 // code mode. They do not keep results.
 type Details struct {
 	Outcome Outcome `json:"outcome"`
