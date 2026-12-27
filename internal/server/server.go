@@ -47,6 +47,7 @@ import (
 	"github.com/akonwi/kit/internal/storage"
 	"github.com/akonwi/kit/internal/subagent"
 	"github.com/akonwi/kit/internal/systemprompt"
+	"github.com/akonwi/kit/internal/terminal"
 	"github.com/akonwi/kit/internal/version"
 	"github.com/akonwi/kit/internal/workingdiff"
 	"github.com/akonwi/kit/internal/workspace"
@@ -531,6 +532,8 @@ func Run(ctx context.Context, options RunOptions) error {
 	stop := make(chan struct{}, 1)
 	streamShutdown, endStreams := context.WithCancel(context.Background())
 	defer endStreams()
+	terminals := terminal.NewManager(0)
+	defer terminals.CloseAll(context.Background())
 	handler := newHandler(localHandlerOptions{
 		providerAccess: &providerAccess{logins: logins, store: credentialStore, sources: credentialSources, configured: providerAvailability, resetModels: resetProviderModels},
 		settingsAccess: &settingsAccess{store: settingsStore, models: providers, defaults: defaults},
@@ -550,6 +553,7 @@ func Run(ctx context.Context, options RunOptions) error {
 			logger: logger,
 		},
 		attachments: runtimeAttachmentService{manager: sessionManager, store: attachmentStore},
+		terminals:   terminals,
 		videos:      runtimeAttachmentService{manager: sessionManager, store: videoStore},
 		providers:   providerAvailability,
 		activity:    sessionManager.ActivityCount, stopIfIdle: sessionManager.StopIfIdle,
@@ -653,6 +657,7 @@ type localHandlerOptions struct {
 	store       *storage.Store
 	sessions    sessionService
 	attachments attachmentService
+	terminals   *terminal.Manager
 	videos      runtimeAttachmentService
 	providers   func(context.Context) []string
 	// providerAccess serves provider credentials and logins; nil omits them.
@@ -738,6 +743,9 @@ func newHandler(options localHandlerOptions) http.Handler {
 	}
 	if options.attachments != nil {
 		registerAttachmentRoutes(mux, options.attachments)
+	}
+	if options.terminals != nil {
+		registerTerminalRoutes(mux, options.terminals)
 	}
 	if options.videos.store != nil {
 		registerVideoRoutes(mux, options.videos)
