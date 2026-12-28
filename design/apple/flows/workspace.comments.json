@@ -1,0 +1,19 @@
+{
+ "comments": [
+  {
+   "id": "cpx3s",
+   "on": "n26o",
+   "board": "n1w8",
+   "at": [242, 6],
+   "thread": [
+    {"by": "person", "at": "2026-12-28T23:37:18Z", "text": "this should be a toast pill"},
+    {
+     "by": "Kit",
+     "at": "2026-12-28T23:38:01Z",
+     "text": "Done: it's Mica's IOSToast now, warn tone with the retry glyph and Retry now as its action, centred above the composer. Same on the Files phone. The board text and docs/specs/apple/workspace.md say toast too."
+    }
+   ],
+   "addressed": true
+  }
+ ]
+}

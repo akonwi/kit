@@ -150,13 +150,14 @@ first.
 
 - When the stream drops, every tab keeps what it showed: the transcript, the
   open file, the diff and the notes.
-- A line above the composer reads "Reconnecting to *server*…" with Retry
-  now. The app retries on its own, waiting longer each time, up to 15
-  seconds between tries.
+- A warning toast pill above the composer reads "Reconnecting to
+  *server*…" with Retry now, on every tab that has the composer. It stays
+  until the stream returns. The app retries on its own, waiting longer each
+  time, up to 15 seconds between tries.
 - You can keep typing. Send, answers to questions and session actions wait
   for the connection, and the session menu says why ("Reconnect to
   compact").
-- When the stream returns, the line goes, the transcript catches up with what
+- When the stream returns, the toast goes, the transcript catches up with what
   ran meanwhile, and the draft is still there to send.
 - When retrying can't help, because the session is gone, the iPhone is no
   longer paired, or the server and app don't match, the session gives way to

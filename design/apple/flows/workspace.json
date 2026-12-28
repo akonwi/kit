@@ -6757,7 +6757,7 @@
        "id": "n1wc",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "When the stream drops, every tab keeps what it showed: the transcript, the open file, the diff and the notes. A line above the composer says the app is reconnecting. It retries on its own, waiting longer each time up to 15 seconds, and offers Retry now. You can keep typing, but Send, answers to questions and session actions wait for the connection, and the session menu says so (“Reconnect to compact”). When the stream returns, the line goes, the transcript catches up with what ran meanwhile, and the draft is still there to send. If retrying can't help, because the session is gone, the iPhone is no longer paired, or the server and app don't match, the session gives way to the reason and what fixes it."
+       "text": "When the stream drops, every tab keeps what it showed: the transcript, the open file, the diff and the notes. A warning toast above the composer says the app is reconnecting and offers Retry now; it stays until the stream returns. The app retries on its own, waiting longer each time up to 15 seconds. You can keep typing, but Send, answers to questions and session actions wait for the connection, and the session menu says so (“Reconnect to compact”). When the stream returns, the toast goes, the transcript catches up with what ran meanwhile, and the draft is still there to send. If retrying can't help, because the session is gone, the iPhone is no longer paired, or the server and app don't match, the session gives way to the reason and what fixes it."
       }
      ],
      "name": "Heading",
@@ -6782,24 +6782,23 @@
          "children": [
           {
            "id": "n26o",
+           "name": "Reconnecting",
            "children": [
-            {"id": "n26p", "icon": "arrow-clockwise", "name": "Spin", "style": {"color": "$color-warn", "size": 14}},
             {
-             "id": "n26q",
-             "name": "T",
-             "style": {"color": "$color-text-muted", "grow": 1, "size": 14, "truncate": "end"},
-             "text": "Reconnecting to This Mac…"
-            },
-            {
-             "id": "n26r",
-             "name": "Retry",
-             "style": {"color": "$color-accent", "size": 14, "weight": 500},
-             "text": "Retry now"
+             "id": "n26t",
+             "component": "IOSToast",
+             "name": "Toast",
+             "props": {
+              "action": "Retry now",
+              "glyph": "arrow-clockwise",
+              "lead": "glyph",
+              "message": "Reconnecting to This Mac…",
+              "tone": "warn"
+             }
             }
            ],
            "fills": "bottom",
-           "name": "Status",
-           "style": {"align": "center", "gap": 8, "height": 30, "layout": "row", "padding": [0, 8], "width": "full"}
+           "style": {"justify": "center", "layout": "row", "width": "full"}
           },
           {
            "id": "n1wh",
@@ -7005,24 +7004,23 @@
          "children": [
           {
            "id": "n26k",
+           "name": "Reconnecting",
            "children": [
-            {"id": "n26l", "icon": "arrow-clockwise", "name": "Spin", "style": {"color": "$color-warn", "size": 14}},
             {
-             "id": "n26m",
-             "name": "T",
-             "style": {"color": "$color-text-muted", "grow": 1, "size": 14, "truncate": "end"},
-             "text": "Reconnecting to This Mac…"
-            },
-            {
-             "id": "n26n",
-             "name": "Retry",
-             "style": {"color": "$color-accent", "size": 14, "weight": 500},
-             "text": "Retry now"
+             "id": "n26u",
+             "component": "IOSToast",
+             "name": "Toast",
+             "props": {
+              "action": "Retry now",
+              "glyph": "arrow-clockwise",
+              "lead": "glyph",
+              "message": "Reconnecting to This Mac…",
+              "tone": "warn"
+             }
             }
            ],
            "fills": "bottom",
-           "name": "Status",
-           "style": {"align": "center", "gap": 8, "height": 30, "layout": "row", "padding": [0, 8], "width": "full"}
+           "style": {"justify": "center", "layout": "row", "width": "full"}
           },
           {
            "id": "n1xc",
