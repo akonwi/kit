@@ -9,17 +9,8 @@
  "components": {
   "PaneTab": {
    "name": "PaneTab",
-   "props": {"glyph": "chat-circle", "label": "Agent", "state": "rest"},
+   "props": {"glyph": "chat-circle", "label": "Agent", "state": "rest", "hover": "no", "mark": "none"},
    "choices": {"state": ["rest", "selected", "focused"]},
-   "children": [
-    {"icon": "{glyph}", "name": "Glyph", "style": {"color": "$color-text-muted", "size": 14}},
-    {
-     "name": "Label",
-     "slot": "label",
-     "style": {"color": "$color-text-muted", "font": "$font-body", "size": "$text-sm", "weight": 500},
-     "text": "Agent"
-    }
-   ],
    "style": {
     "align": "center",
     "gap": 6,
@@ -28,6 +19,31 @@
     "padding": [0, 12, 0, 10],
     "radius": "$radius-full"
    },
+   "children": [
+    {"icon": "{glyph}", "name": "Glyph", "style": {"color": "$color-text-muted", "size": 14}},
+    {
+     "id": "n1t4",
+     "component": "MacSpinner",
+     "name": "Spinner",
+     "props": {"size": "small"},
+     "style": {"margin": [0, 1]}
+    },
+    {"id": "n1t5", "icon": "warning-circle", "name": "Failed", "style": {"color": "$color-danger", "size": 14}},
+    {"id": "n1t6", "icon": "timer", "name": "Timed out", "style": {"color": "$color-danger", "size": 14}},
+    {"id": "n1t7", "icon": "prohibit", "name": "Stopped", "style": {"color": "$color-warn", "size": 14}},
+    {"id": "n1t8", "icon": "x", "name": "Close", "style": {"color": "$color-text-muted", "size": 12, "margin": [0, 1]}},
+    {
+     "name": "Label",
+     "slot": "label",
+     "style": {"color": "$color-text-muted", "font": "$font-body", "size": "$text-sm", "weight": 500},
+     "text": "Agent"
+    },
+    {
+     "id": "n1t3",
+     "name": "Waiting",
+     "style": {"fill": "$color-warn", "height": 7, "radius": "$radius-full", "width": 7}
+    }
+   ],
    "variants": [
     {
      "parts": {"Glyph": {"color": "$color-text"}, "Label": {"color": "$color-text", "weight": 600}},
@@ -38,7 +54,78 @@
      "parts": {"Glyph": {"color": "$color-accent"}, "Label": {"color": "$color-accent", "weight": 600}},
      "style": {"fill": "$color-accent/14"},
      "when": {"state": "focused"}
-    }
+    },
+    {
+     "when": {"mark": "none"},
+     "parts": {
+      "Failed": {"hidden": true},
+      "Spinner": {"hidden": true},
+      "Stopped": {"hidden": true},
+      "Timed out": {"hidden": true},
+      "Waiting": {"hidden": true}
+     }
+    },
+    {"when": {"hover": "no"}, "parts": {"Close": {"hidden": true}}},
+    {
+     "when": {"mark": "running"},
+     "parts": {
+      "Failed": {"hidden": true},
+      "Glyph": {"hidden": true},
+      "Stopped": {"hidden": true},
+      "Timed out": {"hidden": true},
+      "Waiting": {"hidden": true}
+     }
+    },
+    {
+     "when": {"mark": "failed"},
+     "parts": {
+      "Glyph": {"hidden": true},
+      "Spinner": {"hidden": true},
+      "Stopped": {"hidden": true},
+      "Timed out": {"hidden": true},
+      "Waiting": {"hidden": true}
+     }
+    },
+    {
+     "when": {"mark": "stopped"},
+     "parts": {
+      "Failed": {"hidden": true},
+      "Glyph": {"hidden": true},
+      "Spinner": {"hidden": true},
+      "Timed out": {"hidden": true},
+      "Waiting": {"hidden": true}
+     }
+    },
+    {
+     "when": {"mark": "timed-out"},
+     "parts": {
+      "Failed": {"hidden": true},
+      "Glyph": {"hidden": true},
+      "Spinner": {"hidden": true},
+      "Stopped": {"hidden": true},
+      "Waiting": {"hidden": true}
+     }
+    },
+    {
+     "when": {"mark": "waiting"},
+     "parts": {
+      "Failed": {"hidden": true},
+      "Spinner": {"hidden": true},
+      "Stopped": {"hidden": true},
+      "Timed out": {"hidden": true}
+     }
+    },
+    {
+     "when": {"hover": "yes"},
+     "parts": {
+      "Failed": {"hidden": true},
+      "Glyph": {"hidden": true},
+      "Spinner": {"hidden": true},
+      "Stopped": {"hidden": true},
+      "Timed out": {"hidden": true}
+     }
+    },
+    {"when": {"hover": "yes", "state": "rest"}, "style": {"fill": "$color-text/6"}}
    ]
   },
   "ToolRow": {
