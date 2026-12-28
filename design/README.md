@@ -16,7 +16,13 @@ project holds its tokens, components and boards.
 
 | Page | What it holds |
 |---|---|
+| `apple/mica-forward` | The accepted design for the Mac and iPhone apps ([ADR 0103](../docs/adrs/0103-draw-the-apple-apps-with-mica-components.md)). |
 | `archive/*` | Earlier token and component experiments, kept for reference. Not the current system. |
+
+`apple/mica-forward` builds on the Vellum project **Mica**, its foundations
+and its Mac and iOS components, so a library needs Mica to draw it. The export
+refers to Mica's own export in a Vellum checkout beside this one,
+`../vellum/projects/mica`. `icons-mica/` holds Mica's icons for these boards.
 
 ## References
 

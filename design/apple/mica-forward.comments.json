@@ -1,0 +1,22 @@
+{
+ "comments": [
+  {
+   "id": "cizux",
+   "on": "n16",
+   "at": [150, 27],
+   "thread": [
+    {
+     "by": "person",
+     "at": "2026-12-28T21:47:37Z",
+     "text": "this board is redunant to the first one since the only difference is which pane is focused. delete it"
+    },
+    {
+     "by": "Kit",
+     "at": "2026-12-28T21:47:45Z",
+     "text": "Deleted. Mac 1 already shows the accent border and capsule on the focused Agent tile. The boards after it are renumbered (Sidebar collapsed is now Mac 3, Tool calls Mac 4, Expanded tool call Mac 5, Overlays Mac 6), and the summary and descriptions point at the new numbers."
+    }
+   ],
+   "addressed": true
+  }
+ ]
+}
