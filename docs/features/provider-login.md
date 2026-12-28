@@ -1,11 +1,14 @@
 # Provider login
 
 The Kit server calls model providers, so it holds their credentials, in
-`$KIT_HOME/auth.json` of the server's Kit home. Clients log the server in
-through the session API. The server runs each login and stores the
-credential; no client writes credentials or reads the credential file. This
-works the same for a server on this machine, another Kit home, or a server
-attached by URL.
+`$KIT_HOME/auth.json` of the server's Kit home. A channel-bound development
+build's own home uses `~/.local/state/kit/credentials/auth.json` instead,
+which every channel shares
+([ADR 0102](../adrs/0102-share-credentials-among-development-homes.md)).
+Clients log the server in through the session API. The server runs each
+login and stores the credential; no client writes credentials or reads the
+credential file. This works the same for a server on this machine, another
+Kit home, or a server attached by URL.
 
 ## Providers and methods
 

@@ -6,7 +6,10 @@ for development and tests when production state must not be read or mutated. A
 build bound to a channel with `--define channel=NAME` defaults to
 `~/.local/state/kit/NAME/home` instead and ignores `KIT_HOME`
 ([ADR 0047](docs/adrs/0047-give-development-builds-an-isolated-kit-home.md));
-set `KIT_DEV_HOME` when a run of such a build needs a particular home. Agent
+set `KIT_DEV_HOME` when a run of such a build needs a particular home. A
+channel's own home keeps provider and MCP credentials in
+`~/.local/state/kit/credentials`, shared by every channel
+([ADR 0102](docs/adrs/0102-share-credentials-among-development-homes.md)). Agent
 shells inherit `KIT_HOME=~/.kit` from the server they run under, so an unbound
 build run from one uses production state unless the run sets `KIT_HOME`.
 

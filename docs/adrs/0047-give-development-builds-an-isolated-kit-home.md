@@ -88,7 +88,9 @@ restoration also stay separate.
   forgetting one variable: `~/.kit` is not its default at all.
 - Two builds that need separate state take different channels instead of racing
   for `~/.kit`.
-- Credentials and themes saved in a channel's home persist across rebuilds, so
+- Themes saved in a channel's home persist across rebuilds, and a channel's
+  own home keeps its credentials in a directory every channel shares
+  ([ADR 0102](./0102-share-credentials-among-development-homes.md)), so
   isolation does not mean reauthenticating every time.
 - Naming a channel is the only act that opts a build into isolated state, and it
   is a build-time choice made deliberately. A production release names nothing

@@ -21,6 +21,8 @@ credential deleted by logout.
 
 Kit stores provider credentials in
 `~/.kit/auth.json` (or `KIT_HOME/auth.json`). `internal/auth` owns this file.
+A channel's own development home uses a credential directory shared by every
+channel instead ([ADR 0102](./0102-share-credentials-among-development-homes.md)).
 It is machine-managed secret state, not a general settings surface.
 
 The document is a provider-keyed JSON object. Existing installations

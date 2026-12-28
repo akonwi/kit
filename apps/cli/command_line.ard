@@ -1149,8 +1149,28 @@ private fn version_command() &mut cobra::Command {
     if isolated {
       write(command.OutOrStdout(), "home: {line}\n")
     }
+    // So are credentials kept outside the home, which other homes share.
+    let credentials = shared_credentials()
+    if credentials != "" {
+      write(command.OutOrStdout(), "credentials: {credentials}\n")
+    }
   }
   command
+}
+
+// The directory of the home's credentials when they're kept outside it, as
+// every channel's own home shares them (ADR 0102), or empty.
+private fn shared_credentials() Str {
+  match apphome::Resolve("") {
+    err(_) => "",
+    ok(paths) => {
+      let directory = filepath::Dir(paths.Auth)
+      match directory == paths.Home {
+        true => "",
+        false => directory,
+      }
+    },
+  }
 }
 
 // The resolved home, and whether it isn't the shared default one. A failure

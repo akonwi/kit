@@ -679,6 +679,7 @@ test fn a_channel_build_names_the_kit_home_it_ignores() Void!Str {
   }
   defer restore_channel()
   let channel_home = filepath::Join(user_home, ".local/state/kit/dev/home")
+  let credentials = filepath::Join(user_home, ".local/state/kit/credentials")
   let scratch = filepath::Join(user_home, "scratch")
   let homes: [(Str, Str)] = [
     (
@@ -695,9 +696,29 @@ test fn a_channel_build_names_the_kit_home_it_ignores() Void!Str {
     // The notice goes to stderr alone, so output a program reads stays
     // exactly what it was.
     try testing::assert(
-      invocation.exit_code == 0 and stdout == version_line() + "home: {channel_home}\n" and stderr == want,
+      invocation.exit_code == 0 and stdout == version_line() + "home: {channel_home}\ncredentials: {credentials}\n" and stderr == want,
       "KIT_HOME={kit_home}: stdout {stdout}, stderr {stderr}",
     )
   }
   testing::pass()
+}
+
+// A scratch home a channel build is pointed at keeps its own credentials,
+// so only its home is named.
+test fn a_channel_build_in_a_scratch_home_names_no_shared_credentials() Void!Str {
+  let scratch = try os::MkdirTemp("", "kit-scratch-") -> failure { Result::err("{failure}") }
+  defer os::RemoveAll(scratch)
+  let restore_dev_home = setenv("KIT_DEV_HOME", scratch)
+  defer restore_dev_home()
+  let channel = version::Channel
+  version::Channel = "dev"
+  let restore_channel = fn() {
+    version::Channel = channel
+  }
+  defer restore_channel()
+  let invocation, stdout, _ = parsed(["version"])
+  testing::assert(
+    invocation.exit_code == 0 and stdout == version_line() + "home: {scratch}\n",
+    "stdout {stdout}",
+  )
 }

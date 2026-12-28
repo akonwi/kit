@@ -81,7 +81,20 @@ type Paths struct {
 // defaults to that channel's isolated home: it ignores KIT_HOME, which a
 // server sets for every process it starts, so a development build run from
 // an agent's shell never reaches the home that server serves (ADR 0047).
+//
+// A channel's own home keeps its provider and MCP credentials in
+// DevCredentials rather than in the home, so development builds log in
+// once. Any other home, including a scratch KIT_DEV_HOME, keeps its own
+// (ADR 0102).
 func Resolve(explicit string) (Paths, error) {
+	home, err := resolveHome(explicit)
+	if err != nil {
+		return Paths{}, err
+	}
+	return withDevCredentials(FromHome(home)), nil
+}
+
+func resolveHome(explicit string) (string, error) {
 	home := explicit
 	if home == "" {
 		home = os.Getenv(HomeVariable())
@@ -89,22 +102,41 @@ func Resolve(explicit string) (Paths, error) {
 	if home != "" {
 		absolute, err := filepath.Abs(home)
 		if err != nil {
-			return Paths{}, fmt.Errorf("resolve Kit home %q: %w", home, err)
+			return "", fmt.Errorf("resolve Kit home %q: %w", home, err)
 		}
-		return FromHome(absolute), nil
+		return absolute, nil
 	}
 	if version.Channel != "" {
 		isolated, err := DevHome(version.Channel)
 		if err != nil {
-			return Paths{}, fmt.Errorf("resolve development Kit home: %w", err)
+			return "", fmt.Errorf("resolve development Kit home: %w", err)
 		}
-		return FromHome(isolated), nil
+		return isolated, nil
 	}
 	userHome, err := os.UserHomeDir()
 	if err != nil {
-		return Paths{}, fmt.Errorf("resolve user home: %w", err)
+		return "", fmt.Errorf("resolve user home: %w", err)
 	}
-	return FromHome(filepath.Join(userHome, DefaultDirectory)), nil
+	return filepath.Join(userHome, DefaultDirectory), nil
+}
+
+// withDevCredentials points the credential files of a channel's own home at
+// the shared development credential directory. Other homes are unchanged.
+func withDevCredentials(paths Paths) Paths {
+	if version.Channel == "" {
+		return paths
+	}
+	own, err := DevHome(version.Channel)
+	if err != nil || filepath.Clean(paths.Home) != own {
+		return paths
+	}
+	shared, err := DevCredentials()
+	if err != nil {
+		return paths
+	}
+	paths.Auth = filepath.Join(shared, "auth.json")
+	paths.MCPAuth = filepath.Join(shared, "mcp-auth.json")
+	return paths
 }
 
 // HomeVariable names the environment variable that chooses this build's
@@ -145,6 +177,19 @@ func IgnoredHome(home Paths) (string, bool) {
 // developer machines, and one path keeps dev homes predictable when moving
 // between them.
 const DevStateDirectory = ".local/state/kit"
+
+// DevCredentials is the directory whose auth.json and mcp-auth.json every
+// channel's own home uses, so development builds share one login per
+// provider and MCP server. Production and scratch homes never use it. The
+// credential store's lock beside each file serializes every server that
+// shares it, as it does the servers of one home.
+func DevCredentials() (string, error) {
+	userHome, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("resolve user home: %w", err)
+	}
+	return filepath.Join(userHome, DevStateDirectory, "credentials"), nil
+}
 
 // DevHome is the isolated home a channel such as "dev" binds to. Each channel
 // owns its own home beneath the user's state directory, so its daemon,

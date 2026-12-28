@@ -117,6 +117,55 @@ func TestResolvePrecedence(t *testing.T) {
 	})
 }
 
+func TestResolveSharesCredentialsAmongChannelHomes(t *testing.T) {
+	// Resolve reads version.Channel, so this test owns it.
+	userHome := t.TempDir()
+	t.Setenv("HOME", userHome)
+	t.Setenv(EnvHome, "")
+	shared := filepath.Join(userHome, DevStateDirectory, "credentials")
+	channelHome := func(channel string) string {
+		return filepath.Join(userHome, DevStateDirectory, channel, "home")
+	}
+	scratch := filepath.Join(t.TempDir(), "scratch")
+
+	cases := []struct {
+		name     string
+		channel  string
+		explicit string
+		devHome  string
+		home     string
+		authDir  string
+	}{
+		{name: "a channel's default home uses the shared credentials", channel: "dev", home: channelHome("dev"), authDir: shared},
+		{name: "another channel's home uses the same ones", channel: "worktree", home: channelHome("worktree"), authDir: shared},
+		// A server is started with its home as an argument.
+		{name: "a channel's home named explicitly uses them", channel: "dev", explicit: channelHome("dev") + "/", home: channelHome("dev"), authDir: shared},
+		{name: "a scratch KIT_DEV_HOME keeps its own", channel: "dev", devHome: scratch, home: scratch, authDir: scratch},
+		{name: "another channel's home keeps its own", channel: "dev", explicit: channelHome("other"), home: channelHome("other"), authDir: channelHome("other")},
+		{name: "a build without a channel keeps its own", explicit: channelHome("dev"), home: channelHome("dev"), authDir: channelHome("dev")},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv(EnvDevHome, test.devHome)
+			version.Channel = test.channel
+			defer func() { version.Channel = "" }()
+
+			paths, err := Resolve(test.explicit)
+			if err != nil {
+				t.Fatalf("Resolve() error = %v", err)
+			}
+			got := [3]string{paths.Home, paths.Auth, paths.MCPAuth}
+			want := [3]string{test.home, filepath.Join(test.authDir, "auth.json"), filepath.Join(test.authDir, "mcp-auth.json")}
+			if got != want {
+				t.Fatalf("home, auth, MCP auth = %q, want %q", got, want)
+			}
+			if _, err := os.Stat(shared); !os.IsNotExist(err) {
+				t.Fatalf("Resolve must not create the credential directory: stat error = %v", err)
+			}
+		})
+	}
+}
+
 func TestFromHomeBuildsLayout(t *testing.T) {
 	t.Parallel()
 
