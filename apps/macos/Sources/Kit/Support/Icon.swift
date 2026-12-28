@@ -152,7 +152,7 @@ extension Image {
 }
 
 /// A Phosphor icon drawn in a square box of `size` points, coloured by the
-/// foreground style. Sizes follow the Paper design's icon boxes. Without a
+/// foreground style. Sizes follow the design's icon boxes. Without a
 /// label the icon is decorative and hidden from accessibility; controls
 /// that show only an icon label themselves.
 struct IconView: View {

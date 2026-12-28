@@ -1,0 +1,398 @@
+{
+ "vellum": 2,
+ "uses": ["tokens.json"],
+ "fonts": ["../JetBrainsMono-Regular.ttf", "../JetBrainsMono-Medium.ttf", "../JetBrainsMono-Bold.ttf"],
+ "icons": "../icons",
+ "tokens": {
+  "control-height": 36,
+  "control-height-compact": 28,
+  "control-pad": 14,
+  "control-pad-compact": 10,
+  "control-radius": 6,
+  "small-height": 22,
+  "small-pad": 8,
+  "small-pad-prominent": 10,
+  "small-radius": 3,
+  "text-control": 12,
+  "text-meta": 10,
+  "disabled-opacity": 0.45,
+  "font-mono": "JetBrains Mono",
+  "label-gap": 8,
+  "icon-size": 12,
+  "hover-outset-x": 4,
+  "hover-outset-y": 2,
+  "tracking-meta": 0.1,
+  "form-height": 28,
+  "form-pad": 12,
+  "form-radius": 3,
+  "field-height": 30,
+  "field-pad": 10,
+  "field-gap": 6,
+  "dialog-width": 460,
+  "dialog-pad": 24,
+  "dialog-gap": 18,
+  "dialog-radius": 4,
+  "dialog-top": 96,
+  "text-body": 13,
+  "text-title": 15,
+  "scrim": "#00000073",
+  "dialog-shadow": "#0000002E"
+ },
+ "components": {
+  "Button": {
+   "name": "Button",
+   "props": {"label": "Button", "kind": "default", "size": "regular", "state": "rest"},
+   "choices": {
+    "kind": ["default", "primary"],
+    "size": ["regular", "compact"],
+    "state": ["rest", "pressed", "disabled"]
+   },
+   "style": {
+    "layout": "row",
+    "align": "center",
+    "justify": "center",
+    "height": "$control-height",
+    "padding": [0, "$control-pad"],
+    "radius": "$control-radius",
+    "fill": "$raised",
+    "border": {"width": 1, "color": "$border"}
+   },
+   "children": [
+    {
+     "name": "Label",
+     "text": "Button",
+     "slot": "label",
+     "style": {"size": "$text-control", "weight": 500, "color": "$text"}
+    }
+   ],
+   "variants": [
+    {
+     "when": {"size": "compact"},
+     "style": {"height": "$control-height-compact", "padding": [0, "$control-pad-compact"]}
+    },
+    {
+     "when": {"kind": "primary"},
+     "style": {"fill": "$text", "border": {"width": 1, "color": "$text"}},
+     "parts": {"Label": {"color": "$surface"}}
+    },
+    {"when": {"state": "pressed"}, "style": {"fill": "$hover"}},
+    {"when": {"kind": "primary", "state": "pressed"}, "style": {"fill": "$text/80"}},
+    {
+     "when": {"state": "disabled"},
+     "style": {"fill": "$raised/$disabled-opacity", "border": {"width": 1, "color": "$border/$disabled-opacity"}},
+     "parts": {"Label": {"color": "$text/$disabled-opacity"}}
+    },
+    {
+     "when": {"kind": "primary", "state": "disabled"},
+     "style": {"fill": "$text/$disabled-opacity", "border": {"width": 1, "color": "$text/$disabled-opacity"}},
+     "parts": {"Label": {"color": "$surface/$disabled-opacity"}}
+    }
+   ]
+  },
+  "SmallButton": {
+   "name": "SmallButton",
+   "props": {"label": "Button", "kind": "plain", "state": "rest"},
+   "choices": {"kind": ["plain", "bordered", "prominent"], "state": ["rest", "hover", "disabled"]},
+   "style": {
+    "layout": "row",
+    "align": "center",
+    "justify": "center",
+    "height": "$small-height",
+    "padding": [0, "$small-pad"],
+    "radius": "$small-radius"
+   },
+   "children": [
+    {"name": "Label", "text": "Button", "slot": "label", "style": {"size": "$text-control", "color": "$text"}}
+   ],
+   "variants": [
+    {"when": {"kind": "bordered"}, "style": {"border": {"width": 1, "color": "$border"}}},
+    {
+     "when": {"kind": "prominent"},
+     "style": {"fill": "$text", "padding": [0, "$small-pad-prominent"]},
+     "parts": {"Label": {"weight": 500, "color": "$surface"}}
+    },
+    {"when": {"state": "hover"}, "style": {"fill": "$hover"}},
+    {"when": {"kind": "prominent", "state": "hover"}, "style": {"fill": "$text/85"}},
+    {"when": {"state": "disabled"}, "parts": {"Label": {"color": "$text/$disabled-opacity"}}},
+    {
+     "when": {"kind": "bordered", "state": "disabled"},
+     "style": {"border": {"width": 1, "color": "$border/$disabled-opacity"}}
+    },
+    {
+     "when": {"kind": "prominent", "state": "disabled"},
+     "style": {"fill": "$text/$disabled-opacity"},
+     "parts": {"Label": {"color": "$surface/$disabled-opacity"}}
+    }
+   ]
+  },
+  "MetaLabel": {
+   "name": "MetaLabel",
+   "props": {"label": "LABEL"},
+   "style": {"layout": "row"},
+   "children": [
+    {
+     "name": "Label",
+     "text": "LABEL",
+     "slot": "label",
+     "style": {
+      "font": "$font-mono",
+      "size": "$text-meta",
+      "weight": 500,
+      "color": "$muted",
+      "tracking": "$tracking-meta"
+     }
+    }
+   ]
+  },
+  "Rule": {"name": "Rule", "style": {"height": 1, "width": "full", "fill": "$border"}},
+  "IconLabel": {
+   "name": "IconLabel",
+   "props": {"label": "Label", "icon": "copy"},
+   "style": {"layout": "row", "align": "center", "gap": "$label-gap"},
+   "children": [
+    {"name": "Icon", "icon": "{icon}", "style": {"size": "$icon-size", "color": "$text", "margin": [1, 0, 0, 0]}},
+    {"name": "Label", "text": "Label", "slot": "label", "style": {"size": "$text-control", "color": "$text"}}
+   ]
+  },
+  "HoverLabel": {
+   "name": "HoverLabel",
+   "props": {"label": "Label", "state": "rest"},
+   "choices": {"state": ["rest", "on"]},
+   "style": {
+    "layout": "row",
+    "padding": ["$hover-outset-y", "$hover-outset-x"],
+    "margin": ["-$hover-outset-y", "-$hover-outset-x"],
+    "radius": "$small-radius"
+   },
+   "children": [
+    {"name": "Label", "text": "Label", "slot": "label", "style": {"size": "$text-control", "color": "$muted"}}
+   ],
+   "variants": [
+    {"when": {"state": "on"}, "style": {"fill": "$hover"}}
+   ]
+  },
+  "FormButton": {
+   "name": "FormButton",
+   "props": {"label": "Button", "kind": "raised", "state": "rest"},
+   "choices": {"kind": ["raised", "surface", "primary"], "state": ["rest", "pressed", "disabled"]},
+   "style": {
+    "layout": "row",
+    "align": "center",
+    "justify": "center",
+    "height": "$form-height",
+    "padding": [0, "$form-pad"],
+    "radius": "$form-radius",
+    "fill": "$raised",
+    "border": {"width": 1, "color": "$border"}
+   },
+   "children": [
+    {
+     "name": "Label",
+     "text": "Button",
+     "slot": "label",
+     "style": {"size": "$text-control", "weight": 500, "color": "$text"}
+    }
+   ],
+   "variants": [
+    {"when": {"kind": "surface"}, "style": {"fill": "$surface"}},
+    {
+     "when": {"kind": "primary"},
+     "style": {"fill": "$text", "border": {"width": 1, "color": "$text"}},
+     "parts": {"Label": {"color": "$surface"}}
+    },
+    {"when": {"state": "pressed"}, "style": {"fill": "$raised/80"}},
+    {"when": {"kind": "surface", "state": "pressed"}, "style": {"fill": "$surface/80"}},
+    {"when": {"kind": "primary", "state": "pressed"}, "style": {"fill": "$text/80"}},
+    {
+     "when": {"state": "disabled"},
+     "style": {"fill": "$raised/$disabled-opacity", "border": {"width": 1, "color": "$border/$disabled-opacity"}},
+     "parts": {"Label": {"color": "$text/$disabled-opacity"}}
+    },
+    {"when": {"kind": "surface", "state": "disabled"}, "style": {"fill": "$surface/$disabled-opacity"}},
+    {
+     "when": {"kind": "primary", "state": "disabled"},
+     "style": {"fill": "$text/$disabled-opacity", "border": {"width": 1, "color": "$text/$disabled-opacity"}},
+     "parts": {"Label": {"color": "$surface/$disabled-opacity"}}
+    }
+   ]
+  },
+  "Field": {
+   "name": "Field",
+   "props": {"value": "", "shows": "value", "state": "rest"},
+   "choices": {"shows": ["value", "prompt"], "state": ["rest", "focused"]},
+   "style": {
+    "layout": "row",
+    "align": "center",
+    "width": "full",
+    "height": "$field-height",
+    "padding": [0, "$field-pad"],
+    "radius": "$form-radius",
+    "fill": "$raised",
+    "border": {"width": 1, "color": "$border"}
+   },
+   "children": [
+    {
+     "name": "Value",
+     "text": "",
+     "slot": "value",
+     "style": {"font": "$font-mono", "size": "$text-control", "color": "$text"}
+    }
+   ],
+   "variants": [
+    {"when": {"shows": "prompt"}, "parts": {"Value": {"color": "$strongBorder"}}},
+    {"when": {"state": "focused"}, "style": {"border": {"width": 1, "color": "$accent"}}}
+   ]
+  },
+  "DialogHeading": {
+   "name": "DialogHeading",
+   "props": {"title": "Title", "message": "What this dialog does."},
+   "style": {"layout": "column", "align": "stretch", "gap": 6},
+   "children": [
+    {
+     "name": "Title",
+     "text": "Title",
+     "slot": "title",
+     "style": {"size": "$text-title", "weight": 600, "color": "$text"}
+    },
+    {
+     "name": "Message",
+     "text": "What this dialog does.",
+     "slot": "message",
+     "style": {"size": "$text-body", "color": "$muted", "wrap": true}
+    }
+   ]
+  },
+  "Hint": {
+   "name": "Hint",
+   "props": {"text": "Hint", "icon": "key"},
+   "style": {"layout": "row", "align": "start", "gap": 6},
+   "children": [
+    {"name": "Icon", "icon": "{icon}", "style": {"size": "$icon-size", "color": "$muted"}},
+    {
+     "name": "Text",
+     "text": "Hint",
+     "slot": "text",
+     "style": {"size": "$text-control", "color": "$muted", "wrap": true, "grow": 1, "basis": 0}
+    }
+   ]
+  },
+  "ErrorLine": {
+   "name": "ErrorLine",
+   "props": {"message": "Something went wrong."},
+   "style": {"layout": "row", "align": "start", "gap": 8},
+   "children": [
+    {"name": "Icon", "icon": "warning-circle", "style": {"size": 14, "color": "$danger"}},
+    {
+     "name": "Message",
+     "text": "Something went wrong.",
+     "slot": "message",
+     "style": {"size": "$text-control", "color": "$danger", "wrap": true, "grow": 1, "basis": 0}
+    }
+   ]
+  },
+  "Dialog": {
+   "name": "Dialog",
+   "style": {
+    "layout": "column",
+    "align": "stretch",
+    "width": "$dialog-width",
+    "padding": "$dialog-pad",
+    "fill": "$surface",
+    "radius": "$dialog-radius",
+    "border": {"width": 1, "color": "$border"},
+    "shadow": {"x": 0, "y": 18, "blur": 48, "color": "$dialog-shadow"}
+   },
+   "children": [
+    {"name": "Content", "slot": "children", "style": {"layout": "column", "align": "stretch", "gap": "$dialog-gap"}}
+   ]
+  },
+  "Labeled": {
+   "name": "Labeled",
+   "props": {"label": "Label"},
+   "style": {"layout": "column", "align": "stretch", "gap": "$field-gap"},
+   "children": [
+    {"name": "Label", "text": "Label", "slot": "label", "style": {"size": "$text-control", "color": "$muted"}},
+    {"name": "Content", "slot": "children", "style": {"layout": "column", "align": "stretch", "gap": "$field-gap"}}
+   ]
+  }
+ },
+ "themes": {
+  "light": {
+   "appearance": "light",
+   "values": {
+    "control-height": 36,
+    "control-height-compact": 28,
+    "control-pad": 14,
+    "control-pad-compact": 10,
+    "control-radius": 6,
+    "small-height": 22,
+    "small-pad": 8,
+    "small-pad-prominent": 10,
+    "small-radius": 3,
+    "text-control": 12,
+    "text-meta": 10,
+    "disabled-opacity": 0.45,
+    "font-mono": "JetBrains Mono",
+    "label-gap": 8,
+    "icon-size": 12,
+    "hover-outset-x": 4,
+    "hover-outset-y": 2,
+    "tracking-meta": 0.1,
+    "form-height": 28,
+    "form-pad": 12,
+    "form-radius": 3,
+    "field-height": 30,
+    "field-pad": 10,
+    "field-gap": 6,
+    "dialog-width": 460,
+    "dialog-pad": 24,
+    "dialog-gap": 18,
+    "dialog-radius": 4,
+    "dialog-top": 96,
+    "text-body": 13,
+    "text-title": 15,
+    "scrim": "#00000073",
+    "dialog-shadow": "#0000002E"
+   }
+  },
+  "dark": {
+   "appearance": "dark",
+   "values": {
+    "control-height": 36,
+    "control-height-compact": 28,
+    "control-pad": 14,
+    "control-pad-compact": 10,
+    "control-radius": 6,
+    "small-height": 22,
+    "small-pad": 8,
+    "small-pad-prominent": 10,
+    "small-radius": 3,
+    "text-control": 12,
+    "text-meta": 10,
+    "disabled-opacity": 0.45,
+    "font-mono": "JetBrains Mono",
+    "label-gap": 8,
+    "icon-size": 12,
+    "hover-outset-x": 4,
+    "hover-outset-y": 2,
+    "tracking-meta": 0.1,
+    "form-height": 28,
+    "form-pad": 12,
+    "form-radius": 3,
+    "field-height": 30,
+    "field-pad": 10,
+    "field-gap": 6,
+    "dialog-width": 460,
+    "dialog-pad": 24,
+    "dialog-gap": 18,
+    "dialog-radius": 4,
+    "dialog-top": 96,
+    "text-body": 13,
+    "text-title": 15,
+    "scrim": "#00000073",
+    "dialog-shadow": "#00000080"
+   }
+  }
+ },
+ "boards": []
+}

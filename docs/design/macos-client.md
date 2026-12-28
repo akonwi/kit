@@ -2,14 +2,14 @@
 
 This document records integration constraints, interaction behavior, and
 lifecycle decisions for the native client. Visual design belongs to the
-[Paper "Kit App" file](https://app.paper.design/file/01M4MCMMAEY5AWN7E5J0PK6X1K): its notes, app flow, themes, tokens, and
+[Kit design](../../design/README.md) in Vellum: its tokens, components, boards and
 explorations. Architecture belongs in [ADR 0013](../adrs/0013-native-macos-client.md)
 and [ADR 0044](../adrs/0044-tile-the-macos-session-workspace.md), and unfinished
 capabilities in [`macos` issues](https://github.com/akonwi/kit/issues?q=is%3Aopen+label%3Amacos).
 
 ## Interaction behavior
 
-These rules cover behavior that the Paper designs do not record.
+These rules cover behavior that the design does not record.
 
 ### Launcher and relaunch
 
@@ -382,8 +382,7 @@ WebKit grants a page's web content process access to each folder it loads
 from and doesn't take it back, so a tab that has shown pages from two
 folders can read both.
 
-Find in page (⌘F) and page zoom (⌘+, ⌘−, ⌘0) are drawn on Paper ("Explore ·
-browser tab states") and not built yet.
+Find in page (⌘F) and page zoom (⌘+, ⌘−, ⌘0) are designed but not built yet.
 
 ### Appearance and themes
 
@@ -408,7 +407,7 @@ when some roles have no native consumer yet.
 
 Icons are Phosphor Regular (`@phosphor-icons/core` 2.1.1), bundled as SVGs in
 `Sources/Kit/Resources/Icons` and named by the `Icon` enum. They draw as
-template images tinted by the role colour, at the Paper box sizes: 14 pt for tab,
+template images tinted by the role colour, at the design's box sizes: 14 pt for tab,
 toolbar and tool-call icons, 12 pt for status, metadata and composer icons, and
 10 pt for carets, links and inline close buttons. SF Symbols are not used.
 Spinners, status dots and traffic lights are drawn shapes. Every tile tab shows

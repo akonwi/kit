@@ -2,7 +2,7 @@ import AppKit
 import KitConversationUI
 import SwiftUI
 
-/// Palette metrics from Paper's "Command palette" boards.
+/// Palette metrics from the design's "Command palette" boards.
 enum PaletteMetrics {
     static let width: CGFloat = 640
     static let height: CGFloat = 468

@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// Kit's palette, from the design tokens of the Kit · iOS Paper file. Each
-/// color follows the system appearance.
+/// Kit's palette, from Kit's design tokens. Each color follows the system
+/// appearance.
 enum Theme {
     static let surface = dynamic(light: 0xFFFFFF, dark: 0x090909)
     static let raised = dynamic(light: 0xF6F6F6, dark: 0x0F0F0F)

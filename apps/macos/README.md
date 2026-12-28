@@ -366,7 +366,7 @@ each time.
 - [Session API and SDK development](../../docs/api-development.md)
 - [Client architecture](../../docs/adrs/0013-native-macos-client.md)
 - [Source editing and highlighting decision](../../docs/adrs/0013-native-source-editing-and-highlighting.md)
-- [Paper "Kit App" design](https://app.paper.design/file/01M4MCMMAEY5AWN7E5J0PK6X1K)
+- [Kit design (Vellum export)](../../design/README.md)
 - [Client implementation reference](../../docs/design/macos-client.md)
 - [Outstanding work](https://github.com/akonwi/kit/issues?q=is%3Aopen+label%3Amacos)
 

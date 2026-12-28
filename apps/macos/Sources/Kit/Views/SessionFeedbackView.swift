@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Toast metrics from Paper's "Explore · toasts" board.
+/// Toast metrics from the design's "Explore · toasts" board.
 enum ToastMetrics {
     static let width: CGFloat = 360
     /// A toast showing a reload report widens while it is open.

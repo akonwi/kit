@@ -93,7 +93,7 @@ own views. A change to the shared package keeps both apps building.
 
 ### Presentation
 
-The [Paper "Kit · iOS" file](https://app.paper.design/file/01M658WATTBR1SGQ5WZH3CJ4CP)
+The [Kit design](../../design/README.md) in Vellum
 defines the presentation, alongside `.agents/skills/design/SKILL.md`. It uses
 Kit's semantic surfaces and colors with native iOS navigation, controls, and
 Liquid Glass, in light and dark appearance.

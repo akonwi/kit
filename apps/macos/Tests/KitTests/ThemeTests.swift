@@ -49,7 +49,7 @@ struct ThemeTests {
             #expect(theme.accent == NativeThemeDefinition.hexColor(try #require(definition.tokens?["borderAccent"])))
             #expect(theme.focusBorder == NativeThemeDefinition.hexColor(try #require(definition.tokens?["borderFocused"])))
             #expect(theme.accent != theme.focusBorder)
-            // Success and strong borders read the same tokens as the TUI and Paper.
+            // Success and strong borders read the same tokens as the TUI and the design.
             #expect(theme.success == NativeThemeDefinition.hexColor(try #require(definition.tokens?["toolText"])))
             #expect(theme.strongBorder == NativeThemeDefinition.hexColor(try #require(definition.tokens?["borderFocused"])))
             #expect(theme.strongBorder != theme.border)

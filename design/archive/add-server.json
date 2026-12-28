@@ -1,0 +1,874 @@
+{
+ "vellum": 2,
+ "uses": ["system.json"],
+ "tokens": {},
+ "components": {
+  "Segment": {
+   "name": "Segment",
+   "props": {"label": "Segment", "icon": "key", "state": "rest"},
+   "choices": {"state": ["rest", "selected"]},
+   "style": {
+    "layout": "row",
+    "align": "center",
+    "justify": "center",
+    "gap": 6,
+    "grow": 1,
+    "basis": 0,
+    "height": 24,
+    "radius": "$form-radius"
+   },
+   "children": [
+    {"name": "Icon", "icon": "{icon}", "style": {"size": "$icon-size", "color": "$muted"}},
+    {"name": "Label", "text": "Segment", "slot": "label", "style": {"size": "$text-control", "color": "$muted"}}
+   ],
+   "variants": [
+    {
+     "when": {"state": "selected"},
+     "style": {"fill": "$surface", "border": {"width": 1, "color": "$border"}},
+     "parts": {"Label": {"color": "$text", "weight": 500}, "Icon": {"color": "$text"}}
+    }
+   ]
+  },
+  "Chip": {
+   "name": "Chip",
+   "props": {"label": "CHIP", "icon": "key"},
+   "style": {
+    "layout": "row",
+    "align": "center",
+    "gap": 4,
+    "height": 20,
+    "padding": [0, 6],
+    "radius": "$small-radius",
+    "fill": "$hover"
+   },
+   "children": [
+    {"name": "Icon", "icon": "{icon}", "style": {"size": "$icon-size", "color": "$muted"}},
+    {
+     "name": "Label",
+     "text": "CHIP",
+     "slot": "label",
+     "style": {
+      "font": "$font-mono",
+      "size": "$text-meta",
+      "weight": 500,
+      "color": "$muted",
+      "tracking": "$tracking-meta"
+     }
+    }
+   ]
+  },
+  "ChipField": {
+   "name": "ChipField",
+   "props": {"value": "", "chip": "CHIP", "icon": "key", "state": "rest"},
+   "choices": {"state": ["rest", "focused"]},
+   "style": {
+    "layout": "row",
+    "align": "center",
+    "gap": 8,
+    "width": "full",
+    "height": "$field-height",
+    "padding": [0, 5, 0, "$field-pad"],
+    "radius": "$form-radius",
+    "fill": "$raised",
+    "border": {"width": 1, "color": "$border"}
+   },
+   "children": [
+    {
+     "id": "n37",
+     "name": "Value",
+     "text": "",
+     "slot": "value",
+     "style": {
+      "font": "$font-mono",
+      "size": "$text-control",
+      "color": "$text",
+      "truncate": "middle",
+      "grow": 1,
+      "basis": 0
+     }
+    },
+    {"component": "Chip", "props": {"label": "{chip}", "icon": "{icon}"}}
+   ],
+   "variants": [
+    {"when": {"state": "focused"}, "style": {"border": {"width": 1, "color": "$accent"}}}
+   ]
+  }
+ },
+ "themes": {},
+ "boards": [
+  {
+   "id": "n1",
+   "name": "Add Server · Empty",
+   "style": {"layout": "column", "width": 800, "height": 690, "fill": "$surface"},
+   "children": [
+    {
+     "id": "n2",
+     "name": "add-server",
+     "style": {"layout": "column", "width": "full", "height": "full", "fill": "$surface"},
+     "children": [
+      {
+       "id": "n3",
+       "name": "Scrim",
+       "style": {
+        "pin": {"left": 0, "top": 0},
+        "width": "full",
+        "height": "full",
+        "layout": "column",
+        "align": "center",
+        "padding": ["$dialog-top", 0, 0, 0],
+        "fill": "$scrim"
+       },
+       "children": [
+        {
+         "id": "n4",
+         "component": "Dialog",
+         "name": "Add Server",
+         "children": [
+          {
+           "id": "n5",
+           "component": "DialogHeading",
+           "props": {
+            "title": "Add Server",
+            "message": "Paste a pairing link from kit server pair, or enter an SSH host or a Kit home on this Mac."
+           }
+          },
+          {
+           "id": "n6",
+           "component": "Labeled",
+           "name": "Location",
+           "props": {"label": "Location"},
+           "children": [
+            {
+             "id": "n7",
+             "component": "Field",
+             "name": "Location field",
+             "props": {"value": "https://host/pair#…, me@host, or ~/path", "shows": "prompt", "state": "focused"}
+            }
+           ]
+          },
+          {
+           "id": "n8",
+           "component": "Labeled",
+           "name": "Name",
+           "props": {"label": "Name"},
+           "children": [
+            {
+             "id": "n9",
+             "component": "Field",
+             "name": "Name field",
+             "props": {"value": ""},
+             "parts": {"Value": {"size": "$text-body"}}
+            }
+           ]
+          },
+          {"id": "na", "component": "Rule"},
+          {
+           "id": "nb",
+           "name": "Actions",
+           "style": {"layout": "row", "justify": "end", "gap": 8},
+           "children": [
+            {"id": "nc", "component": "FormButton", "props": {"label": "Cancel"}},
+            {
+             "id": "nd",
+             "component": "FormButton",
+             "props": {"label": "Add Server", "kind": "primary", "state": "disabled"}
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "at": [0, 0],
+   "theme": "light"
+  },
+  {
+   "id": "ne",
+   "name": "Add Server · Pairing link",
+   "style": {"layout": "column", "width": 800, "height": 690, "fill": "$surface"},
+   "children": [
+    {
+     "id": "nf",
+     "name": "add-server-link",
+     "style": {"layout": "column", "width": "full", "height": "full", "fill": "$surface"},
+     "children": [
+      {
+       "id": "ng",
+       "name": "Scrim",
+       "style": {
+        "pin": {"left": 0, "top": 0},
+        "width": "full",
+        "height": "full",
+        "layout": "column",
+        "align": "center",
+        "padding": ["$dialog-top", 0, 0, 0],
+        "fill": "$scrim"
+       },
+       "children": [
+        {
+         "id": "nh",
+         "component": "Dialog",
+         "name": "Add Server",
+         "children": [
+          {
+           "id": "ni",
+           "component": "DialogHeading",
+           "props": {
+            "title": "Add Server",
+            "message": "Paste a pairing link from kit server pair, or enter an SSH host or a Kit home on this Mac."
+           }
+          },
+          {
+           "id": "nj",
+           "component": "Labeled",
+           "name": "Location",
+           "props": {"label": "Location"},
+           "children": [
+            {
+             "id": "nk",
+             "component": "Field",
+             "name": "Location field",
+             "props": {"value": "https://studio.tail1f2e.ts.net/pair#7QK2-M4XD", "shows": "value", "state": "focused"}
+            },
+            {
+             "id": "nl",
+             "component": "Hint",
+             "props": {
+              "text": "Pairing link for studio.tail1f2e.ts.net. Kit keeps this Mac’s device token in the Keychain.",
+              "icon": "key"
+             }
+            }
+           ]
+          },
+          {
+           "id": "nm",
+           "component": "Labeled",
+           "name": "Name",
+           "props": {"label": "Name"},
+           "children": [
+            {
+             "id": "nn",
+             "component": "Field",
+             "name": "Name field",
+             "props": {"value": "studio"},
+             "parts": {"Value": {"size": "$text-body"}}
+            }
+           ]
+          },
+          {"id": "no", "component": "Rule"},
+          {
+           "id": "np",
+           "name": "Actions",
+           "style": {"layout": "row", "justify": "end", "gap": 8},
+           "children": [
+            {"id": "nq", "component": "FormButton", "props": {"label": "Cancel"}},
+            {
+             "id": "nr",
+             "component": "FormButton",
+             "props": {"label": "Add Server", "kind": "primary", "state": "rest"}
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "at": [880, 0],
+   "theme": "light"
+  },
+  {
+   "id": "ns",
+   "name": "Add Server · Couldn’t connect",
+   "style": {"layout": "column", "width": 800, "height": 690, "fill": "$surface"},
+   "children": [
+    {
+     "id": "nt",
+     "name": "add-server-failed",
+     "style": {"layout": "column", "width": "full", "height": "full", "fill": "$surface"},
+     "children": [
+      {
+       "id": "nu",
+       "name": "Scrim",
+       "style": {
+        "pin": {"left": 0, "top": 0},
+        "width": "full",
+        "height": "full",
+        "layout": "column",
+        "align": "center",
+        "padding": ["$dialog-top", 0, 0, 0],
+        "fill": "$scrim"
+       },
+       "children": [
+        {
+         "id": "nv",
+         "component": "Dialog",
+         "name": "Add Server",
+         "children": [
+          {
+           "id": "nw",
+           "component": "DialogHeading",
+           "props": {
+            "title": "Add Server",
+            "message": "Paste a pairing link from kit server pair, or enter an SSH host or a Kit home on this Mac."
+           }
+          },
+          {
+           "id": "nx",
+           "component": "Labeled",
+           "name": "Location",
+           "props": {"label": "Location"},
+           "children": [
+            {
+             "id": "ny",
+             "component": "Field",
+             "name": "Location field",
+             "props": {"value": "me@studio", "shows": "value", "state": "rest"}
+            },
+            {
+             "id": "nz",
+             "component": "Hint",
+             "props": {
+              "text": "SSH host. Kit starts its server there if it isn’t running.",
+              "icon": "terminal-window"
+             }
+            }
+           ]
+          },
+          {
+           "id": "n10",
+           "component": "Labeled",
+           "name": "Name",
+           "props": {"label": "Name"},
+           "children": [
+            {
+             "id": "n11",
+             "component": "Field",
+             "name": "Name field",
+             "props": {"value": "studio"},
+             "parts": {"Value": {"size": "$text-body"}}
+            }
+           ]
+          },
+          {
+           "id": "n12",
+           "component": "ErrorLine",
+           "props": {"message": "Kit saved studio but couldn’t connect: the host didn’t answer on port 22."}
+          },
+          {"id": "n13", "component": "Rule"},
+          {
+           "id": "n14",
+           "name": "Actions",
+           "style": {"layout": "row", "justify": "end", "gap": 8},
+           "children": [
+            {"id": "n15", "component": "FormButton", "props": {"label": "Done", "kind": "primary"}}
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "at": [1760, 0],
+   "theme": "light"
+  },
+  {
+   "id": "n16",
+   "name": "Add Server · Empty · Dark",
+   "style": {"layout": "column", "width": 800, "height": 690, "fill": "$surface"},
+   "children": [
+    {
+     "id": "n17",
+     "name": "add-server",
+     "style": {"layout": "column", "width": "full", "height": "full", "fill": "$surface"},
+     "children": [
+      {
+       "id": "n18",
+       "name": "Scrim",
+       "style": {
+        "pin": {"left": 0, "top": 0},
+        "width": "full",
+        "height": "full",
+        "layout": "column",
+        "align": "center",
+        "padding": ["$dialog-top", 0, 0, 0],
+        "fill": "$scrim"
+       },
+       "children": [
+        {
+         "id": "n19",
+         "component": "Dialog",
+         "name": "Add Server",
+         "children": [
+          {
+           "id": "n1a",
+           "component": "DialogHeading",
+           "props": {
+            "title": "Add Server",
+            "message": "Paste a pairing link from kit server pair, or enter an SSH host or a Kit home on this Mac."
+           }
+          },
+          {
+           "id": "n1b",
+           "component": "Labeled",
+           "name": "Location",
+           "props": {"label": "Location"},
+           "children": [
+            {
+             "id": "n1c",
+             "component": "Field",
+             "name": "Location field",
+             "props": {"value": "https://host/pair#…, me@host, or ~/path", "shows": "prompt", "state": "focused"}
+            }
+           ]
+          },
+          {
+           "id": "n1d",
+           "component": "Labeled",
+           "name": "Name",
+           "props": {"label": "Name"},
+           "children": [
+            {
+             "id": "n1e",
+             "component": "Field",
+             "name": "Name field",
+             "props": {"value": ""},
+             "parts": {"Value": {"size": "$text-body"}}
+            }
+           ]
+          },
+          {"id": "n1f", "component": "Rule"},
+          {
+           "id": "n1g",
+           "name": "Actions",
+           "style": {"layout": "row", "justify": "end", "gap": 8},
+           "children": [
+            {"id": "n1h", "component": "FormButton", "props": {"label": "Cancel"}},
+            {
+             "id": "n1i",
+             "component": "FormButton",
+             "props": {"label": "Add Server", "kind": "primary", "state": "disabled"}
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "at": [0, 770],
+   "theme": "dark"
+  },
+  {
+   "id": "n1j",
+   "name": "Add Server · Pairing link · Dark",
+   "style": {"layout": "column", "width": 800, "height": 690, "fill": "$surface"},
+   "children": [
+    {
+     "id": "n1k",
+     "name": "add-server-link",
+     "style": {"layout": "column", "width": "full", "height": "full", "fill": "$surface"},
+     "children": [
+      {
+       "id": "n1l",
+       "name": "Scrim",
+       "style": {
+        "pin": {"left": 0, "top": 0},
+        "width": "full",
+        "height": "full",
+        "layout": "column",
+        "align": "center",
+        "padding": ["$dialog-top", 0, 0, 0],
+        "fill": "$scrim"
+       },
+       "children": [
+        {
+         "id": "n1m",
+         "component": "Dialog",
+         "name": "Add Server",
+         "children": [
+          {
+           "id": "n1n",
+           "component": "DialogHeading",
+           "props": {
+            "title": "Add Server",
+            "message": "Paste a pairing link from kit server pair, or enter an SSH host or a Kit home on this Mac."
+           }
+          },
+          {
+           "id": "n1o",
+           "component": "Labeled",
+           "name": "Location",
+           "props": {"label": "Location"},
+           "children": [
+            {
+             "id": "n1p",
+             "component": "Field",
+             "name": "Location field",
+             "props": {"value": "https://studio.tail1f2e.ts.net/pair#7QK2-M4XD", "shows": "value", "state": "focused"}
+            },
+            {
+             "id": "n1q",
+             "component": "Hint",
+             "props": {
+              "text": "Pairing link for studio.tail1f2e.ts.net. Kit keeps this Mac’s device token in the Keychain.",
+              "icon": "key"
+             }
+            }
+           ]
+          },
+          {
+           "id": "n1r",
+           "component": "Labeled",
+           "name": "Name",
+           "props": {"label": "Name"},
+           "children": [
+            {
+             "id": "n1s",
+             "component": "Field",
+             "name": "Name field",
+             "props": {"value": "studio"},
+             "parts": {"Value": {"size": "$text-body"}}
+            }
+           ]
+          },
+          {"id": "n1t", "component": "Rule"},
+          {
+           "id": "n1u",
+           "name": "Actions",
+           "style": {"layout": "row", "justify": "end", "gap": 8},
+           "children": [
+            {"id": "n1v", "component": "FormButton", "props": {"label": "Cancel"}},
+            {
+             "id": "n1w",
+             "component": "FormButton",
+             "props": {"label": "Add Server", "kind": "primary", "state": "rest"}
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "at": [880, 770],
+   "theme": "dark"
+  },
+  {
+   "id": "n1x",
+   "name": "Add Server · Couldn’t connect · Dark",
+   "style": {"layout": "column", "width": 800, "height": 690, "fill": "$surface"},
+   "children": [
+    {
+     "id": "n1y",
+     "name": "add-server-failed",
+     "style": {"layout": "column", "width": "full", "height": "full", "fill": "$surface"},
+     "children": [
+      {
+       "id": "n1z",
+       "name": "Scrim",
+       "style": {
+        "pin": {"left": 0, "top": 0},
+        "width": "full",
+        "height": "full",
+        "layout": "column",
+        "align": "center",
+        "padding": ["$dialog-top", 0, 0, 0],
+        "fill": "$scrim"
+       },
+       "children": [
+        {
+         "id": "n20",
+         "component": "Dialog",
+         "name": "Add Server",
+         "children": [
+          {
+           "id": "n21",
+           "component": "DialogHeading",
+           "props": {
+            "title": "Add Server",
+            "message": "Paste a pairing link from kit server pair, or enter an SSH host or a Kit home on this Mac."
+           }
+          },
+          {
+           "id": "n22",
+           "component": "Labeled",
+           "name": "Location",
+           "props": {"label": "Location"},
+           "children": [
+            {
+             "id": "n23",
+             "component": "Field",
+             "name": "Location field",
+             "props": {"value": "me@studio", "shows": "value", "state": "rest"}
+            },
+            {
+             "id": "n24",
+             "component": "Hint",
+             "props": {
+              "text": "SSH host. Kit starts its server there if it isn’t running.",
+              "icon": "terminal-window"
+             }
+            }
+           ]
+          },
+          {
+           "id": "n25",
+           "component": "Labeled",
+           "name": "Name",
+           "props": {"label": "Name"},
+           "children": [
+            {
+             "id": "n26",
+             "component": "Field",
+             "name": "Name field",
+             "props": {"value": "studio"},
+             "parts": {"Value": {"size": "$text-body"}}
+            }
+           ]
+          },
+          {
+           "id": "n27",
+           "component": "ErrorLine",
+           "props": {"message": "Kit saved studio but couldn’t connect: the host didn’t answer on port 22."}
+          },
+          {"id": "n28", "component": "Rule"},
+          {
+           "id": "n29",
+           "name": "Actions",
+           "style": {"layout": "row", "justify": "end", "gap": 8},
+           "children": [
+            {"id": "n2a", "component": "FormButton", "props": {"label": "Done", "kind": "primary"}}
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "at": [1760, 770],
+   "theme": "dark"
+  },
+  {
+   "id": "n2b",
+   "name": "Explore A · Kind tabs",
+   "style": {"layout": "column", "width": 800, "height": 690, "fill": "$surface"},
+   "children": [
+    {
+     "id": "n2c",
+     "name": "Window",
+     "style": {"layout": "column", "width": "full", "height": "full", "fill": "$surface"},
+     "children": [
+      {
+       "id": "n2d",
+       "name": "Scrim",
+       "style": {
+        "pin": {"left": 0, "top": 0},
+        "width": "full",
+        "height": "full",
+        "layout": "column",
+        "align": "center",
+        "padding": ["$dialog-top", 0, 0, 0],
+        "fill": "$scrim"
+       },
+       "children": [
+        {
+         "id": "n2e",
+         "component": "Dialog",
+         "name": "Add Server",
+         "children": [
+          {
+           "id": "n2f",
+           "component": "DialogHeading",
+           "props": {"title": "Add Server", "message": "Choose how this Mac reaches the server."}
+          },
+          {
+           "id": "n33",
+           "name": "Kind",
+           "style": {"layout": "row", "gap": 2, "padding": 2, "radius": 5, "fill": "$hover"},
+           "children": [
+            {
+             "id": "n34",
+             "component": "Segment",
+             "props": {"label": "Pairing link", "icon": "key", "state": "selected"}
+            },
+            {"id": "n35", "component": "Segment", "props": {"label": "SSH host", "icon": "terminal-window"}},
+            {"id": "n36", "component": "Segment", "props": {"label": "This Mac", "icon": "folder-simple"}}
+           ]
+          },
+          {
+           "id": "n2g",
+           "component": "Labeled",
+           "name": "Location",
+           "props": {"label": "Pairing link"},
+           "children": [
+            {
+             "id": "n2h",
+             "component": "Field",
+             "name": "Location field",
+             "props": {"value": "https://studio.tail1f2e.ts.net/pair#7QK2-M4XD", "shows": "value", "state": "focused"}
+            },
+            {
+             "id": "n2i",
+             "component": "Hint",
+             "props": {
+              "text": "From kit server pair on the server. Kit keeps this Mac’s device token in the Keychain.",
+              "icon": "key"
+             }
+            }
+           ]
+          },
+          {
+           "id": "n2j",
+           "component": "Labeled",
+           "name": "Name",
+           "props": {"label": "Name"},
+           "children": [
+            {
+             "id": "n2k",
+             "component": "Field",
+             "name": "Name field",
+             "props": {"value": "studio"},
+             "parts": {"Value": {"size": "$text-body"}}
+            }
+           ]
+          },
+          {"id": "n2l", "component": "Rule"},
+          {
+           "id": "n2m",
+           "name": "Actions",
+           "style": {"layout": "row", "justify": "end", "gap": 8},
+           "children": [
+            {"id": "n2n", "component": "FormButton", "props": {"label": "Cancel"}},
+            {
+             "id": "n2o",
+             "component": "FormButton",
+             "props": {"label": "Add Server", "kind": "primary", "state": "rest"}
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "at": [2640, 0],
+   "theme": "light"
+  },
+  {
+   "id": "n2p",
+   "name": "Explore B · Recognised chip",
+   "style": {"layout": "column", "width": 800, "height": 690, "fill": "$surface"},
+   "children": [
+    {
+     "id": "n2q",
+     "name": "Window",
+     "style": {"layout": "column", "width": "full", "height": "full", "fill": "$surface"},
+     "children": [
+      {
+       "id": "n2r",
+       "name": "Scrim",
+       "style": {
+        "pin": {"left": 0, "top": 0},
+        "width": "full",
+        "height": "full",
+        "layout": "column",
+        "align": "center",
+        "padding": ["$dialog-top", 0, 0, 0],
+        "fill": "$scrim"
+       },
+       "children": [
+        {
+         "id": "n2s",
+         "component": "Dialog",
+         "name": "Add Server",
+         "children": [
+          {
+           "id": "n2t",
+           "component": "DialogHeading",
+           "props": {
+            "title": "Add Server",
+            "message": "Paste a pairing link from kit server pair, or enter an SSH host or a Kit home on this Mac."
+           }
+          },
+          {
+           "id": "n2u",
+           "component": "Labeled",
+           "name": "Location",
+           "props": {"label": "Location"},
+           "children": [
+            {
+             "id": "n2v",
+             "name": "Location field",
+             "component": "ChipField",
+             "props": {
+              "value": "https://studio.tail1f2e.ts.net/pair#7QK2-M4XD",
+              "chip": "PAIRING LINK",
+              "icon": "key",
+              "state": "focused"
+             }
+            },
+            {
+             "id": "n2w",
+             "name": "Note",
+             "text": "Kit keeps this Mac’s device token in the Keychain.",
+             "style": {"size": "$text-control", "color": "$muted", "wrap": true}
+            }
+           ]
+          },
+          {
+           "id": "n2x",
+           "component": "Labeled",
+           "name": "Name",
+           "props": {"label": "Name"},
+           "children": [
+            {
+             "id": "n2y",
+             "component": "Field",
+             "name": "Name field",
+             "props": {"value": "studio"},
+             "parts": {"Value": {"size": "$text-body"}}
+            }
+           ]
+          },
+          {"id": "n2z", "component": "Rule"},
+          {
+           "id": "n30",
+           "name": "Actions",
+           "style": {"layout": "row", "justify": "end", "gap": 8},
+           "children": [
+            {"id": "n31", "component": "FormButton", "props": {"label": "Cancel"}},
+            {
+             "id": "n32",
+             "component": "FormButton",
+             "props": {"label": "Add Server", "kind": "primary", "state": "rest"}
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "at": [3520, 0],
+   "theme": "light"
+  }
+ ]
+}

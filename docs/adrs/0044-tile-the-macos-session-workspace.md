@@ -12,7 +12,7 @@ conversations, review surfaces, terminals, and web pages side by side.
 Terminals and web pages are not Kit UI. They are platform views, and the
 workspace has to host them next to Kit's own surfaces.
 
-Three approaches were prototyped against the same Paper design ("Kit App"):
+Three approaches were prototyped against the same design:
 
 - **Host the Kit TUI in a native shell.** Each window embeds libghostty running
   the unmodified TUI. This reuses the TUI, but every surface inherits
@@ -198,5 +198,5 @@ shows the server's state in place of its content.
 
 - [ADR 0013: Native macOS client](0013-native-macos-client.md)
 - [ADR 0018: Retain native workspace panes in full-width tabs](0018-retained-native-workspace-shell.md)
-- [Paper "Kit App" design](https://app.paper.design/file/01M4MCMMAEY5AWN7E5J0PK6X1K)
+- [Kit design](../../design/README.md)
 - [Outstanding work](https://github.com/akonwi/kit/issues?q=is%3Aopen+label%3Amacos)

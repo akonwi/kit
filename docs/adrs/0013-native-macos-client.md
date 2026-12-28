@@ -87,7 +87,7 @@ ADR 0011 exactly; the client owns reconnect backoff and snapshot fallback.
   that need the user, and standard macOS accessibility.
 - Mica's semantic surfaces and colors provide the application identity, with
   softened geometry and native macOS window chrome, controls, and text editing.
-  The [Paper "Kit App" file](https://app.paper.design/file/01M4MCMMAEY5AWN7E5J0PK6X1K) defines the presentation alongside
+  The [Kit design](../../design/README.md) in Vellum defines the presentation alongside
   `.agents/skills/design/SKILL.md`.
 - Session navigation and the workspace follow
   [ADR 0044](./0044-tile-the-macos-session-workspace.md): a window lists its

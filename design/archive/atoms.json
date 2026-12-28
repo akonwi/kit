@@ -1,0 +1,425 @@
+{
+ "vellum": 2,
+ "uses": ["system.json"],
+ "tokens": {},
+ "components": {},
+ "themes": {},
+ "boards": [
+  {
+   "id": "n1",
+   "name": "Atoms · Light",
+   "style": {"layout": "column", "width": 480, "fill": "$surface", "align": "start"},
+   "children": [
+    {
+     "id": "n2",
+     "name": "button",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n3", "component": "Button", "props": {"label": "Cancel"}}
+     ]
+    },
+    {
+     "id": "n4",
+     "name": "button-primary",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n5", "component": "Button", "props": {"label": "Send invite", "kind": "primary"}}
+     ]
+    },
+    {
+     "id": "n6",
+     "name": "button-compact",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n7", "component": "Button", "props": {"label": "Cancel", "size": "compact"}}
+     ]
+    },
+    {
+     "id": "n8",
+     "name": "button-primary-compact",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n9", "component": "Button", "props": {"label": "Send invite", "kind": "primary", "size": "compact"}}
+     ]
+    },
+    {
+     "id": "na",
+     "name": "button-disabled",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "nb", "component": "Button", "props": {"label": "Cancel", "state": "disabled"}}
+     ]
+    },
+    {
+     "id": "nc",
+     "name": "button-primary-disabled",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "nd", "component": "Button", "props": {"label": "Send invite", "kind": "primary", "state": "disabled"}}
+     ]
+    },
+    {
+     "id": "ne",
+     "name": "small",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "nf", "component": "SmallButton", "props": {"label": "Dismiss"}}
+     ]
+    },
+    {
+     "id": "ng",
+     "name": "small-bordered",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "nh", "component": "SmallButton", "props": {"label": "Retry", "kind": "bordered"}}
+     ]
+    },
+    {
+     "id": "ni",
+     "name": "small-prominent",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "nj", "component": "SmallButton", "props": {"label": "Comment", "kind": "prominent"}}
+     ]
+    },
+    {
+     "id": "nk",
+     "name": "small-bordered-disabled",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "nl", "component": "SmallButton", "props": {"label": "Retry", "kind": "bordered", "state": "disabled"}}
+     ]
+    },
+    {
+     "id": "nm",
+     "name": "meta",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "nn", "component": "MetaLabel", "props": {"label": "CONTROLS"}}
+     ]
+    },
+    {
+     "id": "no",
+     "name": "rule",
+     "style": {"padding": 8, "fill": "$surface", "width": 176},
+     "children": [
+      {"id": "np", "component": "Rule"}
+     ]
+    },
+    {
+     "id": "nq",
+     "name": "icon-label",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "nr", "component": "IconLabel", "props": {"label": "Copy", "icon": "copy"}}
+     ]
+    },
+    {
+     "id": "ns",
+     "name": "hover-label",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "nt", "component": "HoverLabel", "props": {"label": "Copy"}}
+     ]
+    },
+    {
+     "id": "nu",
+     "name": "hover-label-on",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "nv", "component": "HoverLabel", "props": {"label": "Copy", "state": "on"}}
+     ]
+    },
+    {
+     "id": "n1r",
+     "name": "form-button",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n1s", "component": "FormButton", "props": {"label": "Cancel"}}
+     ]
+    },
+    {
+     "id": "n1t",
+     "name": "form-button-primary",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n1u", "component": "FormButton", "props": {"label": "Add Server", "kind": "primary"}}
+     ]
+    },
+    {
+     "id": "n1v",
+     "name": "form-button-primary-disabled",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {
+       "id": "n1w",
+       "component": "FormButton",
+       "props": {"label": "Add Server", "kind": "primary", "state": "disabled"}
+      }
+     ]
+    },
+    {
+     "id": "n1x",
+     "name": "field",
+     "style": {"padding": 8, "fill": "$surface", "width": 216},
+     "children": [
+      {"id": "n1y", "component": "Field", "props": {"value": "studio"}}
+     ]
+    },
+    {
+     "id": "n1z",
+     "name": "field-prompt",
+     "style": {"padding": 8, "fill": "$surface", "width": 216},
+     "children": [
+      {"id": "n20", "component": "Field", "props": {"value": "me@host", "shows": "prompt"}}
+     ]
+    },
+    {
+     "id": "n21",
+     "name": "field-focused",
+     "style": {"padding": 8, "fill": "$surface", "width": 216},
+     "children": [
+      {"id": "n22", "component": "Field", "props": {"value": "studio", "state": "focused"}}
+     ]
+    },
+    {
+     "id": "n23",
+     "name": "dialog-heading",
+     "style": {"layout": "column", "align": "stretch", "padding": 8, "fill": "$surface", "width": 428},
+     "children": [
+      {
+       "id": "n24",
+       "component": "DialogHeading",
+       "props": {
+        "title": "Add Server",
+        "message": "Paste a pairing link from kit server pair, or enter an SSH host or a Kit home on this Mac."
+       }
+      }
+     ]
+    },
+    {
+     "id": "n25",
+     "name": "error-line",
+     "style": {"layout": "column", "align": "stretch", "padding": 8, "fill": "$surface", "width": 428},
+     "children": [
+      {
+       "id": "n26",
+       "component": "ErrorLine",
+       "props": {"message": "Kit saved studio but couldn’t connect: the host didn’t answer on port 22."}
+      }
+     ]
+    }
+   ],
+   "at": [0, 0],
+   "theme": "light"
+  },
+  {
+   "id": "nw",
+   "name": "Atoms · Dark",
+   "style": {"layout": "column", "width": 480, "fill": "$surface", "align": "start"},
+   "children": [
+    {
+     "id": "nx",
+     "name": "button",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "ny", "component": "Button", "props": {"label": "Cancel"}}
+     ]
+    },
+    {
+     "id": "nz",
+     "name": "button-primary",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n10", "component": "Button", "props": {"label": "Send invite", "kind": "primary"}}
+     ]
+    },
+    {
+     "id": "n11",
+     "name": "button-compact",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n12", "component": "Button", "props": {"label": "Cancel", "size": "compact"}}
+     ]
+    },
+    {
+     "id": "n13",
+     "name": "button-primary-compact",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n14", "component": "Button", "props": {"label": "Send invite", "kind": "primary", "size": "compact"}}
+     ]
+    },
+    {
+     "id": "n15",
+     "name": "button-disabled",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n16", "component": "Button", "props": {"label": "Cancel", "state": "disabled"}}
+     ]
+    },
+    {
+     "id": "n17",
+     "name": "button-primary-disabled",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n18", "component": "Button", "props": {"label": "Send invite", "kind": "primary", "state": "disabled"}}
+     ]
+    },
+    {
+     "id": "n19",
+     "name": "small",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n1a", "component": "SmallButton", "props": {"label": "Dismiss"}}
+     ]
+    },
+    {
+     "id": "n1b",
+     "name": "small-bordered",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n1c", "component": "SmallButton", "props": {"label": "Retry", "kind": "bordered"}}
+     ]
+    },
+    {
+     "id": "n1d",
+     "name": "small-prominent",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n1e", "component": "SmallButton", "props": {"label": "Comment", "kind": "prominent"}}
+     ]
+    },
+    {
+     "id": "n1f",
+     "name": "small-bordered-disabled",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n1g", "component": "SmallButton", "props": {"label": "Retry", "kind": "bordered", "state": "disabled"}}
+     ]
+    },
+    {
+     "id": "n1h",
+     "name": "meta",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n1i", "component": "MetaLabel", "props": {"label": "CONTROLS"}}
+     ]
+    },
+    {
+     "id": "n1j",
+     "name": "rule",
+     "style": {"padding": 8, "fill": "$surface", "width": 176},
+     "children": [
+      {"id": "n1k", "component": "Rule"}
+     ]
+    },
+    {
+     "id": "n1l",
+     "name": "icon-label",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n1m", "component": "IconLabel", "props": {"label": "Copy", "icon": "copy"}}
+     ]
+    },
+    {
+     "id": "n1n",
+     "name": "hover-label",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n1o", "component": "HoverLabel", "props": {"label": "Copy"}}
+     ]
+    },
+    {
+     "id": "n1p",
+     "name": "hover-label-on",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n1q", "component": "HoverLabel", "props": {"label": "Copy", "state": "on"}}
+     ]
+    },
+    {
+     "id": "n27",
+     "name": "form-button",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n28", "component": "FormButton", "props": {"label": "Cancel"}}
+     ]
+    },
+    {
+     "id": "n29",
+     "name": "form-button-primary",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {"id": "n2a", "component": "FormButton", "props": {"label": "Add Server", "kind": "primary"}}
+     ]
+    },
+    {
+     "id": "n2b",
+     "name": "form-button-primary-disabled",
+     "style": {"padding": 8, "fill": "$surface"},
+     "children": [
+      {
+       "id": "n2c",
+       "component": "FormButton",
+       "props": {"label": "Add Server", "kind": "primary", "state": "disabled"}
+      }
+     ]
+    },
+    {
+     "id": "n2d",
+     "name": "field",
+     "style": {"padding": 8, "fill": "$surface", "width": 216},
+     "children": [
+      {"id": "n2e", "component": "Field", "props": {"value": "studio"}}
+     ]
+    },
+    {
+     "id": "n2f",
+     "name": "field-prompt",
+     "style": {"padding": 8, "fill": "$surface", "width": 216},
+     "children": [
+      {"id": "n2g", "component": "Field", "props": {"value": "me@host", "shows": "prompt"}}
+     ]
+    },
+    {
+     "id": "n2h",
+     "name": "field-focused",
+     "style": {"padding": 8, "fill": "$surface", "width": 216},
+     "children": [
+      {"id": "n2i", "component": "Field", "props": {"value": "studio", "state": "focused"}}
+     ]
+    },
+    {
+     "id": "n2j",
+     "name": "dialog-heading",
+     "style": {"layout": "column", "align": "stretch", "padding": 8, "fill": "$surface", "width": 428},
+     "children": [
+      {
+       "id": "n2k",
+       "component": "DialogHeading",
+       "props": {
+        "title": "Add Server",
+        "message": "Paste a pairing link from kit server pair, or enter an SSH host or a Kit home on this Mac."
+       }
+      }
+     ]
+    },
+    {
+     "id": "n2l",
+     "name": "error-line",
+     "style": {"layout": "column", "align": "stretch", "padding": 8, "fill": "$surface", "width": 428},
+     "children": [
+      {
+       "id": "n2m",
+       "component": "ErrorLine",
+       "props": {"message": "Kit saved studio but couldn’t connect: the host didn’t answer on port 22."}
+      }
+     ]
+    }
+   ],
+   "at": [480, 0],
+   "theme": "dark"
+  }
+ ]
+}

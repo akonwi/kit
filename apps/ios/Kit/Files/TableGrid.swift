@@ -31,8 +31,8 @@ struct TableGridFind: Equatable {
     var kept: FindMatch?
 }
 
-/// A CSV or TSV file's table, as the Paper file's "CSV and TSV previews"
-/// draws it: a header row and row numbers that stay in view while the
+/// A CSV or TSV file's table, as the design's "CSV and TSV previews"
+/// draw it: a header row and row numbers that stay in view while the
 /// values scroll both ways, and the columns the person froze. A tap on a
 /// title sorts the column, sizes it or freezes the columns up to it; a
 /// press on a value copies it or its row, or comments on the row. A tap on
