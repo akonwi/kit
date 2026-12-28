@@ -1,0 +1,5730 @@
+{
+ "vellum": 2,
+ "uses": ["directions.json"],
+ "icons": "../icons",
+ "tokens": {},
+ "themes": {
+  "a-glass-dark": {
+   "appearance": "dark",
+   "extends": "a-dark",
+   "values": {"k-sidebar-sel": "#FFFFFF1F", "k-window": "#14161C9E"}
+  },
+  "a-glass-light": {
+   "appearance": "light",
+   "extends": "a-light",
+   "values": {"k-sidebar-sel": "#FFFFFF99", "k-window": "#EEF1F6A8"}
+  }
+ },
+ "components": {
+  "Tab": {
+   "name": "Tab",
+   "props": {"glyph": "chat-circle", "label": "Agent", "state": "rest"},
+   "choices": {"state": ["focused", "selected", "rest"]},
+   "children": [
+    {"icon": "{glyph}", "name": "Glyph", "style": {"color": "$neutral-10", "size": 13}},
+    {
+     "name": "Label",
+     "slot": "label",
+     "style": {"color": "$neutral-10", "size": "$text-xs", "weight": 500},
+     "text": "Agent"
+    }
+   ],
+   "style": {
+    "align": "center",
+    "border_bottom": {"color": "#00000000", "width": 2},
+    "gap": 6,
+    "height": 34,
+    "layout": "row",
+    "padding": [0, 12]
+   },
+   "variants": [
+    {
+     "parts": {"Glyph": {"color": "$k-accent"}, "Label": {"color": "$neutral-12"}},
+     "style": {"border_bottom": {"color": "$k-accent", "width": 2}},
+     "when": {"state": "focused"}
+    },
+    {
+     "parts": {"Glyph": {"color": "$neutral-11"}, "Label": {"color": "$neutral-12"}},
+     "style": {"border_bottom": {"color": "$neutral-7", "width": 2}},
+     "when": {"state": "selected"}
+    }
+   ]
+  },
+  "Tile": {
+   "name": "Tile",
+   "props": {"focused": "no"},
+   "choices": {"focused": ["yes", "no"]},
+   "children": [
+    {
+     "children": [
+      {"name": "Tabs", "slot": "tabs", "style": {"align": "end", "layout": "row", "shrink": 1}},
+      {
+       "children": [
+        {"icon": "plus", "name": "plus", "style": {"color": "$neutral-10", "size": 13}}
+       ],
+       "name": "Add",
+       "style": {
+        "align": "center",
+        "height": 26,
+        "justify": "center",
+        "layout": "row",
+        "radius": "$k-r-control",
+        "width": 26
+       }
+      },
+      {"name": "Spacer", "style": {"grow": 1}},
+      {
+       "children": [
+        {"icon": "square-split-horizontal", "name": "split-right", "style": {"color": "$neutral-10", "size": 13}},
+        {"icon": "square-split-vertical", "name": "split-down", "style": {"color": "$neutral-10", "size": 13}},
+        {"icon": "corners-out", "name": "zoom", "style": {"color": "$neutral-10", "size": 13}}
+       ],
+       "name": "Controls",
+       "style": {"align": "center", "gap": 14, "layout": "row", "padding": [0, 6]}
+      }
+     ],
+     "name": "Tab strip",
+     "style": {
+      "align": "center",
+      "border_bottom": {"color": "$k-line", "width": 1},
+      "gap": 2,
+      "height": 35,
+      "layout": "row",
+      "padding": [0, 8, 0, 4]
+     }
+    },
+    {"name": "Body", "slot": "children", "style": {"align": "stretch", "grow": 1, "layout": "column"}}
+   ],
+   "style": {
+    "align": "stretch",
+    "border": {"color": "$k-pane-border", "width": 1},
+    "clip": true,
+    "fill": "$k-pane",
+    "layout": "column",
+    "radius": "$k-r-pane"
+   },
+   "variants": [
+    {"parts": {"Controls": {"hidden": true}}, "when": {"focused": "no"}},
+    {"style": {"border": {"color": "$k-accent/35", "width": 1}}, "when": {"focused": "yes"}}
+   ]
+  },
+  "FooterItem": {
+   "name": "FooterItem",
+   "props": {"label": "speech", "tone": "plain", "value": "off"},
+   "choices": {"tone": ["plain", "good", "warn", "bad"]},
+   "children": [
+    {
+     "name": "Label",
+     "slot": "label",
+     "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": "$text-2xs"},
+     "text": "speech"
+    },
+    {
+     "name": "Value",
+     "slot": "value",
+     "style": {"color": "$neutral-11", "font": "$k-font-meta", "size": "$text-2xs", "weight": 600},
+     "text": "off"
+    }
+   ],
+   "style": {"align": "center", "gap": 5, "layout": "row"},
+   "variants": [
+    {"parts": {"Value": {"color": "$color-success-text"}}, "when": {"tone": "good"}},
+    {"parts": {"Value": {"color": "$color-warn-text"}}, "when": {"tone": "warn"}},
+    {"parts": {"Value": {"color": "$color-danger-text"}}, "when": {"tone": "bad"}}
+   ]
+  },
+  "SidebarRow": {
+   "name": "SidebarRow",
+   "props": {"badge": "none", "state": "rest", "title": "Session"},
+   "choices": {"badge": ["none", "question", "running", "unread"], "state": ["selected", "rest"]},
+   "children": [
+    {
+     "name": "Title",
+     "slot": "title",
+     "style": {"color": "$neutral-11", "grow": 1, "shrink": 1, "size": "$text-sm", "truncate": "end"},
+     "text": "Session"
+    },
+    {
+     "children": [
+      {"name": "Glyph", "style": {"color": "$color-on-warn", "size": 10, "weight": 700}, "text": "?"}
+     ],
+     "name": "Question",
+     "style": {
+      "align": "center",
+      "fill": "$color-warn",
+      "height": 16,
+      "hidden": true,
+      "justify": "center",
+      "layout": "row",
+      "radius": 8,
+      "width": 16
+     }
+    },
+    {
+     "name": "Running",
+     "style": {"border": {"color": "$k-accent", "width": 2}, "height": 12, "hidden": true, "radius": 6, "width": 12}
+    },
+    {"name": "Unread", "style": {"fill": "$k-accent", "height": 7, "hidden": true, "radius": 4, "width": 7}}
+   ],
+   "style": {"align": "center", "gap": 8, "height": 28, "layout": "row", "padding": [0, 10], "radius": "$k-r-control"},
+   "variants": [
+    {
+     "parts": {"Title": {"color": "$k-sidebar-sel-text", "weight": 500}},
+     "style": {"fill": "$k-sidebar-sel"},
+     "when": {"state": "selected"}
+    },
+    {"parts": {"Question": {"hidden": false}}, "when": {"badge": "question"}},
+    {"parts": {"Running": {"hidden": false}}, "when": {"badge": "running"}},
+    {"parts": {"Unread": {"hidden": false}}, "when": {"badge": "unread"}}
+   ]
+  },
+  "MacWindow": {
+   "name": "MacWindow",
+   "props": {
+    "b1": "none",
+    "b2": "question",
+    "b3": "none",
+    "b4": "running",
+    "b5": "none",
+    "branch": "main*",
+    "path": "~/kit",
+    "pr": "#412",
+    "pr_state": "none",
+    "r1": "Document the OKLCH helper",
+    "r2": "Pick a refresh focus",
+    "r3": "Vet the theme package",
+    "r4": "Session replica walkthrough",
+    "r5": "Ranger overview",
+    "s1": "selected",
+    "s2": "rest",
+    "s3": "rest",
+    "s4": "rest",
+    "s5": "rest",
+    "title": "Document the OKLCH helper"
+   },
+   "choices": {
+    "b1": ["none", "question", "running", "unread"],
+    "b2": ["none", "question", "running", "unread"],
+    "b3": ["none", "question", "running", "unread"],
+    "b4": ["none", "question", "running", "unread"],
+    "b5": ["none", "question", "running", "unread"],
+    "pr_state": ["none", "open"],
+    "s1": ["selected", "rest"],
+    "s2": ["selected", "rest"],
+    "s3": ["selected", "rest"],
+    "s4": ["selected", "rest"],
+    "s5": ["selected", "rest"]
+   },
+   "children": [
+    {
+     "children": [
+      {
+       "children": [
+        {
+         "children": [
+          {"name": "close", "style": {"fill": "#FF5F57", "height": 12, "radius": 6, "width": 12}},
+          {"name": "min", "style": {"fill": "#FEBC2E", "height": 12, "radius": 6, "width": 12}},
+          {"name": "zoom", "style": {"fill": "#28C840", "height": 12, "radius": 6, "width": 12}}
+         ],
+         "name": "Traffic lights",
+         "style": {"align": "center", "gap": 8, "layout": "row"}
+        },
+        {"name": "Spacer", "style": {"grow": 1}},
+        {"icon": "sidebar-simple", "name": "sidebar-simple", "style": {"color": "$neutral-10", "size": 14}},
+        {"icon": "plus", "name": "plus", "style": {"color": "$neutral-10", "size": 14}}
+       ],
+       "name": "Titlebar",
+       "style": {"align": "center", "gap": 14, "height": 44, "layout": "row", "padding": [0, 8, 0, 10]}
+      },
+      {
+       "name": "Group kit",
+       "style": {"color": "$neutral-9", "font": "$k-font-meta", "margin": [10, 10, 4, 10], "size": "$text-2xs"},
+       "text": "kit"
+      },
+      {"component": "SidebarRow", "name": "Row 1", "props": {"badge": "{b1}", "state": "{s1}", "title": "{r1}"}},
+      {"component": "SidebarRow", "name": "Row 2", "props": {"badge": "{b2}", "state": "{s2}", "title": "{r2}"}},
+      {"component": "SidebarRow", "name": "Row 3", "props": {"badge": "{b3}", "state": "{s3}", "title": "{r3}"}},
+      {"component": "SidebarRow", "name": "Row 4", "props": {"badge": "{b4}", "state": "{s4}", "title": "{r4}"}},
+      {
+       "name": "Group ranger",
+       "style": {"color": "$neutral-9", "font": "$k-font-meta", "margin": [14, 10, 4, 10], "size": "$text-2xs"},
+       "text": "ranger · ssh"
+      },
+      {"component": "SidebarRow", "name": "Row 5", "props": {"badge": "{b5}", "state": "{s5}", "title": "{r5}"}}
+     ],
+     "name": "Sidebar",
+     "style": {"align": "stretch", "gap": 2, "layout": "column", "padding": [0, 8], "width": 232}
+    },
+    {
+     "children": [
+      {
+       "children": [
+        {
+         "name": "Title",
+         "slot": "title",
+         "style": {
+          "color": "$neutral-12",
+          "font": "$k-font-title",
+          "shrink": 1,
+          "size": "$text-sm",
+          "truncate": "end",
+          "weight": "$k-title-weight"
+         },
+         "text": "Session"
+        },
+        {
+         "children": [
+          {"icon": "folder-simple", "name": "folder", "style": {"color": "$neutral-9", "size": 12}},
+          {
+           "name": "Path",
+           "slot": "path",
+           "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": "$text-2xs"},
+           "text": "~/kit"
+          },
+          {"icon": "git-branch", "name": "branch-glyph", "style": {"color": "$neutral-9", "size": 12}},
+          {
+           "name": "Branch",
+           "slot": "branch",
+           "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": "$text-2xs"},
+           "text": "main*"
+          }
+         ],
+         "name": "Location",
+         "style": {"align": "center", "gap": 5, "layout": "row"}
+        },
+        {
+         "children": [
+          {"icon": "git-pull-request", "name": "pr-glyph", "style": {"color": "$color-success-text", "size": 12}},
+          {
+           "name": "PR",
+           "slot": "pr",
+           "style": {"color": "$neutral-11", "font": "$k-font-meta", "size": "$text-2xs"},
+           "text": "#412"
+          },
+          {"name": "Checks", "style": {"fill": "$color-success", "height": 6, "radius": 3, "width": 6}}
+         ],
+         "name": "Pull request",
+         "style": {
+          "align": "center",
+          "fill": "$k-chip",
+          "gap": 5,
+          "height": 20,
+          "hidden": true,
+          "layout": "row",
+          "padding": [0, 7],
+          "radius": "$k-r-control"
+         }
+        },
+        {"name": "Spacer", "style": {"grow": 1}},
+        {"name": "Footer", "slot": "footer", "style": {"align": "center", "gap": 14, "layout": "row"}}
+       ],
+       "name": "Session bar",
+       "style": {"align": "center", "gap": 14, "height": 44, "layout": "row", "padding": [0, 16, 0, 8]}
+      },
+      {
+       "name": "Workspace",
+       "slot": "children",
+       "style": {"align": "stretch", "gap": "$k-inset", "grow": 1, "layout": "row"}
+      }
+     ],
+     "name": "Main",
+     "style": {"align": "stretch", "grow": 1, "layout": "column", "padding": [0, "$k-inset", "$k-inset", 0]}
+    },
+    {"name": "Overlay", "slot": "overlay", "style": {"pin": {"bottom": 0, "left": 0, "right": 0, "top": 0}}}
+   ],
+   "style": {
+    "align": "stretch",
+    "border": {"color": "$neutral-7", "width": 1},
+    "clip": true,
+    "fill": "$k-window",
+    "height": 800,
+    "layout": "row",
+    "radius": 12,
+    "width": 1280
+   },
+   "variants": [
+    {"parts": {"Pull request": {"hidden": false}}, "when": {"pr_state": "open"}}
+   ]
+  },
+  "UserTurn": {
+   "name": "UserTurn",
+   "props": {"text": "Message"},
+   "children": [
+    {
+     "name": "Text",
+     "slot": "text",
+     "style": {"color": "$k-user-text", "line_height": 20, "size": "$text-sm", "wrap": true},
+     "text": "Message"
+    }
+   ],
+   "style": {
+    "border_left": {"color": "$k-user-rule", "width": "$k-user-rule-width"},
+    "fill": "$k-user",
+    "layout": "column",
+    "padding": [10, 14],
+    "radius": "$k-r-user"
+   }
+  },
+  "ToolRow": {
+   "name": "ToolRow",
+   "props": {
+    "arg": "static func oklch",
+    "from": "kit",
+    "glyph": "magnifying-glass",
+    "meta": "",
+    "source": "plugin",
+    "verb": "Search"
+   },
+   "choices": {"from": ["kit", "plugin"]},
+   "children": [
+    {"icon": "{glyph}", "name": "Glyph", "style": {"color": "$neutral-10", "size": 13}},
+    {"name": "Verb", "slot": "verb", "style": {"color": "$neutral-12", "size": "$text-sm"}, "text": "Search"},
+    {
+     "children": [
+      {
+       "name": "Arg",
+       "slot": "arg",
+       "style": {"color": "$neutral-11", "font": "$font-mono", "size": "$text-2xs", "truncate": "end"},
+       "text": "static func oklch"
+      }
+     ],
+     "name": "Chip",
+     "style": {
+      "border": {"color": "$k-chip-border", "width": 1},
+      "fill": "$k-chip",
+      "layout": "row",
+      "padding": [1, 6],
+      "radius": "$k-r-control",
+      "shrink": 1
+     }
+    },
+    {"name": "Meta", "slot": "meta", "style": {"color": "$neutral-9", "size": "$text-2xs"}, "text": ""},
+    {
+     "name": "Source",
+     "slot": "source",
+     "style": {"color": "$neutral-9", "font": "$k-font-meta", "hidden": true, "size": 10},
+     "text": "plugin"
+    }
+   ],
+   "style": {"align": "center", "gap": 8, "height": 26, "layout": "row"},
+   "variants": [
+    {"parts": {"Source": {"hidden": false}}, "when": {"from": "plugin"}}
+   ]
+  },
+  "ToolSummary": {
+   "name": "ToolSummary",
+   "props": {"label": "4 tool calls"},
+   "children": [
+    {"icon": "caret-down", "name": "Caret", "style": {"color": "$neutral-10", "size": 10}},
+    {"name": "Label", "slot": "label", "style": {"color": "$neutral-11", "size": "$text-xs"}, "text": "4 tool calls"}
+   ],
+   "style": {"align": "center", "gap": 6, "height": 22, "layout": "row"}
+  },
+  "Prose": {
+   "name": "Prose",
+   "props": {"text": "Reply"},
+   "children": [
+    {
+     "name": "Text",
+     "slot": "text",
+     "style": {"color": "$neutral-12", "line_height": 21, "size": "$text-sm", "wrap": true},
+     "text": "Reply"
+    }
+   ],
+   "style": {"layout": "column"}
+  },
+  "PluginMessage": {
+   "name": "PluginMessage",
+   "props": {"plugin": "review-loop", "summary": "Review the current working tree."},
+   "children": [
+    {"icon": "caret-right", "name": "Caret", "style": {"color": "$neutral-10", "size": 10}},
+    {"icon": "plug", "name": "Glyph", "style": {"color": "$neutral-10", "size": 13}},
+    {
+     "name": "Plugin",
+     "slot": "plugin",
+     "style": {"color": "$neutral-12", "size": "$text-sm", "weight": 500},
+     "text": "review-loop"
+    },
+    {
+     "name": "Summary",
+     "slot": "summary",
+     "style": {"color": "$neutral-11", "shrink": 1, "size": "$text-sm", "truncate": "end"},
+     "text": "Review the current working tree."
+    }
+   ],
+   "style": {"align": "center", "gap": 7, "height": 26, "layout": "row"}
+  },
+  "Composer": {
+   "name": "Composer",
+   "props": {"effort": "medium", "model": "GPT-6 Luna", "placeholder": "Ask Kit…", "state": "idle"},
+   "choices": {"state": ["idle", "running"]},
+   "children": [
+    {
+     "name": "Placeholder",
+     "slot": "placeholder",
+     "style": {"color": "$neutral-9", "size": "$text-sm"},
+     "text": "Ask Kit…"
+    },
+    {
+     "children": [
+      {
+       "children": [
+        {"icon": "sparkle", "name": "sparkle", "style": {"color": "$neutral-10", "size": 11}},
+        {
+         "name": "Model",
+         "slot": "model",
+         "style": {"color": "$neutral-11", "size": "$text-2xs"},
+         "text": "GPT-6 Luna"
+        },
+        {"name": "Sep", "style": {"fill": "$k-line", "height": 12, "width": 1}},
+        {"name": "Effort", "slot": "effort", "style": {"color": "$neutral-11", "size": "$text-2xs"}, "text": "medium"}
+       ],
+       "name": "Model chip",
+       "style": {
+        "align": "center",
+        "fill": "$k-chip",
+        "gap": 6,
+        "height": 22,
+        "layout": "row",
+        "padding": [0, 8],
+        "radius": "$k-r-control"
+       }
+      },
+      {"name": "Spacer", "style": {"grow": 1}},
+      {"icon": "microphone", "name": "Mic", "style": {"color": "$neutral-10", "size": 14}},
+      {
+       "name": "Send",
+       "style": {
+        "align": "center",
+        "fill": "$k-send",
+        "height": 26,
+        "justify": "center",
+        "layout": "row",
+        "radius": "$k-r-control",
+        "width": 26
+       },
+       "children": [
+        {"icon": "arrow-up", "name": "Send glyph", "style": {"color": "$k-on-send", "size": 13}},
+        {
+         "id": "n18",
+         "name": "Stop",
+         "style": {"fill": "$k-on-send", "height": 9, "hidden": true, "radius": 2, "width": 9}
+        }
+       ]
+      }
+     ],
+     "name": "Controls",
+     "style": {"align": "center", "gap": 12, "layout": "row"}
+    }
+   ],
+   "style": {
+    "align": "stretch",
+    "border": {"color": "$k-composer-border", "width": 1},
+    "fill": "$k-composer",
+    "gap": 14,
+    "layout": "column",
+    "padding": [12, 12, 10, 14],
+    "radius": "$k-r-composer",
+    "shadow": {"blur": 12, "color": "$k-composer-shadow", "x": 0, "y": 2}
+   },
+   "variants": [
+    {
+     "parts": {"Send": {"fill": "$k-send"}, "Send glyph": {"hidden": true}, "Stop": {"hidden": false}},
+     "when": {"state": "running"}
+    }
+   ]
+  },
+  "Conversation": {
+   "name": "Conversation",
+   "props": {"placeholder": "Ask Kit…", "state": "idle"},
+   "choices": {"state": ["idle", "running"]},
+   "children": [
+    {
+     "children": [
+      {
+       "name": "Column",
+       "slot": "children",
+       "style": {"align": "stretch", "gap": 14, "layout": "column", "max_width": 680, "width": "full"}
+      }
+     ],
+     "name": "Transcript",
+     "style": {"align": "start", "grow": 1, "justify": "center", "layout": "row", "padding": [24, 28, 12, 28]}
+    },
+    {
+     "children": [
+      {
+       "children": [
+        {"name": "Dock", "slot": "dock", "style": {"align": "stretch", "layout": "column"}},
+        {"component": "Composer", "name": "Composer", "props": {"placeholder": "{placeholder}", "state": "{state}"}}
+       ],
+       "name": "Column",
+       "style": {"align": "stretch", "gap": 8, "layout": "column", "max_width": 680, "width": "full"}
+      }
+     ],
+     "name": "Composer area",
+     "style": {"justify": "center", "layout": "row", "padding": [0, 20, 16, 20]}
+    }
+   ],
+   "style": {"align": "stretch", "grow": 1, "layout": "column"}
+  },
+  "DiffView": {
+   "name": "DiffView",
+   "props": {},
+   "children": [
+    {
+     "children": [
+      {
+       "children": [
+        {
+         "children": [
+          {"name": "t", "style": {"color": "$neutral-12", "size": "$text-2xs", "weight": 500}, "text": "Uncommitted"}
+         ],
+         "name": "Uncommitted",
+         "style": {"fill": "$k-pane", "padding": [2, 8], "radius": 4}
+        },
+        {
+         "children": [
+          {"name": "t", "style": {"color": "$neutral-10", "size": "$text-2xs"}, "text": "Branch"}
+         ],
+         "name": "Branch",
+         "style": {"padding": [2, 8]}
+        }
+       ],
+       "name": "Target",
+       "style": {"fill": "$k-chip", "layout": "row", "padding": 2, "radius": "$k-r-control"}
+      },
+      {"name": "Count", "style": {"color": "$neutral-10", "size": "$text-2xs"}, "text": "2 files  +14 −3"},
+      {"name": "Spacer", "style": {"grow": 1}},
+      {"icon": "dots-three", "name": "More", "style": {"color": "$neutral-10", "size": 14}}
+     ],
+     "name": "Toolbar",
+     "style": {
+      "align": "center",
+      "border_bottom": {"color": "$k-line", "width": 1},
+      "gap": 10,
+      "height": 36,
+      "layout": "row",
+      "padding": [0, 10]
+     }
+    },
+    {
+     "children": [
+      {"icon": "caret-down", "name": "caret", "style": {"color": "$neutral-10", "size": 10}},
+      {
+       "name": "Path",
+       "style": {
+        "color": "$neutral-12",
+        "font": "$font-mono",
+        "grow": 1,
+        "shrink": 1,
+        "size": "$text-2xs",
+        "truncate": "start",
+        "weight": 500
+       },
+       "text": "apps/macos/Sources/Kit/Support/MicaTheme.swift"
+      },
+      {
+       "name": "Stat",
+       "style": {"color": "$color-success-text", "font": "$font-mono", "size": "$text-2xs"},
+       "text": "+1"
+      }
+     ],
+     "name": "File header",
+     "style": {
+      "align": "center",
+      "border_bottom": {"color": "$k-line", "width": 1},
+      "fill": "$k-card",
+      "gap": 8,
+      "height": 30,
+      "layout": "row",
+      "padding": [0, 10]
+     }
+    },
+    {
+     "children": [
+      {
+       "name": "L1",
+       "style": {
+        "color": "$neutral-9",
+        "font": "$font-mono",
+        "line_height": 19,
+        "margin": [0, 10],
+        "size": "$text-2xs",
+        "truncate": "end"
+       },
+       "text": "27 27        Self.oklch(self.dark ? dark : light, 0, 263)"
+      },
+      {
+       "name": "L2",
+       "style": {
+        "color": "$neutral-9",
+        "font": "$font-mono",
+        "line_height": 19,
+        "margin": [0, 10],
+        "size": "$text-2xs",
+        "truncate": "end"
+       },
+       "text": "28 28    }"
+      },
+      {
+       "children": [
+        {
+         "name": "t",
+         "style": {
+          "color": "$color-success-text",
+          "font": "$font-mono",
+          "line_height": 19,
+          "shrink": 1,
+          "size": "$text-2xs",
+          "truncate": "end"
+         },
+         "text": "   29 +  /// Converts OKLCH lightness, chroma and hue to sRGB."
+        }
+       ],
+       "name": "L3",
+       "style": {"fill": "$k-added", "layout": "row", "padding": [0, 10]}
+      },
+      {
+       "name": "L4",
+       "style": {
+        "color": "$neutral-12",
+        "font": "$font-mono",
+        "line_height": 19,
+        "margin": [0, 10],
+        "size": "$text-2xs",
+        "truncate": "end"
+       },
+       "text": "29 30    static func oklch(_ l: Double, _ c: Double, _ h: Double) -> Color {"
+      },
+      {
+       "name": "L5",
+       "style": {
+        "color": "$neutral-12",
+        "font": "$font-mono",
+        "line_height": 19,
+        "margin": [0, 10],
+        "size": "$text-2xs",
+        "truncate": "end"
+       },
+       "text": "30 31        let a = c * cos(h * .pi / 180), b = c * sin(h * .pi / 180)"
+      }
+     ],
+     "name": "Lines",
+     "style": {"align": "stretch", "layout": "column", "padding": [6, 0]}
+    },
+    {
+     "children": [
+      {"icon": "caret-right", "name": "caret", "style": {"color": "$neutral-10", "size": 10}},
+      {
+       "name": "Path",
+       "style": {
+        "color": "$neutral-12",
+        "font": "$font-mono",
+        "grow": 1,
+        "shrink": 1,
+        "size": "$text-2xs",
+        "truncate": "start",
+        "weight": 500
+       },
+       "text": "apps/ios/Kit/Session/SessionScreen.swift"
+      },
+      {
+       "name": "Stat",
+       "style": {"color": "$neutral-10", "font": "$font-mono", "size": "$text-2xs"},
+       "text": "+13 −3"
+      }
+     ],
+     "name": "File header 2",
+     "style": {
+      "align": "center",
+      "border_bottom": {"color": "$k-line", "width": 1},
+      "border_top": {"color": "$k-line", "width": 1},
+      "fill": "$k-card",
+      "gap": 8,
+      "height": 30,
+      "layout": "row",
+      "padding": [0, 10]
+     }
+    }
+   ],
+   "style": {"align": "stretch", "clip": true, "grow": 1, "layout": "column"}
+  },
+  "TerminalView": {
+   "name": "TerminalView",
+   "props": {},
+   "children": [
+    {
+     "name": "L1",
+     "style": {"color": "$neutral-10", "font": "$font-mono", "line_height": 18, "size": "$text-2xs"},
+     "text": "~/kit main* ❯ go test ./internal/session/..."
+    },
+    {
+     "name": "L2",
+     "style": {"color": "$color-success-text", "font": "$font-mono", "line_height": 18, "size": "$text-2xs"},
+     "text": "ok   github.com/akonwi/kit/internal/session        4.112s"
+    },
+    {
+     "name": "L3",
+     "style": {"color": "$color-success-text", "font": "$font-mono", "line_height": 18, "size": "$text-2xs"},
+     "text": "ok   github.com/akonwi/kit/internal/session/store  0.871s"
+    },
+    {
+     "name": "L4",
+     "style": {"color": "$neutral-10", "font": "$font-mono", "line_height": 18, "size": "$text-2xs"},
+     "text": "~/kit main* ❯ swift build --package-path apps/apple/KitShared"
+    },
+    {
+     "name": "L5",
+     "style": {"color": "$neutral-12", "font": "$font-mono", "line_height": 18, "size": "$text-2xs"},
+     "text": "Building for debugging..."
+    },
+    {
+     "name": "L6",
+     "style": {"color": "$neutral-12", "font": "$font-mono", "line_height": 18, "size": "$text-2xs"},
+     "text": "[142/318] Compiling KitConversationUI Composer.swift"
+    },
+    {
+     "children": [
+      {
+       "name": "p",
+       "style": {"color": "$neutral-10", "font": "$font-mono", "line_height": 18, "size": "$text-2xs"},
+       "text": "~/kit main* ❯ "
+      },
+      {"name": "Cursor", "style": {"fill": "$neutral-12", "height": 14, "width": 7}}
+     ],
+     "name": "Prompt",
+     "style": {"align": "center", "layout": "row"}
+    }
+   ],
+   "style": {"align": "stretch", "clip": true, "gap": 0, "grow": 1, "layout": "column", "padding": [10, 12]}
+  },
+  "BrowserView": {
+   "name": "BrowserView",
+   "props": {"url": "github.com/akonwi/kit/pull/412/checks"},
+   "children": [
+    {
+     "children": [
+      {"icon": "caret-left", "name": "back", "style": {"color": "$neutral-10", "size": 13}},
+      {"icon": "caret-right", "name": "fwd", "style": {"color": "$neutral-8", "size": 13}},
+      {"icon": "arrow-clockwise", "name": "reload", "style": {"color": "$neutral-10", "size": 13}},
+      {
+       "children": [
+        {
+         "name": "URL",
+         "slot": "url",
+         "style": {"color": "$neutral-11", "font": "$font-mono", "shrink": 1, "size": "$text-2xs", "truncate": "end"},
+         "text": "github.com/akonwi/kit/pull/412/checks"
+        }
+       ],
+       "name": "Address",
+       "style": {
+        "align": "center",
+        "fill": "$k-chip",
+        "grow": 1,
+        "height": 24,
+        "layout": "row",
+        "padding": [0, 10],
+        "radius": "$k-r-control"
+       }
+      },
+      {"icon": "arrow-square-out", "name": "out", "style": {"color": "$neutral-10", "size": 13}}
+     ],
+     "name": "Toolbar",
+     "style": {
+      "align": "center",
+      "border_bottom": {"color": "$k-line", "width": 1},
+      "gap": 12,
+      "height": 38,
+      "layout": "row",
+      "padding": [0, 10]
+     }
+    },
+    {
+     "children": [
+      {
+       "name": "H",
+       "style": {"color": "$neutral-12", "size": 17, "weight": 600},
+       "text": "Refresh the Apple app foundations #412"
+      },
+      {
+       "name": "Sub",
+       "style": {"color": "$neutral-10", "size": "$text-xs"},
+       "text": "All checks have passed · 6 successful"
+      },
+      {
+       "children": [
+        {
+         "children": [
+          {"icon": "check-circle", "name": "i", "style": {"color": "$color-success", "size": 13}},
+          {"name": "t", "style": {"color": "$neutral-12", "size": "$text-xs"}, "text": "go test ./..."}
+         ],
+         "name": "r1",
+         "style": {
+          "align": "center",
+          "border_bottom": {"color": "$k-line", "width": 1},
+          "gap": 8,
+          "height": 32,
+          "layout": "row",
+          "padding": [0, 10]
+         }
+        },
+        {
+         "children": [
+          {"icon": "check-circle", "name": "i", "style": {"color": "$color-success", "size": 13}},
+          {"name": "t", "style": {"color": "$neutral-12", "size": "$text-xs"}, "text": "xcodebuild test (macOS)"}
+         ],
+         "name": "r2",
+         "style": {
+          "align": "center",
+          "border_bottom": {"color": "$k-line", "width": 1},
+          "gap": 8,
+          "height": 32,
+          "layout": "row",
+          "padding": [0, 10]
+         }
+        },
+        {
+         "children": [
+          {"icon": "check-circle", "name": "i", "style": {"color": "$color-success", "size": 13}},
+          {"name": "t", "style": {"color": "$neutral-12", "size": "$text-xs"}, "text": "iOS UI tests"}
+         ],
+         "name": "r3",
+         "style": {"align": "center", "gap": 8, "height": 32, "layout": "row", "padding": [0, 10]}
+        }
+       ],
+       "name": "Checks",
+       "style": {
+        "align": "stretch",
+        "border": {"color": "$k-card-border", "width": 1},
+        "layout": "column",
+        "margin": [8, 0, 0, 0],
+        "radius": "$k-r-card"
+       }
+      }
+     ],
+     "name": "Page",
+     "style": {"align": "stretch", "gap": 6, "grow": 1, "layout": "column", "padding": [20, 22]}
+    }
+   ],
+   "style": {"align": "stretch", "clip": true, "grow": 1, "layout": "column"}
+  },
+  "Dock": {
+   "name": "Dock",
+   "props": {
+    "cancel": "Deny",
+    "confirm": "Allow once",
+    "d1": "",
+    "d2": "",
+    "d3": "",
+    "glyph": "warning",
+    "kind": "confirm",
+    "message": "Message",
+    "o1": "Option",
+    "o2": "Option",
+    "o3": "Option",
+    "source": "tool-approval",
+    "title": "Allow this command?"
+   },
+   "choices": {"kind": ["confirm", "select"]},
+   "children": [
+    {
+     "children": [
+      {"icon": "{glyph}", "name": "Glyph", "style": {"color": "$color-warn-text", "size": 15}},
+      {
+       "name": "Title",
+       "slot": "title",
+       "style": {"color": "$neutral-12", "shrink": 1, "size": "$text-sm", "truncate": "end", "weight": 600},
+       "text": "Allow this command?"
+      },
+      {
+       "children": [
+        {"icon": "plug", "name": "i", "style": {"color": "$neutral-10", "size": 10}},
+        {
+         "name": "Source",
+         "slot": "source",
+         "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 10},
+         "text": "tool-approval"
+        }
+       ],
+       "name": "Source chip",
+       "style": {
+        "align": "center",
+        "fill": "$k-chip",
+        "gap": 4,
+        "height": 18,
+        "layout": "row",
+        "padding": [0, 6],
+        "radius": 4
+       }
+      },
+      {"name": "Spacer", "style": {"grow": 1}},
+      {"icon": "x", "name": "Close", "style": {"color": "$neutral-10", "size": 12}}
+     ],
+     "name": "Header",
+     "style": {"align": "center", "gap": 8, "layout": "row"}
+    },
+    {
+     "name": "Message",
+     "slot": "message",
+     "style": {"color": "$neutral-11", "line_height": 19, "size": "$text-xs", "wrap": true},
+     "text": "Message"
+    },
+    {
+     "children": [
+      {
+       "children": [
+        {
+         "name": "k",
+         "style": {"color": "$neutral-9", "font": "$font-mono", "size": "$text-2xs", "width": 14},
+         "text": "A"
+        },
+        {
+         "children": [
+          {
+           "name": "l",
+           "slot": "o1",
+           "style": {"color": "$neutral-12", "size": "$text-sm", "weight": 500},
+           "text": "Option"
+          },
+          {"name": "d", "slot": "d1", "style": {"color": "$neutral-10", "size": "$text-xs"}, "text": ""}
+         ],
+         "name": "c",
+         "style": {"gap": 1, "layout": "column"}
+        }
+       ],
+       "name": "Option A",
+       "style": {
+        "align": "start",
+        "fill": "$k-user",
+        "gap": 10,
+        "layout": "row",
+        "padding": [7, 10],
+        "radius": "$k-r-control"
+       }
+      },
+      {
+       "children": [
+        {
+         "name": "k",
+         "style": {"color": "$neutral-9", "font": "$font-mono", "size": "$text-2xs", "width": 14},
+         "text": "B"
+        },
+        {
+         "children": [
+          {
+           "name": "l",
+           "slot": "o2",
+           "style": {"color": "$neutral-12", "size": "$text-sm", "weight": 500},
+           "text": "Option"
+          },
+          {"name": "d", "slot": "d2", "style": {"color": "$neutral-10", "size": "$text-xs"}, "text": ""}
+         ],
+         "name": "c",
+         "style": {"gap": 1, "layout": "column"}
+        }
+       ],
+       "name": "Option B",
+       "style": {"align": "start", "gap": 10, "layout": "row", "padding": [7, 10], "radius": "$k-r-control"}
+      },
+      {
+       "children": [
+        {
+         "name": "k",
+         "style": {"color": "$neutral-9", "font": "$font-mono", "size": "$text-2xs", "width": 14},
+         "text": "C"
+        },
+        {
+         "children": [
+          {
+           "name": "l",
+           "slot": "o3",
+           "style": {"color": "$neutral-12", "size": "$text-sm", "weight": 500},
+           "text": "Option"
+          },
+          {"name": "d", "slot": "d3", "style": {"color": "$neutral-10", "size": "$text-xs"}, "text": ""}
+         ],
+         "name": "c",
+         "style": {"gap": 1, "layout": "column"}
+        }
+       ],
+       "name": "Option C",
+       "style": {"align": "start", "gap": 10, "layout": "row", "padding": [7, 10], "radius": "$k-r-control"}
+      }
+     ],
+     "name": "Options",
+     "style": {"align": "stretch", "gap": 2, "layout": "column", "margin": [0, -6]}
+    },
+    {
+     "children": [
+      {"name": "Spacer", "style": {"grow": 1}},
+      {
+       "children": [
+        {
+         "name": "t",
+         "slot": "cancel",
+         "style": {"color": "$neutral-12", "size": "$text-xs", "weight": 500},
+         "text": "Deny"
+        }
+       ],
+       "name": "Cancel",
+       "style": {
+        "align": "center",
+        "border": {"color": "$k-card-border", "width": 1},
+        "fill": "$k-pane",
+        "height": 26,
+        "layout": "row",
+        "padding": [0, 12],
+        "radius": "$k-r-control"
+       }
+      },
+      {
+       "children": [
+        {
+         "name": "t",
+         "slot": "confirm",
+         "style": {"color": "$color-on-primary", "size": "$text-xs", "weight": 600},
+         "text": "Allow once"
+        }
+       ],
+       "name": "Confirm",
+       "style": {
+        "align": "center",
+        "fill": "$color-primary",
+        "height": 26,
+        "layout": "row",
+        "padding": [0, 12],
+        "radius": "$k-r-control"
+       }
+      }
+     ],
+     "name": "Buttons",
+     "style": {"align": "center", "gap": 8, "layout": "row"}
+    }
+   ],
+   "style": {
+    "align": "stretch",
+    "border": {"color": "$k-card-border", "width": 1},
+    "fill": "$k-card",
+    "gap": 10,
+    "layout": "column",
+    "padding": [12, 14],
+    "radius": "$k-r-composer"
+   },
+   "variants": [
+    {"parts": {"Options": {"hidden": true}}, "when": {"kind": "confirm"}},
+    {"parts": {"Buttons": {"hidden": true}, "Glyph": {"color": "$k-accent"}}, "when": {"kind": "select"}}
+   ]
+  },
+  "Marker": {
+   "name": "Marker",
+   "props": {"n": "1"},
+   "children": [
+    {"name": "N", "slot": "n", "style": {"color": "#FFFFFF", "size": 11, "weight": 700}, "text": "1"}
+   ],
+   "style": {
+    "align": "center",
+    "fill": "#E5484D",
+    "height": 20,
+    "justify": "center",
+    "layout": "row",
+    "radius": 10,
+    "shadow": {"blur": 0, "color": "#FFFFFF", "spread": 2, "x": 0, "y": 0},
+    "width": 20
+   }
+  },
+  "LegendRow": {
+   "name": "LegendRow",
+   "props": {"api": "kit/footer/set", "n": "1", "where": "Where", "why": "Why"},
+   "children": [
+    {"component": "Marker", "name": "Marker", "props": {"n": "{n}"}},
+    {
+     "children": [
+      {
+       "children": [
+        {
+         "name": "Where",
+         "slot": "where",
+         "style": {"color": "$neutral-12", "size": 14, "weight": 600},
+         "text": "Where"
+        },
+        {
+         "name": "API",
+         "slot": "api",
+         "style": {"color": "$neutral-10", "font": "$font-mono", "size": 11},
+         "text": "kit/footer/set"
+        }
+       ],
+       "name": "Top",
+       "style": {"align": "start", "gap": 1, "layout": "column"}
+      },
+      {
+       "name": "Why",
+       "slot": "why",
+       "style": {"color": "$neutral-11", "line_height": 19, "size": 13, "wrap": true},
+       "text": "Why"
+      }
+     ],
+     "name": "Text",
+     "style": {"gap": 3, "grow": 1, "layout": "column", "shrink": 1}
+    }
+   ],
+   "style": {"align": "start", "gap": 10, "layout": "row", "width": "full"}
+  },
+  "Toast": {
+   "name": "Toast",
+   "props": {
+    "glyph": "info",
+    "source": "speech",
+    "subtitle": "Replies are read aloud in this session.",
+    "title": "Speech enabled",
+    "variant": "info"
+   },
+   "choices": {"variant": ["info", "warning", "error"]},
+   "children": [
+    {"icon": "{glyph}", "name": "Glyph", "style": {"color": "$k-accent", "size": 15}},
+    {
+     "children": [
+      {
+       "children": [
+        {
+         "name": "Title",
+         "slot": "title",
+         "style": {"color": "$neutral-12", "size": "$text-sm", "weight": 600},
+         "text": "Speech enabled"
+        },
+        {
+         "name": "Source",
+         "slot": "source",
+         "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": 10},
+         "text": "speech"
+        }
+       ],
+       "name": "Top",
+       "style": {"align": "center", "gap": 8, "layout": "row"}
+      },
+      {
+       "name": "Subtitle",
+       "slot": "subtitle",
+       "style": {"color": "$neutral-11", "line_height": 18, "size": "$text-xs", "wrap": true},
+       "text": "Replies are read aloud in this session."
+      }
+     ],
+     "name": "Body",
+     "style": {"gap": 2, "grow": 1, "layout": "column", "shrink": 1}
+    },
+    {"icon": "x", "name": "Close", "style": {"color": "$neutral-9", "size": 11}}
+   ],
+   "style": {
+    "align": "start",
+    "border": {"color": "$derived-popover-border", "width": 1},
+    "fill": "$color-surface-overlay",
+    "gap": 10,
+    "layout": "row",
+    "padding": [10, 12],
+    "radius": "$k-r-composer",
+    "shadow": [{"blur": 24, "color": "#0000001F", "x": 0, "y": 8}, {"blur": 2, "color": "#00000014", "x": 0, "y": 1}],
+    "width": 300
+   },
+   "variants": [
+    {"parts": {"Glyph": {"color": "$color-warn-text"}}, "when": {"variant": "warning"}},
+    {"parts": {"Glyph": {"color": "$color-danger"}}, "when": {"variant": "error"}}
+   ]
+  },
+  "PaletteRow": {
+   "name": "PaletteRow",
+   "props": {"detail": "", "glyph": "hash", "state": "rest", "title": "Command", "trailing": ""},
+   "choices": {"state": ["selected", "rest"]},
+   "children": [
+    {"icon": "{glyph}", "name": "Glyph", "style": {"color": "$neutral-10", "size": 14}},
+    {
+     "name": "Title",
+     "slot": "title",
+     "style": {"color": "$neutral-12", "size": "$text-sm", "weight": 500},
+     "text": "Command"
+    },
+    {
+     "name": "Detail",
+     "slot": "detail",
+     "style": {"color": "$neutral-10", "grow": 1, "shrink": 1, "size": "$text-xs", "truncate": "end"},
+     "text": ""
+    },
+    {
+     "name": "Trailing",
+     "slot": "trailing",
+     "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": "$text-2xs"},
+     "text": ""
+    }
+   ],
+   "style": {"align": "center", "gap": 10, "height": 32, "layout": "row", "padding": [0, 10], "radius": "$k-r-control"},
+   "variants": [
+    {"parts": {"Glyph": {"color": "$k-accent"}}, "style": {"fill": "$k-user"}, "when": {"state": "selected"}}
+   ]
+  },
+  "Seg": {
+   "name": "Seg",
+   "props": {"badge": "none", "count": "2", "fit": "labels", "glyph": "chat-circle", "label": "Agent", "state": "rest"},
+   "choices": {"badge": ["none", "count", "live"], "fit": ["labels", "icons"], "state": ["selected", "rest"]},
+   "children": [
+    {
+     "children": [
+      {"icon": "{glyph}", "name": "Glyph", "style": {"color": "$neutral-11", "size": 14}},
+      {
+       "children": [
+        {"name": "N", "slot": "count", "style": {"color": "$color-on-accent", "size": 9, "weight": 700}, "text": "2"}
+       ],
+       "name": "Count",
+       "style": {
+        "align": "center",
+        "fill": "$k-accent",
+        "height": 13,
+        "hidden": true,
+        "justify": "center",
+        "layout": "row",
+        "min_width": 13,
+        "padding": [0, 3],
+        "pin": {"right": -9, "top": -6},
+        "radius": 7
+       }
+      },
+      {
+       "name": "Dot",
+       "style": {
+        "border": {"color": "$k-chip", "width": 1.5},
+        "fill": "$k-accent",
+        "height": 8,
+        "hidden": true,
+        "pin": {"right": -3, "top": -3},
+        "radius": 4,
+        "width": 8
+       }
+      },
+      {
+       "name": "Live",
+       "style": {
+        "border": {"color": "$k-accent", "width": 1.5},
+        "fill": "$k-chip",
+        "height": 8,
+        "hidden": true,
+        "pin": {"right": -3, "top": -3},
+        "radius": 4,
+        "width": 8
+       }
+      }
+     ],
+     "name": "Icon",
+     "style": {"layout": "row"}
+    },
+    {"name": "Label", "slot": "label", "style": {"color": "$neutral-11", "size": 13, "weight": 500}, "text": "Agent"}
+   ],
+   "style": {
+    "align": "center",
+    "basis": 0,
+    "border": {"color": "#00000000", "width": 1},
+    "gap": 6,
+    "grow": 1,
+    "justify": "center",
+    "layout": "row",
+    "padding": [7, 4],
+    "radius": "$k-r-button-phone"
+   },
+   "variants": [
+    {
+     "parts": {"Glyph": {"color": "$neutral-12"}, "Label": {"color": "$neutral-12", "weight": 600}},
+     "style": {
+      "border": {"color": "$k-composer-border", "width": 1},
+      "fill": "$k-composer",
+      "shadow": {"blur": 4, "color": "$k-composer-shadow", "x": 0, "y": 1}
+     },
+     "when": {"state": "selected"}
+    },
+    {"parts": {"Count": {"hidden": false}}, "when": {"badge": "count"}},
+    {"parts": {"Glyph": {"size": 16}, "Label": {"hidden": true}}, "when": {"fit": "icons"}},
+    {"parts": {"Count": {"hidden": true}, "Dot": {"hidden": false}}, "when": {"badge": "count", "fit": "labels"}},
+    {"parts": {"Count": {"hidden": true}, "Dot": {"hidden": true}}, "when": {"badge": "count", "state": "selected"}},
+    {"parts": {"Live": {"hidden": false}}, "when": {"badge": "live"}},
+    {"parts": {"Live": {"fill": "$k-composer"}}, "when": {"badge": "live", "state": "selected"}}
+   ]
+  },
+  "Phone": {
+   "name": "Phone",
+   "props": {
+    "agent": "selected",
+    "agent_badge": "none",
+    "agent_glyph": "chat-circle",
+    "agent_label": "Chat",
+    "changes": "rest",
+    "composer": "shown",
+    "files": "rest",
+    "meta": "~/kit · main*",
+    "notes": "rest",
+    "placeholder": "Ask Kit…",
+    "title": "Document the OKLCH helper",
+    "tabs": "labels",
+    "shell": "rest",
+    "shell_badge": "none"
+   },
+   "choices": {
+    "agent": ["selected", "rest"],
+    "agent_badge": ["none", "count", "menu", "menu-live"],
+    "changes": ["selected", "rest"],
+    "composer": ["shown", "hidden"],
+    "files": ["selected", "rest"],
+    "notes": ["selected", "rest"]
+   },
+   "children": [
+    {
+     "children": [
+      {"name": "Time", "style": {"color": "$neutral-12", "size": 16, "weight": 600}, "text": "11:05"},
+      {"name": "Spacer", "style": {"grow": 1}},
+      {"name": "Battery", "style": {"fill": "$neutral-12", "height": 12, "radius": 4, "width": 26}}
+     ],
+     "name": "Status bar",
+     "style": {"align": "center", "height": 54, "layout": "row", "padding": [16, 32, 0, 40]}
+    },
+    {
+     "children": [
+      {
+       "children": [
+        {"icon": "caret-left", "name": "caret-left", "style": {"color": "$neutral-12", "size": 18}}
+       ],
+       "name": "Back",
+       "style": {
+        "align": "center",
+        "border": {"color": "$k-composer-border", "width": 1},
+        "fill": "$k-composer",
+        "height": 44,
+        "justify": "center",
+        "layout": "row",
+        "radius": "$k-r-button-phone",
+        "shadow": {"blur": 10, "color": "$k-composer-shadow", "x": 0, "y": 2},
+        "width": 44
+       }
+      },
+      {
+       "children": [
+        {
+         "name": "Title",
+         "slot": "title",
+         "style": {
+          "color": "$neutral-12",
+          "font": "$k-font-title",
+          "size": 17,
+          "truncate": "end",
+          "weight": "$k-title-weight"
+         },
+         "text": "Document the OKLCH helper"
+        },
+        {
+         "name": "Meta",
+         "slot": "meta",
+         "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": 12, "truncate": "end"},
+         "text": "~/kit · main*"
+        }
+       ],
+       "name": "Titles",
+       "style": {"gap": 1, "grow": 1, "layout": "column", "shrink": 1}
+      },
+      {
+       "children": [
+        {"icon": "dots-three", "name": "dots-three", "style": {"color": "$neutral-12", "size": 18}}
+       ],
+       "name": "More",
+       "style": {
+        "align": "center",
+        "border": {"color": "$k-composer-border", "width": 1},
+        "fill": "$k-composer",
+        "height": 44,
+        "justify": "center",
+        "layout": "row",
+        "radius": "$k-r-button-phone",
+        "shadow": {"blur": 10, "color": "$k-composer-shadow", "x": 0, "y": 2},
+        "width": 44
+       }
+      }
+     ],
+     "name": "Header",
+     "style": {"align": "center", "gap": 10, "layout": "row", "padding": [4, 16]}
+    },
+    {
+     "name": "Switcher",
+     "style": {
+      "align": "center",
+      "fill": "$k-chip",
+      "gap": 2,
+      "layout": "row",
+      "margin": [6, 16, 0, 16],
+      "padding": 3,
+      "radius": "$k-r-button-phone"
+     },
+     "children": [
+      {
+       "component": "Seg",
+       "name": "Agent",
+       "props": {
+        "badge": "{agent_badge}",
+        "glyph": "{agent_glyph}",
+        "label": "{agent_label}",
+        "state": "{agent}",
+        "fit": "{tabs}"
+       }
+      },
+      {
+       "component": "Seg",
+       "name": "Changes",
+       "props": {
+        "badge": "count",
+        "count": "2",
+        "glyph": "git-diff",
+        "label": "Diff",
+        "state": "{changes}",
+        "fit": "{tabs}"
+       }
+      },
+      {
+       "component": "Seg",
+       "name": "Files",
+       "props": {"glyph": "files", "label": "Files", "state": "{files}", "fit": "{tabs}"}
+      },
+      {
+       "component": "Seg",
+       "name": "Notes",
+       "props": {"glyph": "note", "label": "Notes", "state": "{notes}", "fit": "{tabs}"}
+      },
+      {
+       "id": "nir",
+       "component": "Seg",
+       "name": "Shell",
+       "props": {
+        "badge": "{shell_badge}",
+        "fit": "{tabs}",
+        "glyph": "terminal-window",
+        "label": "Shell",
+        "state": "{shell}"
+       }
+      }
+     ]
+    },
+    {"name": "Sub", "slot": "sub", "style": {"align": "center", "gap": 6, "layout": "row", "padding": [8, 16, 0, 16]}},
+    {
+     "name": "Content",
+     "slot": "children",
+     "style": {"align": "stretch", "clip": true, "gap": 14, "grow": 1, "layout": "column", "padding": [18, 18]}
+    },
+    {
+     "name": "Bottom",
+     "slot": "bottom",
+     "style": {"align": "stretch", "gap": 8, "layout": "column", "padding": [0, 14]}
+    },
+    {
+     "name": "Composer bar",
+     "style": {"align": "center", "gap": 8, "layout": "row", "padding": [8, 14, 8, 14]},
+     "children": [
+      {
+       "children": [
+        {"icon": "plus", "name": "plus", "style": {"color": "$neutral-12", "size": 18}}
+       ],
+       "name": "Plus",
+       "style": {
+        "align": "center",
+        "border": {"color": "$k-composer-border", "width": 1},
+        "fill": "$k-composer",
+        "height": 44,
+        "justify": "center",
+        "layout": "row",
+        "radius": "$k-r-button-phone",
+        "shadow": {"blur": 10, "color": "$k-composer-shadow", "x": 0, "y": 2},
+        "width": 44
+       }
+      },
+      {"id": "ngo", "name": "Accessory", "slot": "accessory", "style": {"align": "center", "layout": "row"}},
+      {
+       "children": [
+        {
+         "name": "Placeholder",
+         "slot": "placeholder",
+         "style": {"color": "$neutral-9", "grow": 1, "shrink": 1, "size": 16, "truncate": "end"},
+         "text": "Ask Kit…"
+        },
+        {
+         "children": [
+          {"icon": "arrow-up", "name": "arrow-up", "style": {"color": "$k-on-send", "size": 17}}
+         ],
+         "name": "Send",
+         "style": {
+          "align": "center",
+          "fill": "$k-send",
+          "height": 34,
+          "justify": "center",
+          "layout": "row",
+          "radius": "$k-r-button-phone",
+          "width": 34
+         }
+        }
+       ],
+       "name": "Field",
+       "style": {
+        "align": "center",
+        "border": {"color": "$k-composer-border", "width": 1},
+        "fill": "$k-composer",
+        "grow": 1,
+        "height": 48,
+        "layout": "row",
+        "padding": [0, 7, 0, 16],
+        "radius": "$k-r-composer-phone",
+        "shadow": {"blur": 16, "color": "$k-composer-shadow", "x": 0, "y": 4}
+       }
+      }
+     ]
+    },
+    {
+     "children": [
+      {"name": "Bar", "style": {"fill": "$neutral-12", "height": 5, "radius": 3, "width": 140}}
+     ],
+     "name": "Home indicator",
+     "style": {"align": "center", "height": 26, "justify": "center", "layout": "row"}
+    },
+    {"name": "Overlay", "slot": "overlay", "style": {"pin": {"bottom": 0, "left": 0, "right": 0, "top": 0}}}
+   ],
+   "style": {
+    "align": "stretch",
+    "border": {"color": "$neutral-7", "width": 1},
+    "clip": true,
+    "fill": "$k-pane",
+    "height": 874,
+    "layout": "column",
+    "radius": 44,
+    "width": 402
+   },
+   "variants": [
+    {"parts": {"Composer bar": {"hidden": true}}, "when": {"composer": "hidden"}}
+   ]
+  },
+  "PhoneRow": {
+   "name": "PhoneRow",
+   "props": {"detail": "apps/macos/Sources/Kit/Support", "glyph": "file", "title": "MicaTheme.swift", "trailing": ""},
+   "children": [
+    {"icon": "{glyph}", "name": "Glyph", "style": {"color": "$neutral-10", "size": 16}},
+    {
+     "children": [
+      {
+       "name": "Title",
+       "slot": "title",
+       "style": {"color": "$neutral-12", "size": 15, "truncate": "end"},
+       "text": "MicaTheme.swift"
+      },
+      {
+       "name": "Detail",
+       "slot": "detail",
+       "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": 11, "truncate": "start"},
+       "text": "apps/macos/Sources/Kit/Support"
+      }
+     ],
+     "name": "Text",
+     "style": {"gap": 1, "grow": 1, "layout": "column", "shrink": 1}
+    },
+    {
+     "name": "Trailing",
+     "slot": "trailing",
+     "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": 12},
+     "text": ""
+    },
+    {"icon": "caret-right", "name": "Chevron", "style": {"color": "$neutral-8", "size": 12}}
+   ],
+   "style": {
+    "align": "center",
+    "border_bottom": {"color": "$k-line", "width": 1},
+    "gap": 12,
+    "height": 52,
+    "layout": "row"
+   }
+  },
+  "Participant": {
+   "name": "Participant",
+   "props": {"glyph": "robot", "label": "reviewer", "state": "rest", "status": "none"},
+   "choices": {"state": ["selected", "rest"], "status": ["none", "running", "done"]},
+   "children": [
+    {"icon": "{glyph}", "name": "Glyph", "style": {"color": "$neutral-10", "size": 13}},
+    {
+     "name": "Label",
+     "slot": "label",
+     "style": {"color": "$neutral-11", "size": 13, "weight": 500},
+     "text": "reviewer"
+    },
+    {
+     "name": "Running",
+     "style": {"border": {"color": "$k-accent", "width": 1.5}, "height": 8, "hidden": true, "radius": 4, "width": 8}
+    },
+    {"name": "Done", "style": {"fill": "$neutral-8", "height": 6, "hidden": true, "radius": 3, "width": 6}}
+   ],
+   "style": {
+    "align": "center",
+    "border": {"color": "$k-chip-border", "width": 1},
+    "gap": 6,
+    "height": 30,
+    "layout": "row",
+    "padding": [0, 11],
+    "radius": 15
+   },
+   "variants": [
+    {
+     "parts": {"Glyph": {"color": "$neutral-12"}, "Label": {"color": "$neutral-12", "weight": 600}},
+     "style": {"border": {"color": "$neutral-7", "width": 1}, "fill": "$k-chip"},
+     "when": {"state": "selected"}
+    },
+    {"parts": {"Running": {"hidden": false}}, "when": {"status": "running"}},
+    {"parts": {"Done": {"hidden": false}}, "when": {"status": "done"}}
+   ]
+  },
+  "ConvMenu": {
+   "name": "ConvMenu",
+   "props": {"sel": "agent"},
+   "choices": {"sel": ["agent", "reviewer"]},
+   "children": [
+    {
+     "children": [
+      {"icon": "check", "name": "c1", "style": {"color": "$neutral-12", "size": 14}},
+      {
+       "children": [
+        {"name": "t", "style": {"color": "$neutral-12", "size": 16}, "text": "Agent"},
+        {"name": "d", "style": {"color": "$neutral-10", "size": 13}, "text": "The session's conversation"}
+       ],
+       "name": "tx",
+       "style": {"gap": 1, "grow": 1, "layout": "column"}
+      },
+      {"icon": "chat-circle", "name": "g", "style": {"color": "$neutral-11", "size": 16}}
+     ],
+     "name": "m1",
+     "style": {
+      "align": "center",
+      "border_bottom": {"color": "$k-line", "width": 1},
+      "gap": 10,
+      "layout": "row",
+      "padding": [10, 16]
+     }
+    },
+    {
+     "children": [
+      {"icon": "check", "name": "c2", "style": {"color": "#00000000", "size": 14}},
+      {
+       "children": [
+        {"name": "t", "style": {"color": "$neutral-12", "size": 16}, "text": "reviewer"},
+        {"name": "d", "style": {"color": "$k-accent", "size": 13}, "text": "Running · reading the diff"}
+       ],
+       "name": "tx",
+       "style": {"gap": 1, "grow": 1, "layout": "column"}
+      },
+      {"icon": "robot", "name": "g", "style": {"color": "$neutral-11", "size": 16}}
+     ],
+     "name": "m2",
+     "style": {
+      "align": "center",
+      "border_bottom": {"color": "$k-line", "width": 1},
+      "gap": 10,
+      "layout": "row",
+      "padding": [10, 16]
+     }
+    },
+    {
+     "children": [
+      {"icon": "check", "name": "c3", "style": {"color": "#00000000", "size": 14}},
+      {
+       "children": [
+        {"name": "t", "style": {"color": "$neutral-12", "size": 16}, "text": "explorer"},
+        {"name": "d", "style": {"color": "$neutral-10", "size": 13}, "text": "Done 4 min ago"}
+       ],
+       "name": "tx",
+       "style": {"gap": 1, "grow": 1, "layout": "column"}
+      },
+      {"icon": "robot", "name": "g", "style": {"color": "$neutral-11", "size": 16}}
+     ],
+     "name": "m3",
+     "style": {"align": "center", "gap": 10, "layout": "row", "padding": [10, 16]}
+    }
+   ],
+   "style": {
+    "align": "stretch",
+    "border": {"color": "$derived-popover-border", "width": 1},
+    "fill": "$color-surface-overlay",
+    "layout": "column",
+    "radius": 16,
+    "shadow": [{"blur": 40, "color": "#00000029", "x": 0, "y": 12}],
+    "width": 270
+   },
+   "variants": [
+    {"parts": {"c1": {"color": "#00000000"}, "c2": {"color": "$neutral-12"}}, "when": {"sel": "reviewer"}}
+   ]
+  },
+  "SubButton": {
+   "name": "SubButton",
+   "props": {"state": "running"},
+   "choices": {"state": ["running", "active"]},
+   "children": [
+    {"icon": "robot", "name": "Glyph", "style": {"color": "$neutral-12", "size": 18}},
+    {
+     "children": [
+      {"name": "N", "style": {"color": "$color-on-accent", "size": 10, "weight": 700}, "text": "2"}
+     ],
+     "name": "Badge",
+     "style": {
+      "align": "center",
+      "border": {"color": "$k-pane", "width": 2},
+      "fill": "$k-accent",
+      "height": 18,
+      "justify": "center",
+      "layout": "row",
+      "pin": {"right": -4, "top": -4},
+      "radius": 9,
+      "width": 18
+     }
+    }
+   ],
+   "style": {
+    "align": "center",
+    "border": {"color": "$k-composer-border", "width": 1},
+    "fill": "$k-composer",
+    "height": 44,
+    "justify": "center",
+    "layout": "row",
+    "radius": "$k-r-button-phone",
+    "shadow": {"blur": 10, "color": "$k-composer-shadow", "x": 0, "y": 2},
+    "width": 44
+   },
+   "variants": [
+    {
+     "parts": {"Glyph": {"color": "$color-on-primary"}},
+     "style": {"border": {"color": "$color-primary", "width": 1}, "fill": "$color-primary"},
+     "when": {"state": "active"}
+    }
+   ]
+  },
+  "KeyBar": {
+   "name": "KeyBar",
+   "props": {},
+   "children": [
+    {
+     "children": [
+      {"name": "t", "style": {"color": "$neutral-12", "font": "$font-mono", "size": 13}, "text": "esc"}
+     ],
+     "name": "K",
+     "style": {
+      "align": "center",
+      "fill": "$k-pane",
+      "height": 32,
+      "justify": "center",
+      "layout": "row",
+      "min_width": 40,
+      "padding": [0, 8],
+      "radius": 6,
+      "shadow": {"blur": 0, "color": "#0000002E", "x": 0, "y": 1}
+     }
+    },
+    {
+     "children": [
+      {"name": "t", "style": {"color": "$neutral-12", "font": "$font-mono", "size": 13}, "text": "tab"}
+     ],
+     "name": "K2",
+     "style": {
+      "align": "center",
+      "fill": "$k-pane",
+      "height": 32,
+      "justify": "center",
+      "layout": "row",
+      "min_width": 40,
+      "padding": [0, 8],
+      "radius": 6,
+      "shadow": {"blur": 0, "color": "#0000002E", "x": 0, "y": 1}
+     }
+    },
+    {
+     "children": [
+      {"name": "t", "style": {"color": "$neutral-12", "font": "$font-mono", "size": 13}, "text": "ctrl"}
+     ],
+     "name": "K3",
+     "style": {
+      "align": "center",
+      "fill": "$k-pane",
+      "height": 32,
+      "justify": "center",
+      "layout": "row",
+      "min_width": 40,
+      "padding": [0, 8],
+      "radius": 6,
+      "shadow": {"blur": 0, "color": "#0000002E", "x": 0, "y": 1}
+     }
+    },
+    {
+     "children": [
+      {"name": "t", "style": {"color": "$neutral-12", "font": "$font-mono", "size": 13}, "text": "⌥"}
+     ],
+     "name": "K4",
+     "style": {
+      "align": "center",
+      "fill": "$k-pane",
+      "height": 32,
+      "justify": "center",
+      "layout": "row",
+      "min_width": 36,
+      "padding": [0, 8],
+      "radius": 6,
+      "shadow": {"blur": 0, "color": "#0000002E", "x": 0, "y": 1}
+     }
+    },
+    {"name": "sp", "style": {"grow": 1}},
+    {
+     "children": [
+      {"icon": "caret-left", "name": "i", "style": {"color": "$neutral-12", "size": 13}}
+     ],
+     "name": "L",
+     "style": {
+      "align": "center",
+      "fill": "$k-pane",
+      "height": 32,
+      "justify": "center",
+      "layout": "row",
+      "radius": 6,
+      "shadow": {"blur": 0, "color": "#0000002E", "x": 0, "y": 1},
+      "width": 32
+     }
+    },
+    {
+     "children": [
+      {"icon": "caret-up", "name": "i", "style": {"color": "$neutral-12", "size": 13}}
+     ],
+     "name": "U",
+     "style": {
+      "align": "center",
+      "fill": "$k-pane",
+      "height": 32,
+      "justify": "center",
+      "layout": "row",
+      "radius": 6,
+      "shadow": {"blur": 0, "color": "#0000002E", "x": 0, "y": 1},
+      "width": 32
+     }
+    },
+    {
+     "children": [
+      {"icon": "caret-down", "name": "i", "style": {"color": "$neutral-12", "size": 13}}
+     ],
+     "name": "D",
+     "style": {
+      "align": "center",
+      "fill": "$k-pane",
+      "height": 32,
+      "justify": "center",
+      "layout": "row",
+      "radius": 6,
+      "shadow": {"blur": 0, "color": "#0000002E", "x": 0, "y": 1},
+      "width": 32
+     }
+    },
+    {
+     "children": [
+      {"icon": "caret-right", "name": "i", "style": {"color": "$neutral-12", "size": 13}}
+     ],
+     "name": "R",
+     "style": {
+      "align": "center",
+      "fill": "$k-pane",
+      "height": 32,
+      "justify": "center",
+      "layout": "row",
+      "radius": 6,
+      "shadow": {"blur": 0, "color": "#0000002E", "x": 0, "y": 1},
+      "width": 32
+     }
+    }
+   ],
+   "style": {"align": "center", "fill": "$neutral-5", "gap": 5, "layout": "row", "padding": [6, 6]}
+  },
+  "AddChip": {
+   "name": "AddChip",
+   "props": {},
+   "children": [
+    {"icon": "plus", "name": "i", "style": {"color": "$neutral-11", "size": 13}}
+   ],
+   "style": {
+    "align": "center",
+    "border": {"color": "$k-chip-border", "width": 1},
+    "height": 30,
+    "justify": "center",
+    "layout": "row",
+    "radius": 15,
+    "width": 30
+   }
+  },
+  "Keyboard": {
+   "name": "Keyboard",
+   "props": {"hint": "The system keyboard"},
+   "children": [
+    {"name": "Hint", "slot": "hint", "style": {"color": "$neutral-9", "size": 13}, "text": "The system keyboard"}
+   ],
+   "style": {"align": "center", "fill": "$neutral-4", "height": 250, "justify": "center", "layout": "row"}
+  }
+ },
+ "boards": [
+  {
+   "id": "n19",
+   "name": "1 · Tiles",
+   "style": {"layout": "column", "width": 1360, "fill": "$neutral-2", "gap": 24, "padding": 40},
+   "children": [
+    {
+     "id": "n1a",
+     "children": [
+      {
+       "id": "n1b",
+       "name": "Title",
+       "style": {"color": "$neutral-12", "size": 28, "weight": 600},
+       "text": "1 · Tiles: several panes at once"
+      },
+      {
+       "id": "n1c",
+       "name": "Description",
+       "style": {"color": "$neutral-11", "line_height": 22, "size": 15, "width": 1200, "wrap": true},
+       "text": "The session bar sits in the titlebar row; every tile below it is a flat pane with its own tab strip. Focus is one thing only: the focused tile's selected tab gets the accent underline and a faint accent edge, and only the focused tile shows split and zoom controls. Other tiles keep a neutral underline on their selected tab. Tiles sit on the window colour with the same 8 pt inset as the window's edge."
+      }
+     ],
+     "name": "Caption",
+     "style": {"gap": 8, "layout": "column"}
+    },
+    {
+     "id": "n1d",
+     "children": [
+      {
+       "id": "n1e",
+       "children": [
+        {
+         "id": "n1f",
+         "component": "FooterItem",
+         "fills": "footer",
+         "name": "speech",
+         "props": {"label": "speech", "value": "off"}
+        },
+        {
+         "id": "n1g",
+         "children": [
+          {
+           "id": "n1h",
+           "children": [
+            {
+             "id": "n1i",
+             "component": "Tab",
+             "name": "Agent",
+             "props": {"glyph": "chat-circle", "label": "Agent", "state": "focused"}
+            },
+            {
+             "id": "n1j",
+             "component": "Tab",
+             "name": "reviewer",
+             "props": {"glyph": "robot", "label": "reviewer", "state": "rest"}
+            }
+           ],
+           "fills": "tabs",
+           "name": "tabs",
+           "style": {"layout": "row"}
+          },
+          {
+           "id": "n1k",
+           "children": [
+            {
+             "id": "n1l",
+             "component": "UserTurn",
+             "name": "User",
+             "props": {
+              "text": "Add a concise doc comment to the static oklch(_:_:_:) function in MicaTheme.swift, run the session tests, then open the PR checks."
+             }
+            },
+            {
+             "id": "n1m",
+             "children": [
+              {"id": "n1n", "component": "ToolSummary", "name": "Summary", "props": {"label": "4 tool calls"}},
+              {
+               "id": "n1o",
+               "component": "ToolRow",
+               "name": "t1",
+               "props": {"arg": "static func oklch", "glyph": "magnifying-glass", "meta": "1 match", "verb": "Search"}
+              },
+              {
+               "id": "n1p",
+               "component": "ToolRow",
+               "name": "t2",
+               "props": {"arg": "…/Support/MicaTheme.swift  +1", "glyph": "pencil-simple", "verb": "Edit"}
+              },
+              {
+               "id": "n1q",
+               "component": "ToolRow",
+               "name": "t3",
+               "props": {
+                "arg": "go test ./internal/session/...",
+                "glyph": "terminal-window",
+                "meta": "ok · 4.1s",
+                "verb": "Run"
+               }
+              },
+              {
+               "id": "n1r",
+               "component": "ToolRow",
+               "name": "t4",
+               "props": {"arg": "github.com/akonwi/kit/pull/412/checks", "glyph": "browser", "verb": "Open"}
+              }
+             ],
+             "name": "Tools",
+             "style": {"layout": "column"}
+            },
+            {
+             "id": "n1s",
+             "component": "Prose",
+             "name": "Reply",
+             "props": {
+              "text": "Added the doc comment and the session tests pass. I opened the PR's checks beside the diff; all six are green. The reviewer subagent is reading the change now."
+             }
+            }
+           ],
+           "component": "Conversation",
+           "name": "Conversation"
+          }
+         ],
+         "component": "Tile",
+         "name": "Agent tile",
+         "props": {"focused": "yes"},
+         "style": {"basis": 0, "grow": 1}
+        },
+        {
+         "id": "n1t",
+         "children": [
+          {
+           "id": "n1u",
+           "children": [
+            {
+             "id": "n1v",
+             "children": [
+              {
+               "id": "n1w",
+               "component": "Tab",
+               "name": "Diff",
+               "props": {"glyph": "git-diff", "label": "Diff", "state": "selected"}
+              },
+              {
+               "id": "n1x",
+               "component": "Tab",
+               "name": "File",
+               "props": {"glyph": "file", "label": "MicaTheme.swift", "state": "rest"}
+              }
+             ],
+             "fills": "tabs",
+             "name": "tabs",
+             "style": {"layout": "row"}
+            },
+            {"id": "n1y", "component": "DiffView", "name": "Diff"}
+           ],
+           "component": "Tile",
+           "name": "Diff tile",
+           "props": {"focused": "no"},
+           "style": {"basis": 0, "grow": 1}
+          },
+          {
+           "id": "n1z",
+           "children": [
+            {
+             "id": "n20",
+             "children": [
+              {
+               "id": "n21",
+               "component": "Tab",
+               "name": "Browser",
+               "props": {"glyph": "browser", "label": "PR #412 checks", "state": "selected"}
+              },
+              {
+               "id": "n22",
+               "component": "Tab",
+               "name": "Terminal",
+               "props": {"glyph": "terminal-window", "label": "Terminal", "state": "rest"}
+              }
+             ],
+             "fills": "tabs",
+             "name": "tabs",
+             "style": {"layout": "row"}
+            },
+            {"id": "n23", "component": "BrowserView", "name": "Browser"}
+           ],
+           "component": "Tile",
+           "name": "Browser tile",
+           "props": {"focused": "no"},
+           "style": {"basis": 0, "grow": 1}
+          }
+         ],
+         "name": "Right column",
+         "style": {"align": "stretch", "basis": 0, "gap": "$k-inset", "grow": 1, "layout": "column"}
+        }
+       ],
+       "component": "MacWindow",
+       "name": "Window",
+       "props": {"b1": "running", "pr_state": "open"}
+      }
+     ],
+     "name": "Light",
+     "style": {"layout": "row"},
+     "theme": "a-light"
+    }
+   ],
+   "at": [0, 0],
+   "theme": "a-light"
+  },
+  {
+   "id": "n24",
+   "name": "2 · Plugins on Mac",
+   "style": {"layout": "column", "width": 1780, "fill": "$neutral-2", "gap": 24, "padding": 40},
+   "children": [
+    {
+     "id": "n25",
+     "children": [
+      {
+       "id": "n26",
+       "name": "Title",
+       "style": {"color": "$neutral-12", "size": 28, "weight": 600},
+       "text": "2 · Where plugin contributions go (Mac)"
+      },
+      {
+       "id": "n27",
+       "name": "Description",
+       "style": {"color": "$neutral-11", "line_height": 22, "size": 15, "width": 1300, "wrap": true},
+       "text": "Every protocol contribution has one home, and each says which plugin it came from in the same small mono label. Nothing a plugin adds looks like Kit's own chrome: plugins fill places Kit already has (the session bar, the transcript, the dock, tabs, the palette, toasts) rather than getting panels of their own."
+      }
+     ],
+     "name": "Caption",
+     "style": {"gap": 8, "layout": "column"}
+    },
+    {
+     "id": "n28",
+     "children": [
+      {
+       "id": "n29",
+       "children": [
+        {
+         "id": "n2a",
+         "children": [
+          {"id": "n2b", "component": "Marker", "name": "m1", "props": {"n": "1"}},
+          {
+           "id": "n2c",
+           "component": "FooterItem",
+           "name": "speech",
+           "props": {"label": "speech", "tone": "good", "value": "on"}
+          },
+          {"id": "n2d", "component": "FooterItem", "name": "ctx", "props": {"label": "ctx", "value": "42%"}},
+          {
+           "id": "n2e",
+           "component": "FooterItem",
+           "name": "loop",
+           "props": {"label": "review-loop", "value": "watching"}
+          },
+          {
+           "id": "n2f",
+           "children": [
+            {
+             "id": "n2g",
+             "name": "t",
+             "style": {"color": "$neutral-11", "font": "$k-font-meta", "size": 10},
+             "text": "+2"
+            }
+           ],
+           "name": "More",
+           "style": {
+            "align": "center",
+            "fill": "$k-chip",
+            "height": 18,
+            "layout": "row",
+            "padding": [0, 6],
+            "radius": 4
+           }
+          }
+         ],
+         "fills": "footer",
+         "name": "footer",
+         "style": {"align": "center", "gap": 14, "layout": "row"}
+        },
+        {
+         "id": "n2h",
+         "children": [
+          {
+           "id": "n2i",
+           "children": [
+            {
+             "id": "n2j",
+             "component": "Tab",
+             "name": "Agent",
+             "props": {"glyph": "chat-circle", "label": "Agent", "state": "focused"}
+            },
+            {
+             "id": "n2k",
+             "component": "Tab",
+             "name": "reviewer",
+             "props": {"glyph": "robot", "label": "reviewer", "state": "rest"}
+            },
+            {"id": "n2l", "component": "Marker", "name": "m4", "props": {"n": "4"}}
+           ],
+           "fills": "tabs",
+           "name": "tabs",
+           "style": {"align": "center", "layout": "row"}
+          },
+          {
+           "id": "n2m",
+           "children": [
+            {
+             "id": "n2n",
+             "children": [
+              {"id": "n2o", "component": "Marker", "name": "m2", "props": {"n": "2"}},
+              {
+               "id": "n2p",
+               "component": "PluginMessage",
+               "name": "Plugin message",
+               "props": {"plugin": "review-loop", "summary": "Review the working tree and list risky changes."}
+              }
+             ],
+             "name": "row2",
+             "style": {"align": "center", "gap": 8, "layout": "row", "margin": [0, 0, 0, -28]}
+            },
+            {
+             "id": "n2q",
+             "children": [
+              {"id": "n2r", "component": "ToolSummary", "name": "Summary", "props": {"label": "3 tool calls"}},
+              {
+               "id": "n2s",
+               "component": "ToolRow",
+               "name": "t1",
+               "props": {"arg": "git diff --stat", "glyph": "terminal-window", "meta": "4 files", "verb": "Run"}
+              },
+              {
+               "id": "n2t",
+               "children": [
+                {"id": "n2u", "component": "Marker", "name": "m3", "props": {"n": "3"}},
+                {
+                 "id": "n2v",
+                 "component": "ToolRow",
+                 "name": "t2",
+                 "props": {
+                  "arg": "apps/macos/Sources/Kit",
+                  "from": "plugin",
+                  "glyph": "wrench",
+                  "meta": "2 warnings",
+                  "source": "swiftlint",
+                  "verb": "Lint"
+                 }
+                }
+               ],
+               "name": "row3",
+               "style": {"align": "center", "gap": 8, "layout": "row", "margin": [0, 0, 0, -28]}
+              },
+              {
+               "id": "n2w",
+               "component": "ToolRow",
+               "name": "t3",
+               "props": {
+                "arg": "rm -rf .build",
+                "glyph": "terminal-window",
+                "meta": "waiting for approval",
+                "verb": "Run"
+               }
+              }
+             ],
+             "name": "Tools",
+             "style": {"layout": "column"}
+            },
+            {
+             "id": "n2x",
+             "component": "Prose",
+             "name": "Reply",
+             "props": {
+              "text": "Two risky spots: the tile divider now rounds to whole points, and the glass toggle reads a key the iPhone app doesn't write. I'll clear the stale build output before re-running the tests."
+             }
+            },
+            {
+             "id": "n2y",
+             "children": [
+              {"id": "n2z", "component": "Marker", "name": "m5", "props": {"n": "5"}},
+              {
+               "id": "n30",
+               "component": "Dock",
+               "name": "Dock",
+               "props": {
+                "cancel": "Deny",
+                "confirm": "Allow once",
+                "kind": "confirm",
+                "message": "The agent wants to run rm -rf .build in ~/kit. This plugin asks before any command that deletes files.",
+                "source": "tool-approval",
+                "title": "Allow rm -rf .build?"
+               },
+               "style": {"grow": 1}
+              }
+             ],
+             "fills": "dock",
+             "name": "dock",
+             "style": {"align": "start", "gap": 8, "layout": "row", "margin": 0}
+            }
+           ],
+           "component": "Conversation",
+           "name": "Conversation",
+           "props": {"state": "running"}
+          }
+         ],
+         "component": "Tile",
+         "name": "Agent tile",
+         "props": {"focused": "yes"},
+         "style": {"basis": 0, "grow": 1.5}
+        },
+        {
+         "id": "n31",
+         "children": [
+          {
+           "id": "n32",
+           "children": [
+            {
+             "id": "n33",
+             "component": "Tab",
+             "name": "Browser",
+             "props": {"glyph": "browser", "label": "PR #412 checks", "state": "selected"}
+            },
+            {"id": "n34", "component": "Marker", "name": "m7", "props": {"n": "7"}}
+           ],
+           "fills": "tabs",
+           "name": "tabs",
+           "style": {"align": "center", "layout": "row"}
+          },
+          {"id": "n35", "component": "BrowserView", "name": "Browser"}
+         ],
+         "component": "Tile",
+         "name": "Browser tile",
+         "props": {"focused": "no"},
+         "style": {"basis": 0, "grow": 1}
+        },
+        {
+         "id": "n36",
+         "children": [
+          {
+           "id": "n37",
+           "children": [
+            {"id": "n38", "component": "Marker", "name": "m6", "props": {"n": "6"}},
+            {
+             "id": "n39",
+             "component": "Toast",
+             "name": "Toast",
+             "props": {
+              "glyph": "info",
+              "source": "speech",
+              "subtitle": "Replies in this session are read aloud.",
+              "title": "Speech on"
+             }
+            }
+           ],
+           "name": "Toast stack",
+           "style": {"align": "start", "gap": 8, "layout": "row", "pin": {"right": 20, "top": 100}}
+          }
+         ],
+         "fills": "overlay",
+         "name": "overlay",
+         "style": {"pin": {"bottom": 0, "left": 0, "right": 0, "top": 0}}
+        }
+       ],
+       "component": "MacWindow",
+       "name": "Window",
+       "props": {
+        "b1": "question",
+        "b2": "none",
+        "b4": "none",
+        "pr_state": "open",
+        "title": "Review the tile refresh",
+        "r1": "Review the tile refresh"
+       }
+      },
+      {
+       "id": "n3a",
+       "children": [
+        {
+         "id": "n3b",
+         "name": "Legend title",
+         "style": {"color": "$neutral-12", "size": 17, "weight": 600},
+         "text": "Contribution → home"
+        },
+        {
+         "id": "n3c",
+         "component": "LegendRow",
+         "name": "1",
+         "props": {
+          "api": "kit/footer/set",
+          "n": "1",
+          "where": "Footer items → session bar, trailing",
+          "why": "After Kit's location and PR chip, in their order. What doesn't fit collapses into a +N chip that opens every item with its plugin's name. Mono, 11 pt, plugin-styled values only."
+         }
+        },
+        {
+         "id": "n3d",
+         "component": "LegendRow",
+         "name": "2",
+         "props": {
+          "api": "kit/session/submit-message",
+          "n": "2",
+          "where": "Plugin messages → transcript",
+          "why": "A disclosure row like a tool call: plug glyph, plugin name, first line. Never a user bubble, so it's clear the user didn't type it."
+         }
+        },
+        {
+         "id": "n3e",
+         "component": "LegendRow",
+         "name": "3",
+         "props": {
+          "api": "kit/tools/register",
+          "n": "3",
+          "where": "Plugin tools → the tool group",
+          "why": "Same row as built-in tools, with the plugin's id as a trailing mono tag."
+         }
+        },
+        {
+         "id": "n3f",
+         "component": "LegendRow",
+         "name": "4",
+         "props": {
+          "api": "kit/subagents/register",
+          "n": "4",
+          "where": "Plugin subagents → tabs",
+          "why": "Their conversations open as background tabs beside Agent, with the robot glyph, like any subagent."
+         }
+        },
+        {
+         "id": "n3g",
+         "component": "LegendRow",
+         "name": "5",
+         "props": {
+          "api": "kit/ui/confirm · input · select",
+          "n": "5",
+          "where": "Dialogs → the dock above the composer",
+          "why": "One card shape for Kit's own questions and plugins' dialogs, with the plugin chip in the header. The tool call it gates reads “waiting for approval” until it's answered."
+         }
+        },
+        {
+         "id": "n3h",
+         "component": "LegendRow",
+         "name": "6",
+         "props": {
+          "api": "kit/ui/toast",
+          "n": "6",
+          "where": "Toasts → top-trailing stack",
+          "why": "Over the workspace, under the session bar. Source in the title line; persistent ones stay until closed."
+         }
+        },
+        {
+         "id": "n3i",
+         "component": "LegendRow",
+         "name": "7",
+         "props": {
+          "api": "kit/system/open-url",
+          "n": "7",
+          "where": "Open URL → a Browser tab",
+          "why": "Opens beside the conversation in the focused tile's neighbour, never a new window."
+         }
+        },
+        {
+         "id": "n3j",
+         "component": "LegendRow",
+         "name": "8",
+         "props": {
+          "api": "kit/commands/register",
+          "n": "8",
+          "where": "Commands → the palette",
+          "why": "In ⌘P and slash, grouped under the plugin's name. See board 3."
+         }
+        }
+       ],
+       "name": "Legend",
+       "style": {"align": "stretch", "gap": 18, "layout": "column", "padding": [8, 0], "width": 380}
+      }
+     ],
+     "name": "Row",
+     "style": {"align": "start", "gap": 40, "layout": "row"}
+    }
+   ],
+   "at": [0, 1080],
+   "theme": "a-light"
+  },
+  {
+   "id": "n3k",
+   "name": "3 · Palette and footer overflow",
+   "style": {"layout": "column", "width": 1780, "fill": "$neutral-2", "gap": 24, "padding": 40},
+   "children": [
+    {
+     "id": "n3l",
+     "children": [
+      {
+       "id": "n3m",
+       "name": "Title",
+       "style": {"color": "$neutral-12", "size": 28, "weight": 600},
+       "text": "3 · Plugin commands and the footer's overflow"
+      },
+      {
+       "id": "n3n",
+       "name": "Description",
+       "style": {"color": "$neutral-11", "line_height": 22, "size": 15, "width": 1300, "wrap": true},
+       "text": "⌘P and slash open one palette. Plugin commands are grouped under their plugin's id after Kit's own and the project's prompts, so a plugin can't push a built-in down. The footer's +N chip opens a popover that lists every item with the plugin that set it; there are no footer clicks, so anything actionable is a command."
+      }
+     ],
+     "name": "Caption",
+     "style": {"gap": 8, "layout": "column"}
+    },
+    {
+     "id": "n3o",
+     "children": [
+      {
+       "id": "n3p",
+       "children": [
+        {
+         "id": "n3q",
+         "children": [
+          {
+           "id": "n3r",
+           "component": "FooterItem",
+           "name": "speech",
+           "props": {"label": "speech", "tone": "good", "value": "on"}
+          },
+          {"id": "n3s", "component": "FooterItem", "name": "ctx", "props": {"label": "ctx", "value": "42%"}},
+          {
+           "id": "n3t",
+           "component": "FooterItem",
+           "name": "loop",
+           "props": {"label": "review-loop", "value": "watching"}
+          },
+          {
+           "id": "n3u",
+           "children": [
+            {
+             "id": "n3v",
+             "name": "t",
+             "style": {"color": "$neutral-11", "font": "$k-font-meta", "size": 10},
+             "text": "+2"
+            }
+           ],
+           "name": "More",
+           "style": {
+            "align": "center",
+            "fill": "$k-chip",
+            "height": 18,
+            "layout": "row",
+            "padding": [0, 6],
+            "radius": 4
+           }
+          }
+         ],
+         "fills": "footer",
+         "name": "footer",
+         "style": {"align": "center", "gap": 14, "layout": "row"}
+        },
+        {
+         "id": "n3w",
+         "children": [
+          {
+           "id": "n3x",
+           "children": [
+            {
+             "id": "n3y",
+             "component": "Tab",
+             "name": "Agent",
+             "props": {"glyph": "chat-circle", "label": "Agent", "state": "focused"}
+            },
+            {
+             "id": "n3z",
+             "component": "Tab",
+             "name": "Diff",
+             "props": {"glyph": "git-diff", "label": "Diff", "state": "rest"}
+            }
+           ],
+           "fills": "tabs",
+           "name": "tabs",
+           "style": {"layout": "row"}
+          },
+          {
+           "id": "n40",
+           "children": [
+            {
+             "id": "n41",
+             "component": "UserTurn",
+             "name": "User",
+             "props": {"text": "Review the tile refresh before I open the PR."}
+            },
+            {
+             "id": "n42",
+             "component": "Prose",
+             "name": "Reply",
+             "props": {
+              "text": "Looks good overall. Two spots need a second look; I've left notes on both in the Diff tab."
+             }
+            }
+           ],
+           "component": "Conversation",
+           "name": "Conversation"
+          }
+         ],
+         "component": "Tile",
+         "name": "Agent tile",
+         "props": {"focused": "yes"},
+         "style": {"grow": 1}
+        },
+        {
+         "id": "n43",
+         "children": [
+          {
+           "id": "n44",
+           "children": [
+            {
+             "id": "n45",
+             "children": [
+              {"id": "n46", "icon": "magnifying-glass", "name": "i", "style": {"color": "$neutral-10", "size": 15}},
+              {"id": "n47", "name": "q", "style": {"color": "$neutral-12", "size": 15}, "text": "rev"},
+              {
+               "id": "n48",
+               "name": "caret",
+               "style": {"fill": "$k-accent", "height": 18, "width": 2, "margin": [0, 0, 0, -8]}
+              }
+             ],
+             "name": "Search",
+             "style": {
+              "align": "center",
+              "border_bottom": {"color": "$k-line", "width": 1},
+              "gap": 10,
+              "height": 46,
+              "layout": "row",
+              "padding": [0, 16]
+             }
+            },
+            {
+             "id": "n49",
+             "children": [
+              {
+               "id": "n4a",
+               "name": "h1",
+               "style": {"color": "$neutral-9", "font": "$k-font-meta", "margin": [6, 10, 4, 10], "size": 10},
+               "text": "kit"
+              },
+              {
+               "id": "n4b",
+               "component": "PaletteRow",
+               "name": "r1",
+               "props": {
+                "detail": "Open the Diff tab",
+                "glyph": "git-diff",
+                "state": "selected",
+                "title": "Review changes",
+                "trailing": "⌘⇧D"
+               }
+              },
+              {
+               "id": "n4c",
+               "component": "PaletteRow",
+               "name": "r2",
+               "props": {
+                "detail": "Restart plugins and reread config",
+                "glyph": "arrow-clockwise",
+                "title": "Reload session"
+               }
+              },
+              {
+               "id": "n4d",
+               "name": "h2",
+               "style": {"color": "$neutral-9", "font": "$k-font-meta", "margin": [10, 10, 4, 10], "size": 10},
+               "text": "prompts"
+              },
+              {
+               "id": "n4e",
+               "component": "PaletteRow",
+               "name": "r3",
+               "props": {
+                "detail": "Review the working tree against AGENTS.md",
+                "glyph": "note",
+                "title": "/review",
+                "trailing": "project"
+               }
+              },
+              {
+               "id": "n4f",
+               "name": "h3",
+               "style": {"color": "$neutral-9", "font": "$k-font-meta", "margin": [10, 10, 4, 10], "size": 10},
+               "text": "review-loop"
+              },
+              {
+               "id": "n4g",
+               "component": "PaletteRow",
+               "name": "r4",
+               "props": {"detail": "Re-review after every turn", "glyph": "plug", "title": "Start review loop"}
+              },
+              {
+               "id": "n4h",
+               "component": "PaletteRow",
+               "name": "r5",
+               "props": {
+                "detail": "Unavailable: no loop is running",
+                "glyph": "plug",
+                "title": "Stop review loop",
+                "trailing": ""
+               },
+               "parts": {
+                "Detail": {"color": "$neutral-9"},
+                "Glyph": {"color": "$neutral-8"},
+                "Title": {"color": "$neutral-9"}
+               }
+              }
+             ],
+             "name": "List",
+             "style": {"align": "stretch", "gap": 1, "layout": "column", "padding": [6, 6, 8, 6]}
+            }
+           ],
+           "name": "Palette",
+           "style": {
+            "align": "stretch",
+            "border": {"color": "$derived-popover-border", "width": 1},
+            "clip": true,
+            "fill": "$color-surface-overlay",
+            "layout": "column",
+            "radius": 12,
+            "shadow": [
+             {"blur": 40, "color": "#00000029", "x": 0, "y": 16},
+             {"blur": 2, "color": "#00000014", "x": 0, "y": 1}
+            ],
+            "width": 600
+           }
+          }
+         ],
+         "fills": "overlay",
+         "name": "overlay",
+         "style": {
+          "align": "start",
+          "fill": "#00000014",
+          "justify": "center",
+          "layout": "row",
+          "padding": [92, 0, 0, 0],
+          "pin": {"bottom": 0, "left": 0, "right": 0, "top": 0}
+         }
+        }
+       ],
+       "component": "MacWindow",
+       "name": "Window",
+       "props": {
+        "b1": "none",
+        "b2": "none",
+        "b4": "none",
+        "pr_state": "open",
+        "r1": "Review the tile refresh",
+        "title": "Review the tile refresh"
+       }
+      },
+      {
+       "id": "n4i",
+       "children": [
+        {
+         "id": "n4j",
+         "name": "Popover title",
+         "style": {"color": "$neutral-12", "size": 17, "weight": 600},
+         "text": "The +2 chip, opened"
+        },
+        {
+         "id": "n4k",
+         "children": [
+          {
+           "id": "n4l",
+           "children": [
+            {
+             "id": "n4m",
+             "name": "p",
+             "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": 10, "width": 92},
+             "text": "speech"
+            },
+            {
+             "id": "n4n",
+             "component": "FooterItem",
+             "name": "v",
+             "props": {"label": "speech", "tone": "good", "value": "on"}
+            }
+           ],
+           "name": "i1",
+           "style": {"align": "center", "gap": 10, "height": 30, "layout": "row", "padding": [0, 14]}
+          },
+          {
+           "id": "n4o",
+           "children": [
+            {
+             "id": "n4p",
+             "name": "p",
+             "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": 10, "width": 92},
+             "text": "context-meter"
+            },
+            {"id": "n4q", "component": "FooterItem", "name": "v", "props": {"label": "ctx", "value": "42%"}}
+           ],
+           "name": "i2",
+           "style": {"align": "center", "gap": 10, "height": 30, "layout": "row", "padding": [0, 14]}
+          },
+          {
+           "id": "n4r",
+           "children": [
+            {
+             "id": "n4s",
+             "name": "p",
+             "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": 10, "width": 92},
+             "text": "review-loop"
+            },
+            {
+             "id": "n4t",
+             "component": "FooterItem",
+             "name": "v",
+             "props": {"label": "review-loop", "value": "watching"}
+            }
+           ],
+           "name": "i3",
+           "style": {"align": "center", "gap": 10, "height": 30, "layout": "row", "padding": [0, 14]}
+          },
+          {"id": "n4u", "name": "div", "style": {"fill": "$k-line", "height": 1, "margin": [4, 0]}},
+          {
+           "id": "n4v",
+           "children": [
+            {
+             "id": "n4w",
+             "name": "p",
+             "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": 10, "width": 92},
+             "text": "usage"
+            },
+            {"id": "n4x", "component": "FooterItem", "name": "v", "props": {"label": "$", "value": "0.84 today"}}
+           ],
+           "name": "i4",
+           "style": {"align": "center", "gap": 10, "height": 30, "layout": "row", "padding": [0, 14]}
+          },
+          {
+           "id": "n4y",
+           "children": [
+            {
+             "id": "n4z",
+             "name": "p",
+             "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": 10, "width": 92},
+             "text": "ci-watch"
+            },
+            {
+             "id": "n50",
+             "component": "FooterItem",
+             "name": "v",
+             "props": {"label": "ci", "tone": "bad", "value": "1 failing"}
+            }
+           ],
+           "name": "i5",
+           "style": {"align": "center", "gap": 10, "height": 30, "layout": "row", "padding": [0, 14]}
+          }
+         ],
+         "name": "Popover",
+         "style": {
+          "align": "stretch",
+          "border": {"color": "$derived-popover-border", "width": 1},
+          "fill": "$color-surface-overlay",
+          "layout": "column",
+          "padding": [6, 0],
+          "radius": "$k-r-composer",
+          "shadow": [{"blur": 24, "color": "#0000001F", "x": 0, "y": 8}]
+         }
+        },
+        {
+         "id": "n51",
+         "name": "Note",
+         "style": {"color": "$neutral-11", "line_height": 19, "size": 13, "wrap": true},
+         "text": "Items that fit stay in the bar; the rest appear below a rule. Plugin ids are the left column, so two plugins that both say \"ctx\" can be told apart."
+        }
+       ],
+       "name": "Side",
+       "style": {"align": "stretch", "gap": 16, "layout": "column", "width": 380}
+      }
+     ],
+     "name": "Row",
+     "style": {"align": "start", "gap": 40, "layout": "row"}
+    }
+   ],
+   "at": [0, 2140],
+   "theme": "a-light"
+  },
+  {
+   "id": "n52",
+   "name": "4 · iPhone workspace",
+   "style": {"layout": "column", "width": 1780, "fill": "$neutral-2", "gap": 24, "padding": 40},
+   "at": [0, 3200],
+   "theme": "a-light",
+   "children": [
+    {
+     "id": "n53",
+     "children": [
+      {
+       "id": "n54",
+       "name": "Title",
+       "style": {"color": "$neutral-12", "size": 28, "weight": 600},
+       "text": "4 · iPhone: the workspace as tabs"
+      },
+      {
+       "id": "n55",
+       "name": "Description",
+       "style": {"color": "$neutral-11", "line_height": 22, "size": 15, "width": 1500, "wrap": true},
+       "text": "The iPhone can't tile, so the Mac's panes become a switcher under the header: Chat, Diff, Files, Notes, Shell (board 4b). Diff takes the Mac's name for the same pane, which also keeps five labels inside a 402 pt phone. The tabs are always the same width; each shows its label while all fit, and they all collapse to icons together when they don't. Switching keeps each tab's scroll and the one composer, so a draft, its attachments and diff comments survive moving around. Opening a file pushes inside the Files tab, and Back returns to the list. Browsers stay Mac-only; links open in a Safari sheet."
+      }
+     ],
+     "name": "Caption",
+     "style": {"gap": 8, "layout": "column"}
+    },
+    {
+     "id": "n56",
+     "children": [
+      {
+       "id": "n57",
+       "children": [
+        {
+         "id": "n58",
+         "name": "Label",
+         "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+         "text": "Chat"
+        },
+        {
+         "id": "n59",
+         "children": [
+          {
+           "id": "n5a",
+           "component": "UserTurn",
+           "name": "User",
+           "parts": {"Text": {"line_height": 21, "size": 15}},
+           "props": {"text": "Add a concise doc comment to oklch(_:_:_:), then show me the diff."},
+           "style": {"margin": [0, 0, 0, 36]}
+          },
+          {
+           "id": "n5b",
+           "children": [
+            {
+             "id": "n5c",
+             "component": "ToolSummary",
+             "name": "Summary",
+             "parts": {"Label": {"size": 13}},
+             "props": {"label": "3 tool calls"}
+            },
+            {
+             "id": "n5d",
+             "component": "ToolRow",
+             "name": "t1",
+             "parts": {"Arg": {"size": 12}, "Glyph": {"size": 15}, "Verb": {"size": 15}},
+             "props": {"arg": "static func oklch", "glyph": "magnifying-glass", "verb": "Search"},
+             "style": {"height": 30}
+            },
+            {
+             "id": "n5e",
+             "component": "ToolRow",
+             "name": "t2",
+             "parts": {"Arg": {"size": 12}, "Glyph": {"size": 15}, "Verb": {"size": 15}},
+             "props": {"arg": "…/MicaTheme.swift", "glyph": "pencil-simple", "verb": "Edit"},
+             "style": {"height": 30}
+            },
+            {
+             "id": "n5f",
+             "component": "ToolRow",
+             "name": "t3",
+             "parts": {"Arg": {"size": 12}, "Glyph": {"size": 15}, "Verb": {"size": 15}},
+             "props": {"arg": "git diff", "glyph": "terminal-window", "verb": "Run"},
+             "style": {"height": 30}
+            }
+           ],
+           "name": "Tools",
+           "style": {"layout": "column"}
+          },
+          {
+           "id": "n5g",
+           "component": "Prose",
+           "name": "Reply",
+           "parts": {"Text": {"size": 15}},
+           "props": {"text": "Added the comment. Both changed files are in Changes."}
+          }
+         ],
+         "component": "Phone",
+         "name": "Agent"
+        }
+       ],
+       "name": "Col Agent",
+       "style": {"gap": 10, "layout": "column"}
+      },
+      {
+       "id": "n5h",
+       "children": [
+        {
+         "id": "n5i",
+         "name": "Label",
+         "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+         "text": "Diff"
+        },
+        {
+         "id": "n5j",
+         "children": [
+          {
+           "id": "n5k",
+           "children": [
+            {
+             "id": "n5l",
+             "children": [
+              {
+               "id": "n5m",
+               "name": "t",
+               "style": {"color": "$neutral-12", "size": 13, "weight": 500},
+               "text": "Uncommitted"
+              }
+             ],
+             "name": "a",
+             "style": {"fill": "$k-pane", "padding": [4, 10], "radius": 6}
+            },
+            {
+             "id": "n5n",
+             "children": [
+              {"id": "n5o", "name": "t", "style": {"color": "$neutral-10", "size": 13}, "text": "Branch"}
+             ],
+             "name": "b",
+             "style": {"padding": [4, 10]}
+            },
+            {"id": "n5p", "name": "sp", "style": {"grow": 1}},
+            {
+             "id": "n5q",
+             "name": "n",
+             "style": {"color": "$neutral-10", "margin": [0, 8], "size": 13},
+             "text": "+14 −3"
+            }
+           ],
+           "name": "Target",
+           "style": {"align": "center", "fill": "$k-chip", "layout": "row", "padding": 3, "radius": 9}
+          },
+          {
+           "id": "n5r",
+           "children": [
+            {
+             "id": "n5s",
+             "children": [
+              {"id": "n5t", "icon": "caret-down", "name": "c", "style": {"color": "$neutral-10", "size": 11}},
+              {
+               "id": "n5u",
+               "name": "p",
+               "style": {
+                "color": "$neutral-12",
+                "font": "$font-mono",
+                "grow": 1,
+                "shrink": 1,
+                "size": 12,
+                "truncate": "start",
+                "weight": 500
+               },
+               "text": "…/Support/MicaTheme.swift"
+              },
+              {
+               "id": "n5v",
+               "name": "s",
+               "style": {"color": "$color-success-text", "font": "$font-mono", "size": 12},
+               "text": "+1"
+              }
+             ],
+             "name": "Head",
+             "style": {
+              "align": "center",
+              "border_bottom": {"color": "$k-card-border", "width": 1},
+              "gap": 7,
+              "layout": "row",
+              "padding": [9, 12]
+             }
+            },
+            {
+             "id": "n5w",
+             "name": "l1",
+             "style": {
+              "color": "$neutral-9",
+              "font": "$font-mono",
+              "line_height": 20,
+              "margin": [4, 12, 0, 12],
+              "size": 12,
+              "truncate": "end"
+             },
+             "text": "28    }"
+            },
+            {
+             "id": "n5x",
+             "children": [
+              {
+               "id": "n5y",
+               "name": "t",
+               "style": {
+                "color": "$color-success-text",
+                "font": "$font-mono",
+                "line_height": 20,
+                "shrink": 1,
+                "size": 12,
+                "truncate": "end"
+               },
+               "text": "29 + /// Converts OKLCH lightness, chroma…"
+              }
+             ],
+             "name": "l2",
+             "style": {
+              "border_left": {"color": "$k-accent", "width": 3},
+              "fill": "$k-added",
+              "layout": "row",
+              "padding": [0, 9]
+             }
+            },
+            {
+             "id": "n5z",
+             "children": [
+              {
+               "id": "n60",
+               "name": "t",
+               "style": {"color": "$neutral-12", "line_height": 19, "size": 14, "wrap": true},
+               "text": "Mention that out-of-gamut colours are clamped."
+              },
+              {
+               "id": "n61",
+               "children": [
+                {"id": "n62", "name": "sp", "style": {"grow": 1}},
+                {"id": "n63", "name": "c", "style": {"color": "$neutral-10", "size": 13}, "text": "Cancel"},
+                {
+                 "id": "n64",
+                 "children": [
+                  {
+                   "id": "n65",
+                   "name": "t",
+                   "style": {"color": "$color-on-primary", "size": 13, "weight": 600},
+                   "text": "Add to message"
+                  }
+                 ],
+                 "name": "Add",
+                 "style": {"fill": "$color-primary", "padding": [5, 10], "radius": 14}
+                }
+               ],
+               "name": "Act",
+               "style": {"align": "center", "gap": 12, "layout": "row"}
+              }
+             ],
+             "name": "Comment",
+             "style": {
+              "align": "stretch",
+              "border": {"color": "$k-card-border", "width": 1},
+              "fill": "$k-pane",
+              "gap": 8,
+              "layout": "column",
+              "margin": [6, 10],
+              "padding": [10, 12],
+              "radius": "$k-r-card"
+             }
+            },
+            {
+             "id": "n66",
+             "name": "l3",
+             "style": {
+              "color": "$neutral-12",
+              "font": "$font-mono",
+              "line_height": 20,
+              "margin": [0, 12, 6, 12],
+              "size": 12,
+              "truncate": "end"
+             },
+             "text": "30    static func oklch(_ l: Double, …"
+            }
+           ],
+           "name": "File 1",
+           "style": {
+            "align": "stretch",
+            "border": {"color": "$k-card-border", "width": 1},
+            "clip": true,
+            "fill": "$k-card",
+            "layout": "column",
+            "radius": "$k-r-card"
+           }
+          },
+          {
+           "id": "n67",
+           "children": [
+            {
+             "id": "n68",
+             "children": [
+              {"id": "n69", "icon": "caret-right", "name": "c", "style": {"color": "$neutral-10", "size": 11}},
+              {
+               "id": "n6a",
+               "name": "p",
+               "style": {
+                "color": "$neutral-12",
+                "font": "$font-mono",
+                "grow": 1,
+                "shrink": 1,
+                "size": 12,
+                "truncate": "start",
+                "weight": 500
+               },
+               "text": "…/Session/SessionScreen.swift"
+              },
+              {
+               "id": "n6b",
+               "name": "s",
+               "style": {"color": "$neutral-10", "font": "$font-mono", "size": 12},
+               "text": "+13 −3"
+              }
+             ],
+             "name": "Head",
+             "style": {"align": "center", "gap": 7, "layout": "row", "padding": [9, 12]}
+            }
+           ],
+           "name": "File 2",
+           "style": {
+            "align": "stretch",
+            "border": {"color": "$k-card-border", "width": 1},
+            "clip": true,
+            "fill": "$k-card",
+            "layout": "column",
+            "radius": "$k-r-card"
+           }
+          }
+         ],
+         "component": "Phone",
+         "name": "Changes",
+         "props": {"agent": "rest", "changes": "selected"}
+        }
+       ],
+       "name": "Col Changes",
+       "style": {"gap": 10, "layout": "column"}
+      },
+      {
+       "id": "n6c",
+       "children": [
+        {
+         "id": "n6d",
+         "name": "Label",
+         "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+         "text": "Files"
+        },
+        {
+         "id": "n6e",
+         "children": [
+          {
+           "id": "n6f",
+           "children": [
+            {"id": "n6g", "icon": "magnifying-glass", "name": "i", "style": {"color": "$neutral-9", "size": 15}},
+            {"id": "n6h", "name": "t", "style": {"color": "$neutral-9", "size": 15}, "text": "Find a file"}
+           ],
+           "name": "Search",
+           "style": {
+            "align": "center",
+            "fill": "$k-chip",
+            "gap": 8,
+            "height": 38,
+            "layout": "row",
+            "padding": [0, 12],
+            "radius": 10
+           }
+          },
+          {
+           "id": "n6i",
+           "name": "Recent",
+           "style": {"color": "$neutral-9", "font": "$k-font-meta", "margin": [6, 0, -6, 0], "size": 11},
+           "text": "opened in this session"
+          },
+          {
+           "id": "n6j",
+           "children": [
+            {
+             "id": "n6k",
+             "component": "PhoneRow",
+             "name": "r1",
+             "props": {
+              "detail": "apps/macos/Sources/Kit/Support",
+              "glyph": "file",
+              "title": "MicaTheme.swift",
+              "trailing": "+1"
+             }
+            },
+            {
+             "id": "n6l",
+             "component": "PhoneRow",
+             "name": "r2",
+             "props": {
+              "detail": "apps/ios/Kit/Session",
+              "glyph": "file",
+              "title": "SessionScreen.swift",
+              "trailing": "+13"
+             }
+            },
+            {
+             "id": "n6m",
+             "component": "PhoneRow",
+             "name": "r3",
+             "props": {
+              "detail": "docs/adrs",
+              "glyph": "file",
+              "title": "0044-tile-the-macos-session…",
+              "trailing": ""
+             }
+            }
+           ],
+           "name": "Recent list",
+           "style": {"align": "stretch", "layout": "column"}
+          },
+          {
+           "id": "n6n",
+           "name": "Tree",
+           "style": {"color": "$neutral-9", "font": "$k-font-meta", "margin": [6, 0, -6, 0], "size": 11},
+           "text": "~/kit"
+          },
+          {
+           "id": "n6o",
+           "children": [
+            {
+             "id": "n6p",
+             "component": "PhoneRow",
+             "name": "f1",
+             "props": {"detail": "", "glyph": "folder-simple", "title": "apps"}
+            },
+            {
+             "id": "n6q",
+             "component": "PhoneRow",
+             "name": "f2",
+             "props": {"detail": "", "glyph": "folder-simple", "title": "design"}
+            },
+            {
+             "id": "n6r",
+             "component": "PhoneRow",
+             "name": "f3",
+             "props": {"detail": "", "glyph": "folder-simple", "title": "docs"}
+            }
+           ],
+           "name": "Tree list",
+           "style": {"align": "stretch", "layout": "column"}
+          }
+         ],
+         "component": "Phone",
+         "name": "Files",
+         "props": {"agent": "rest", "files": "selected"}
+        }
+       ],
+       "name": "Col Files",
+       "style": {"gap": 10, "layout": "column"}
+      },
+      {
+       "id": "n6s",
+       "children": [
+        {
+         "id": "n6t",
+         "name": "Label",
+         "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+         "text": "Notes"
+        },
+        {
+         "id": "n6u",
+         "component": "Phone",
+         "name": "Notes",
+         "props": {"agent": "rest", "notes": "selected"},
+         "children": [
+          {
+           "id": "n6v",
+           "name": "H",
+           "style": {"color": "$neutral-12", "size": 20, "weight": 600},
+           "text": "Refresh plan"
+          },
+          {
+           "id": "n6w",
+           "name": "P1",
+           "style": {"color": "$neutral-12", "line_height": 22, "size": 15, "wrap": true},
+           "text": "Direction A. Fold the three radii into 6 / 8 / 10 and one palette."
+          },
+          {
+           "id": "n6x",
+           "name": "P2",
+           "style": {"color": "$neutral-12", "line_height": 22, "size": 15, "wrap": true},
+           "text": "• Tiles: accent only on the focused tab\n• Glass: a Settings option, not a direction\n• iPhone: switcher replaces the … menu"
+          }
+         ]
+        }
+       ],
+       "name": "Col Notes",
+       "style": {"gap": 10, "layout": "column"}
+      }
+     ],
+     "name": "Phones",
+     "style": {"gap": 32, "layout": "row"}
+    },
+    {
+     "id": "nia",
+     "children": [
+      {
+       "id": "nib",
+       "name": "Label",
+       "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+       "text": "Switcher: labels when they fit, icons when they don't"
+      },
+      {
+       "id": "nic",
+       "children": [
+        {
+         "id": "nid",
+         "children": [
+          {
+           "id": "nie",
+           "name": "t",
+           "style": {"color": "$neutral-11", "size": 12},
+           "text": "Fits · every tab the same width, labels on all, a dot for unseen changes"
+          },
+          {
+           "id": "nif",
+           "name": "Sw",
+           "style": {
+            "align": "center",
+            "fill": "$k-chip",
+            "gap": 2,
+            "layout": "row",
+            "padding": 3,
+            "radius": "$k-r-button-phone",
+            "width": 370
+           },
+           "children": [
+            {
+             "id": "nig",
+             "component": "Seg",
+             "name": "a",
+             "props": {"glyph": "chat-circle", "label": "Chat", "state": "selected"}
+            },
+            {
+             "id": "nih",
+             "component": "Seg",
+             "name": "b",
+             "props": {"badge": "count", "glyph": "git-diff", "label": "Diff"}
+            },
+            {"id": "nii", "component": "Seg", "name": "c", "props": {"glyph": "files", "label": "Files"}},
+            {"id": "nij", "component": "Seg", "name": "d", "props": {"glyph": "note", "label": "Notes"}},
+            {"id": "nis", "component": "Seg", "name": "e", "props": {"glyph": "terminal-window", "label": "Shell"}}
+           ]
+          }
+         ],
+         "name": "Fits",
+         "style": {"gap": 8, "layout": "column"}
+        },
+        {
+         "id": "nik",
+         "children": [
+          {
+           "id": "nil",
+           "name": "t",
+           "style": {"color": "$neutral-11", "size": 12},
+           "text": "Doesn't fit (larger text, narrower phone) · all collapse together, the count moves onto the icon"
+          },
+          {
+           "id": "nim",
+           "name": "Sw",
+           "style": {
+            "align": "center",
+            "fill": "$k-chip",
+            "gap": 2,
+            "layout": "row",
+            "padding": 3,
+            "radius": "$k-r-button-phone",
+            "width": 343
+           },
+           "children": [
+            {
+             "id": "nin",
+             "component": "Seg",
+             "name": "a",
+             "props": {"fit": "icons", "glyph": "chat-circle", "label": "Chat", "state": "selected"}
+            },
+            {
+             "id": "nio",
+             "component": "Seg",
+             "name": "b",
+             "props": {"badge": "count", "fit": "icons", "glyph": "git-diff", "label": "Diff"}
+            },
+            {
+             "id": "nip",
+             "component": "Seg",
+             "name": "c",
+             "props": {"fit": "icons", "glyph": "files", "label": "Files"}
+            },
+            {
+             "id": "niq",
+             "component": "Seg",
+             "name": "d",
+             "props": {"fit": "icons", "glyph": "note", "label": "Notes"}
+            },
+            {
+             "id": "nit",
+             "component": "Seg",
+             "name": "e",
+             "props": {"badge": "live", "fit": "icons", "glyph": "terminal-window", "label": "Shell"}
+            }
+           ]
+          }
+         ],
+         "name": "Collapsed",
+         "style": {"gap": 8, "layout": "column"}
+        }
+       ],
+       "name": "Samples",
+       "style": {"align": "end", "gap": 48, "layout": "row"}
+      }
+     ],
+     "name": "Switcher fit",
+     "style": {"gap": 10, "layout": "column"}
+    }
+   ]
+  },
+  {
+   "id": "n91",
+   "name": "5 · Plugins on iPhone",
+   "style": {"layout": "column", "width": 1780, "fill": "$neutral-2", "gap": 24, "padding": 40},
+   "at": [0, 4512],
+   "theme": "a-light",
+   "children": [
+    {
+     "id": "n92",
+     "children": [
+      {
+       "id": "n93",
+       "name": "Title",
+       "style": {"color": "$neutral-12", "size": 28, "weight": 600},
+       "text": "5 · Where plugin contributions go (iPhone)"
+      },
+      {
+       "id": "n94",
+       "name": "Description",
+       "style": {"color": "$neutral-11", "line_height": 22, "size": 15, "width": 1500, "wrap": true},
+       "text": "Same homes as the Mac, folded for one column; the numbers match board 2. The header stays as it is, title and location only. Footer items live in Session info, opened by tapping the header or from …, where each item shows the plugin that set it. Toasts rise as a pill just above the composer, glass when Window glass is on. Dialogs dock above the composer like the agent's own questions. Plugin commands share the command sheet. Subagents (4) are on board 5b."
+      }
+     ],
+     "name": "Caption",
+     "style": {"gap": 8, "layout": "column"}
+    },
+    {
+     "id": "n95",
+     "children": [
+      {
+       "id": "n96",
+       "children": [
+        {
+         "id": "n97",
+         "name": "Label",
+         "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+         "text": "Transcript and toast"
+        },
+        {
+         "id": "n98",
+         "component": "Phone",
+         "name": "P1",
+         "props": {"meta": "~/kit · main*", "title": "Review the tile refresh"},
+         "children": [
+          {
+           "id": "n99",
+           "children": [
+            {"id": "n9a", "component": "Marker", "name": "m2", "props": {"n": "2"}},
+            {
+             "id": "n9b",
+             "component": "PluginMessage",
+             "name": "pm",
+             "parts": {"Plugin": {"size": 15}, "Summary": {"size": 15}},
+             "props": {"plugin": "review-loop", "summary": "Review the working tree."},
+             "style": {"shrink": 1}
+            }
+           ],
+           "name": "r2",
+           "style": {"align": "center", "gap": 6, "layout": "row", "margin": [0, 0, 0, -10]}
+          },
+          {
+           "id": "n9c",
+           "children": [
+            {
+             "id": "n9d",
+             "component": "ToolSummary",
+             "name": "Summary",
+             "parts": {"Label": {"size": 13}},
+             "props": {"label": "2 tool calls"}
+            },
+            {
+             "id": "n9e",
+             "component": "ToolRow",
+             "name": "t1",
+             "parts": {"Arg": {"size": 12}, "Glyph": {"size": 15}, "Verb": {"size": 15}},
+             "props": {"arg": "git diff --stat", "glyph": "terminal-window", "verb": "Run"},
+             "style": {"height": 30}
+            },
+            {
+             "id": "n9f",
+             "children": [
+              {"id": "n9g", "component": "Marker", "name": "m3", "props": {"n": "3"}},
+              {
+               "id": "n9h",
+               "component": "ToolRow",
+               "name": "t2",
+               "parts": {"Arg": {"size": 12}, "Glyph": {"size": 15}, "Verb": {"size": 15}},
+               "props": {
+                "arg": "apps/macos",
+                "from": "plugin",
+                "glyph": "wrench",
+                "source": "swiftlint",
+                "verb": "Lint"
+               },
+               "style": {"height": 30, "shrink": 1}
+              }
+             ],
+             "name": "r3",
+             "style": {"align": "center", "gap": 6, "layout": "row", "margin": [0, 0, 0, -10]}
+            }
+           ],
+           "name": "Tools",
+           "style": {"layout": "column"}
+          },
+          {
+           "id": "n9i",
+           "component": "Prose",
+           "name": "Reply",
+           "parts": {"Text": {"size": 15}},
+           "props": {
+            "text": "Two risky spots. The tile divider now rounds to whole points, and the glass toggle reads a key the iPhone app doesn't write."
+           }
+          },
+          {
+           "id": "n9j",
+           "fills": "overlay",
+           "name": "ov",
+           "style": {"pin": {"bottom": 0, "left": 0, "right": 0, "top": 0}}
+          },
+          {
+           "id": "nef",
+           "children": [
+            {"id": "neg", "component": "Marker", "name": "m6", "props": {"n": "6"}},
+            {
+             "id": "neh",
+             "component": "Toast",
+             "name": "Toast",
+             "parts": {"Close": {"hidden": true}, "Subtitle": {"size": 13}, "Title": {"size": 15}},
+             "props": {"source": "speech", "subtitle": "Replies are read aloud.", "title": "Speech on"},
+             "style": {
+              "align": "center",
+              "padding": [9, 18],
+              "radius": 26,
+              "shadow": [{"blur": 16, "color": "#0000001A", "x": 0, "y": 4}],
+              "width": 352
+             }
+            }
+           ],
+           "fills": "bottom",
+           "name": "Toast pill",
+           "style": {"align": "center", "gap": 6, "layout": "row", "margin": [0, 0, 0, -10]}
+          }
+         ]
+        }
+       ],
+       "name": "Col 1",
+       "style": {"gap": 10, "layout": "column"}
+      },
+      {
+       "id": "n9n",
+       "children": [
+        {
+         "id": "n9o",
+         "name": "Label",
+         "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+         "text": "A plugin dialog"
+        },
+        {
+         "id": "n9p",
+         "children": [
+          {
+           "id": "n9q",
+           "component": "ToolRow",
+           "name": "t1",
+           "parts": {"Arg": {"size": 12}, "Glyph": {"size": 15}, "Verb": {"size": 15}},
+           "props": {"arg": "rm -rf .build", "glyph": "terminal-window", "meta": "waiting", "verb": "Run"},
+           "style": {"height": 30}
+          },
+          {
+           "id": "n9r",
+           "children": [
+            {"id": "n9s", "component": "Marker", "name": "m5", "props": {"n": "5"}},
+            {
+             "id": "n9t",
+             "component": "Dock",
+             "name": "Dock",
+             "parts": {"Message": {"size": 14}, "Title": {"size": 15}},
+             "props": {
+              "cancel": "Deny",
+              "confirm": "Allow once",
+              "kind": "confirm",
+              "message": "The agent wants to delete .build in ~/kit.",
+              "source": "tool-approval",
+              "title": "Allow rm -rf .build?"
+             },
+             "style": {"grow": 1, "radius": 18}
+            }
+           ],
+           "fills": "bottom",
+           "name": "b",
+           "style": {"align": "start", "gap": 6, "layout": "row", "margin": [0, 0, 0, -10]}
+          }
+         ],
+         "component": "Phone",
+         "name": "P2",
+         "props": {"meta": "~/kit · main*", "title": "Review the tile refresh"}
+        }
+       ],
+       "name": "Col 2",
+       "style": {"gap": 10, "layout": "column"}
+      },
+      {
+       "id": "n9u",
+       "children": [
+        {
+         "id": "n9v",
+         "name": "Label",
+         "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+         "text": "Session info (tap the header)"
+        },
+        {
+         "id": "n9w",
+         "component": "Phone",
+         "name": "P3",
+         "props": {"meta": "~/kit · main*", "title": "Review the tile refresh"},
+         "children": [
+          {
+           "id": "n9x",
+           "children": [
+            {
+             "id": "n9y",
+             "name": "Sheet",
+             "style": {
+              "align": "stretch",
+              "fill": "$color-surface-overlay",
+              "gap": 12,
+              "layout": "column",
+              "padding": [8, 20, 60, 20],
+              "pin": {"bottom": -30, "left": 0, "right": 0},
+              "radius": 34,
+              "shadow": {"blur": 30, "color": "#00000026", "x": 0, "y": -4}
+             },
+             "children": [
+              {
+               "id": "n9z",
+               "name": "Grabber",
+               "style": {"align_self": "center", "fill": "$neutral-7", "height": 5, "radius": 3, "width": 36}
+              },
+              {
+               "id": "na0",
+               "name": "H",
+               "style": {"color": "$neutral-12", "size": 17, "weight": 600},
+               "text": "Session info"
+              },
+              {
+               "id": "na1",
+               "children": [
+                {
+                 "id": "na2",
+                 "component": "PhoneRow",
+                 "name": "loc",
+                 "parts": {"Chevron": {"hidden": true}},
+                 "props": {"detail": "ranger · ~/kit", "glyph": "folder-simple", "title": "kit", "trailing": "main*"}
+                },
+                {
+                 "id": "na3",
+                 "component": "PhoneRow",
+                 "name": "pr",
+                 "props": {
+                  "detail": "6 checks passed",
+                  "glyph": "git-pull-request",
+                  "title": "#412 Refresh the Apple apps",
+                  "trailing": ""
+                 }
+                }
+               ],
+               "name": "Where",
+               "style": {"align": "stretch", "layout": "column"}
+              },
+              {
+               "id": "na4",
+               "children": [
+                {"id": "na5", "component": "Marker", "name": "m1", "props": {"n": "1"}},
+                {
+                 "id": "na6",
+                 "name": "t",
+                 "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": 11},
+                 "text": "from plugins"
+                }
+               ],
+               "name": "S1",
+               "style": {"align": "center", "gap": 6, "layout": "row", "margin": [4, 0, -6, -16]}
+              },
+              {
+               "id": "na7",
+               "children": [
+                {
+                 "id": "na8",
+                 "children": [
+                  {
+                   "id": "na9",
+                   "name": "p",
+                   "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": 11, "width": 100},
+                   "text": "speech"
+                  },
+                  {
+                   "id": "naa",
+                   "component": "FooterItem",
+                   "name": "v",
+                   "parts": {"Label": {"size": 13}, "Value": {"size": 13}},
+                   "props": {"label": "speech", "tone": "good", "value": "on"}
+                  }
+                 ],
+                 "name": "i1",
+                 "style": {
+                  "align": "center",
+                  "border_bottom": {"color": "$k-line", "width": 1},
+                  "height": 40,
+                  "layout": "row"
+                 }
+                },
+                {
+                 "id": "nab",
+                 "children": [
+                  {
+                   "id": "nac",
+                   "name": "p",
+                   "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": 11, "width": 100},
+                   "text": "context-meter"
+                  },
+                  {
+                   "id": "nad",
+                   "component": "FooterItem",
+                   "name": "v",
+                   "parts": {"Label": {"size": 13}, "Value": {"size": 13}},
+                   "props": {"label": "ctx", "value": "42%"}
+                  }
+                 ],
+                 "name": "i2",
+                 "style": {
+                  "align": "center",
+                  "border_bottom": {"color": "$k-line", "width": 1},
+                  "height": 40,
+                  "layout": "row"
+                 }
+                },
+                {
+                 "id": "nae",
+                 "children": [
+                  {
+                   "id": "naf",
+                   "name": "p",
+                   "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": 11, "width": 100},
+                   "text": "ci-watch"
+                  },
+                  {
+                   "id": "nag",
+                   "component": "FooterItem",
+                   "name": "v",
+                   "parts": {"Label": {"size": 13}, "Value": {"size": 13}},
+                   "props": {"label": "ci", "tone": "bad", "value": "1 failing"}
+                  }
+                 ],
+                 "name": "i3",
+                 "style": {
+                  "align": "center",
+                  "border_bottom": {"color": "$k-line", "width": 1},
+                  "height": 40,
+                  "layout": "row"
+                 }
+                }
+               ],
+               "name": "Items",
+               "style": {"align": "stretch", "layout": "column"}
+              }
+             ]
+            }
+           ],
+           "fills": "overlay",
+           "name": "ov",
+           "style": {"fill": "#00000033", "pin": {"bottom": 0, "left": 0, "right": 0, "top": 0}}
+          },
+          {
+           "id": "nb3",
+           "component": "UserTurn",
+           "name": "User",
+           "parts": {"Text": {"line_height": 21, "size": 15}},
+           "props": {"text": "Review the tile refresh before I open the PR."},
+           "style": {"margin": [0, 0, 0, 36]}
+          },
+          {
+           "id": "nb4",
+           "component": "Prose",
+           "name": "Reply",
+           "parts": {"Text": {"size": 15}},
+           "props": {"text": "I've started the reviewer. Two risky spots so far."}
+          }
+         ]
+        }
+       ],
+       "name": "Col 3",
+       "style": {"gap": 10, "layout": "column"}
+      },
+      {
+       "id": "nal",
+       "children": [
+        {
+         "id": "nam",
+         "name": "Label",
+         "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+         "text": "Commands (+ or /)"
+        },
+        {
+         "id": "nan",
+         "component": "Phone",
+         "name": "P4",
+         "props": {"meta": "~/kit · main*", "title": "Review the tile refresh"},
+         "children": [
+          {
+           "id": "nao",
+           "children": [
+            {
+             "id": "nap",
+             "children": [
+              {
+               "id": "naq",
+               "name": "Grabber",
+               "style": {"align_self": "center", "fill": "$neutral-7", "height": 5, "radius": 3, "width": 36}
+              },
+              {
+               "id": "nar",
+               "children": [
+                {"id": "nas", "icon": "magnifying-glass", "name": "i", "style": {"color": "$neutral-9", "size": 15}},
+                {"id": "nat", "name": "t", "style": {"color": "$neutral-12", "size": 15}, "text": "rev"}
+               ],
+               "name": "Search",
+               "style": {
+                "align": "center",
+                "fill": "$k-chip",
+                "gap": 8,
+                "height": 38,
+                "layout": "row",
+                "padding": [0, 12],
+                "radius": 10
+               }
+              },
+              {
+               "id": "nau",
+               "name": "h1",
+               "style": {"color": "$neutral-9", "font": "$k-font-meta", "margin": [6, 0, 0, 0], "size": 11},
+               "text": "kit"
+              },
+              {
+               "id": "nav",
+               "component": "PhoneRow",
+               "name": "c1",
+               "parts": {"Chevron": {"hidden": true}},
+               "props": {"detail": "", "glyph": "git-diff", "title": "Review changes"}
+              },
+              {
+               "id": "naw",
+               "name": "h2",
+               "style": {"color": "$neutral-9", "font": "$k-font-meta", "margin": [6, 0, 0, 0], "size": 11},
+               "text": "prompts"
+              },
+              {
+               "id": "nax",
+               "component": "PhoneRow",
+               "name": "c2",
+               "parts": {"Chevron": {"hidden": true}},
+               "props": {"detail": "Review the working tree against AGENTS.md", "glyph": "note", "title": "/review"}
+              },
+              {
+               "id": "nay",
+               "children": [
+                {"id": "naz", "component": "Marker", "name": "m8", "props": {"n": "8"}},
+                {
+                 "id": "nb0",
+                 "name": "t",
+                 "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": 11},
+                 "text": "review-loop"
+                }
+               ],
+               "name": "h3",
+               "style": {"align": "center", "gap": 6, "layout": "row", "margin": [6, 0, 0, -16]}
+              },
+              {
+               "id": "nb1",
+               "component": "PhoneRow",
+               "name": "c3",
+               "parts": {"Chevron": {"hidden": true}},
+               "props": {"detail": "Re-review after every turn", "glyph": "plug", "title": "Start review loop"}
+              },
+              {
+               "id": "nb2",
+               "component": "PhoneRow",
+               "name": "c4",
+               "parts": {
+                "Chevron": {"hidden": true},
+                "Detail": {"truncate": "end"},
+                "Glyph": {"color": "$neutral-8"},
+                "Title": {"color": "$neutral-9"}
+               },
+               "props": {"detail": "Unavailable: no loop is running", "glyph": "plug", "title": "Stop review loop"}
+              }
+             ],
+             "name": "Sheet",
+             "style": {
+              "align": "stretch",
+              "fill": "$color-surface-overlay",
+              "gap": 6,
+              "layout": "column",
+              "padding": [8, 20, 60, 20],
+              "pin": {"bottom": -30, "left": 0, "right": 0, "top": 150},
+              "radius": 34,
+              "shadow": {"blur": 30, "color": "#00000026", "x": 0, "y": -4}
+             }
+            }
+           ],
+           "fills": "overlay",
+           "name": "ov",
+           "style": {"fill": "#00000033", "pin": {"bottom": 0, "left": 0, "right": 0, "top": 0}}
+          },
+          {
+           "id": "nb5",
+           "component": "UserTurn",
+           "name": "User",
+           "parts": {"Text": {"line_height": 21, "size": 15}},
+           "props": {"text": "Review the tile refresh before I open the PR."},
+           "style": {"margin": [0, 0, 0, 36]}
+          },
+          {
+           "id": "nb6",
+           "component": "Prose",
+           "name": "Reply",
+           "parts": {"Text": {"size": 15}},
+           "props": {"text": "Looks good overall."}
+          }
+         ]
+        }
+       ],
+       "name": "Col 4",
+       "style": {"gap": 10, "layout": "column"}
+      }
+     ],
+     "name": "Phones",
+     "style": {"gap": 32, "layout": "row"}
+    },
+    {
+     "id": "nei",
+     "children": [
+      {
+       "id": "nej",
+       "name": "Label",
+       "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+       "text": "Toast pill with Window glass on (light, dark)"
+      },
+      {
+       "id": "nek",
+       "children": [
+        {
+         "id": "nel",
+         "children": [
+          {
+           "id": "nem",
+           "component": "Toast",
+           "name": "Glass toast",
+           "parts": {"Close": {"hidden": true}, "Subtitle": {"size": 13}, "Title": {"size": 15}},
+           "props": {"source": "speech", "subtitle": "Replies are read aloud.", "title": "Speech on"},
+           "style": {
+            "align": "center",
+            "border": {"color": "#FFFFFF00", "width": 0},
+            "fill": "#FFFFFF00",
+            "glass": {},
+            "padding": [9, 18],
+            "radius": 26,
+            "shadow": [],
+            "width": 352
+           }
+          }
+         ],
+         "name": "Light",
+         "style": {
+          "gradient": {"angle": 135, "stops": ["#9CC4F0", "#D7B9E8", "#F3D4B5"]},
+          "justify": "center",
+          "layout": "row",
+          "padding": [28, 24],
+          "radius": 16,
+          "width": 402
+         },
+         "theme": "a-glass-light"
+        },
+        {
+         "id": "nen",
+         "children": [
+          {
+           "id": "neo",
+           "component": "Toast",
+           "name": "Glass toast",
+           "parts": {"Close": {"hidden": true}, "Subtitle": {"size": 13}, "Title": {"size": 15}},
+           "props": {"source": "speech", "subtitle": "Replies are read aloud.", "title": "Speech on"},
+           "style": {
+            "align": "center",
+            "border": {"color": "#FFFFFF00", "width": 0},
+            "fill": "#FFFFFF00",
+            "glass": {"scheme": "dark"},
+            "padding": [9, 18],
+            "radius": 26,
+            "shadow": [],
+            "width": 352
+           }
+          }
+         ],
+         "name": "Dark",
+         "style": {
+          "gradient": {"angle": 135, "stops": ["#132A4A", "#3A2350", "#4A2A1E"]},
+          "justify": "center",
+          "layout": "row",
+          "padding": [28, 24],
+          "radius": 16,
+          "width": 402
+         },
+         "theme": "a-glass-dark"
+        }
+       ],
+       "name": "Samples",
+       "style": {"gap": 32, "layout": "row"}
+      }
+     ],
+     "name": "Glass toast",
+     "style": {"gap": 10, "layout": "column"}
+    }
+   ]
+  },
+  {
+   "id": "nb8",
+   "name": "6 · Window glass",
+   "style": {"layout": "column", "width": 1440, "fill": "$neutral-2", "gap": 24, "padding": 40},
+   "children": [
+    {
+     "id": "nb9",
+     "children": [
+      {
+       "id": "nba",
+       "name": "Title",
+       "style": {"color": "$neutral-12", "size": 28, "weight": 600},
+       "text": "6 · Window glass: B as a Settings option on A"
+      },
+      {
+       "id": "nbb",
+       "name": "Description",
+       "style": {"color": "$neutral-11", "line_height": 22, "size": 15, "width": 1300, "wrap": true},
+       "text": "Appearance › Window glass, as today: the desktop shows through the sidebar and the frame around the tiles, and Tint with theme colours it. Tiles, cards and the composer stay solid and keep A's shapes, borders and type, so every theme and both settings share one layout. Only $k-window and the sidebar's selection change. Shown here in light and dark, over a wallpaper."
+      }
+     ],
+     "name": "Caption",
+     "style": {"gap": 8, "layout": "column"}
+    },
+    {
+     "id": "nbc",
+     "name": "Light glass",
+     "style": {
+      "gradient": {"angle": 135, "stops": ["#9CC4F0", "#D7B9E8", "#F3D4B5"]},
+      "layout": "row",
+      "padding": 40,
+      "radius": 16
+     },
+     "theme": "a-glass-light",
+     "children": [
+      {
+       "id": "nc4",
+       "children": [
+        {
+         "id": "nc5",
+         "component": "FooterItem",
+         "fills": "footer",
+         "name": "speech",
+         "props": {"label": "speech", "value": "off"}
+        },
+        {
+         "id": "nc6",
+         "children": [
+          {
+           "id": "nc7",
+           "children": [
+            {
+             "id": "nc8",
+             "component": "Tab",
+             "name": "Agent",
+             "props": {"glyph": "chat-circle", "label": "Agent", "state": "focused"}
+            },
+            {
+             "id": "nc9",
+             "component": "Tab",
+             "name": "reviewer",
+             "props": {"glyph": "robot", "label": "reviewer", "state": "rest"}
+            }
+           ],
+           "fills": "tabs",
+           "name": "tabs",
+           "style": {"layout": "row"}
+          },
+          {
+           "id": "nca",
+           "children": [
+            {
+             "id": "ncb",
+             "component": "UserTurn",
+             "name": "User",
+             "props": {
+              "text": "Add a concise doc comment to the static oklch(_:_:_:) function in MicaTheme.swift, run the session tests, then open the PR checks."
+             }
+            },
+            {
+             "id": "ncc",
+             "children": [
+              {"id": "ncd", "component": "ToolSummary", "name": "Summary", "props": {"label": "4 tool calls"}},
+              {
+               "id": "nce",
+               "component": "ToolRow",
+               "name": "t1",
+               "props": {"arg": "static func oklch", "glyph": "magnifying-glass", "meta": "1 match", "verb": "Search"}
+              },
+              {
+               "id": "ncf",
+               "component": "ToolRow",
+               "name": "t2",
+               "props": {"arg": "…/Support/MicaTheme.swift  +1", "glyph": "pencil-simple", "verb": "Edit"}
+              },
+              {
+               "id": "ncg",
+               "component": "ToolRow",
+               "name": "t3",
+               "props": {
+                "arg": "go test ./internal/session/...",
+                "glyph": "terminal-window",
+                "meta": "ok · 4.1s",
+                "verb": "Run"
+               }
+              },
+              {
+               "id": "nch",
+               "component": "ToolRow",
+               "name": "t4",
+               "props": {"arg": "github.com/akonwi/kit/pull/412/checks", "glyph": "browser", "verb": "Open"}
+              }
+             ],
+             "name": "Tools",
+             "style": {"layout": "column"}
+            },
+            {
+             "id": "nci",
+             "component": "Prose",
+             "name": "Reply",
+             "props": {
+              "text": "Added the doc comment and the session tests pass. I opened the PR's checks beside the diff; all six are green. The reviewer subagent is reading the change now."
+             }
+            }
+           ],
+           "component": "Conversation",
+           "name": "Conversation"
+          }
+         ],
+         "component": "Tile",
+         "name": "Agent tile",
+         "props": {"focused": "yes"},
+         "style": {"basis": 0, "grow": 1}
+        },
+        {
+         "id": "ncj",
+         "children": [
+          {
+           "id": "nck",
+           "children": [
+            {
+             "id": "ncl",
+             "children": [
+              {
+               "id": "ncm",
+               "component": "Tab",
+               "name": "Diff",
+               "props": {"glyph": "git-diff", "label": "Diff", "state": "selected"}
+              },
+              {
+               "id": "ncn",
+               "component": "Tab",
+               "name": "File",
+               "props": {"glyph": "file", "label": "MicaTheme.swift", "state": "rest"}
+              }
+             ],
+             "fills": "tabs",
+             "name": "tabs",
+             "style": {"layout": "row"}
+            },
+            {"id": "nco", "component": "DiffView", "name": "Diff"}
+           ],
+           "component": "Tile",
+           "name": "Diff tile",
+           "props": {"focused": "no"},
+           "style": {"basis": 0, "grow": 1}
+          },
+          {
+           "id": "ncp",
+           "children": [
+            {
+             "id": "ncq",
+             "children": [
+              {
+               "id": "ncr",
+               "component": "Tab",
+               "name": "Browser",
+               "props": {"glyph": "browser", "label": "PR #412 checks", "state": "selected"}
+              },
+              {
+               "id": "ncs",
+               "component": "Tab",
+               "name": "Terminal",
+               "props": {"glyph": "terminal-window", "label": "Terminal", "state": "rest"}
+              }
+             ],
+             "fills": "tabs",
+             "name": "tabs",
+             "style": {"layout": "row"}
+            },
+            {"id": "nct", "component": "BrowserView", "name": "Browser"}
+           ],
+           "component": "Tile",
+           "name": "Browser tile",
+           "props": {"focused": "no"},
+           "style": {"basis": 0, "grow": 1}
+          }
+         ],
+         "name": "Right column",
+         "style": {"align": "stretch", "basis": 0, "gap": "$k-inset", "grow": 1, "layout": "column"}
+        }
+       ],
+       "component": "MacWindow",
+       "name": "Window",
+       "props": {"b1": "running", "pr_state": "open"}
+      }
+     ]
+    },
+    {
+     "id": "nbd",
+     "name": "Dark glass",
+     "style": {
+      "gradient": {"angle": 135, "stops": ["#132A4A", "#3A2350", "#4A2A1E"]},
+      "layout": "row",
+      "padding": 40,
+      "radius": 16
+     },
+     "theme": "a-glass-dark",
+     "children": [
+      {
+       "id": "nbe",
+       "children": [
+        {
+         "id": "nbf",
+         "component": "FooterItem",
+         "fills": "footer",
+         "name": "speech",
+         "props": {"label": "speech", "value": "off"}
+        },
+        {
+         "id": "nbg",
+         "children": [
+          {
+           "id": "nbh",
+           "children": [
+            {
+             "id": "nbi",
+             "component": "Tab",
+             "name": "Agent",
+             "props": {"glyph": "chat-circle", "label": "Agent", "state": "focused"}
+            },
+            {
+             "id": "nbj",
+             "component": "Tab",
+             "name": "reviewer",
+             "props": {"glyph": "robot", "label": "reviewer", "state": "rest"}
+            }
+           ],
+           "fills": "tabs",
+           "name": "tabs",
+           "style": {"layout": "row"}
+          },
+          {
+           "id": "nbk",
+           "children": [
+            {
+             "id": "nbl",
+             "component": "UserTurn",
+             "name": "User",
+             "props": {
+              "text": "Add a concise doc comment to the static oklch(_:_:_:) function in MicaTheme.swift, run the session tests, then open the PR checks."
+             }
+            },
+            {
+             "id": "nbm",
+             "children": [
+              {"id": "nbn", "component": "ToolSummary", "name": "Summary", "props": {"label": "4 tool calls"}},
+              {
+               "id": "nbo",
+               "component": "ToolRow",
+               "name": "t1",
+               "props": {"arg": "static func oklch", "glyph": "magnifying-glass", "meta": "1 match", "verb": "Search"}
+              },
+              {
+               "id": "nbp",
+               "component": "ToolRow",
+               "name": "t2",
+               "props": {"arg": "…/Support/MicaTheme.swift  +1", "glyph": "pencil-simple", "verb": "Edit"}
+              },
+              {
+               "id": "nbq",
+               "component": "ToolRow",
+               "name": "t3",
+               "props": {
+                "arg": "go test ./internal/session/...",
+                "glyph": "terminal-window",
+                "meta": "ok · 4.1s",
+                "verb": "Run"
+               }
+              },
+              {
+               "id": "nbr",
+               "component": "ToolRow",
+               "name": "t4",
+               "props": {"arg": "github.com/akonwi/kit/pull/412/checks", "glyph": "browser", "verb": "Open"}
+              }
+             ],
+             "name": "Tools",
+             "style": {"layout": "column"}
+            },
+            {
+             "id": "nbs",
+             "component": "Prose",
+             "name": "Reply",
+             "props": {
+              "text": "Added the doc comment and the session tests pass. I opened the PR's checks beside the diff; all six are green. The reviewer subagent is reading the change now."
+             }
+            }
+           ],
+           "component": "Conversation",
+           "name": "Conversation"
+          }
+         ],
+         "component": "Tile",
+         "name": "Agent tile",
+         "props": {"focused": "yes"},
+         "style": {"basis": 0, "grow": 1}
+        },
+        {
+         "id": "nbt",
+         "children": [
+          {
+           "id": "nbu",
+           "children": [
+            {
+             "id": "nbv",
+             "children": [
+              {
+               "id": "nbw",
+               "component": "Tab",
+               "name": "Diff",
+               "props": {"glyph": "git-diff", "label": "Diff", "state": "selected"}
+              },
+              {
+               "id": "nbx",
+               "component": "Tab",
+               "name": "File",
+               "props": {"glyph": "file", "label": "MicaTheme.swift", "state": "rest"}
+              }
+             ],
+             "fills": "tabs",
+             "name": "tabs",
+             "style": {"layout": "row"}
+            },
+            {"id": "nby", "component": "DiffView", "name": "Diff"}
+           ],
+           "component": "Tile",
+           "name": "Diff tile",
+           "props": {"focused": "no"},
+           "style": {"basis": 0, "grow": 1}
+          },
+          {
+           "id": "nbz",
+           "children": [
+            {
+             "id": "nc0",
+             "children": [
+              {
+               "id": "nc1",
+               "component": "Tab",
+               "name": "Browser",
+               "props": {"glyph": "browser", "label": "PR #412 checks", "state": "selected"}
+              },
+              {
+               "id": "nc2",
+               "component": "Tab",
+               "name": "Terminal",
+               "props": {"glyph": "terminal-window", "label": "Terminal", "state": "rest"}
+              }
+             ],
+             "fills": "tabs",
+             "name": "tabs",
+             "style": {"layout": "row"}
+            },
+            {"id": "nc3", "component": "BrowserView", "name": "Browser"}
+           ],
+           "component": "Tile",
+           "name": "Browser tile",
+           "props": {"focused": "no"},
+           "style": {"basis": 0, "grow": 1}
+          }
+         ],
+         "name": "Right column",
+         "style": {"align": "stretch", "basis": 0, "gap": "$k-inset", "grow": 1, "layout": "column"}
+        }
+       ],
+       "component": "MacWindow",
+       "name": "Window",
+       "props": {"b1": "running", "pr_state": "open"}
+      }
+     ]
+    }
+   ],
+   "at": [1900, 0],
+   "theme": "a-light"
+  },
+  {
+   "id": "ndn",
+   "name": "7 · Ask and subagent",
+   "style": {"layout": "column", "width": 1360, "fill": "$neutral-2", "gap": 24, "padding": 40},
+   "children": [
+    {
+     "id": "ndo",
+     "children": [
+      {
+       "id": "ndp",
+       "name": "Title",
+       "style": {"color": "$neutral-12", "size": 28, "weight": 600},
+       "text": "7 · The agent asks while a subagent works"
+      },
+      {
+       "id": "ndq",
+       "name": "Description",
+       "style": {"color": "$neutral-11", "line_height": 22, "size": 15, "width": 1300, "wrap": true},
+       "text": "Each conversation tile owns its composer and dock. The agent's own question uses the same dock as a plugin dialog, without the plugin chip; the sidebar's ? marks the session until it's answered. The reviewer subagent, split out to the right and focused, has its own composer addressed to it. Sidebar states: ? waiting on you, ring running, dot unread."
+      }
+     ],
+     "name": "Caption",
+     "style": {"gap": 8, "layout": "column"}
+    },
+    {
+     "id": "ndr",
+     "children": [
+      {
+       "id": "nds",
+       "component": "FooterItem",
+       "fills": "footer",
+       "name": "speech",
+       "props": {"label": "speech", "value": "off"}
+      },
+      {
+       "id": "ndt",
+       "children": [
+        {
+         "id": "ndu",
+         "children": [
+          {
+           "id": "ndv",
+           "component": "Tab",
+           "name": "Agent",
+           "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+          },
+          {
+           "id": "ndw",
+           "component": "Tab",
+           "name": "Diff",
+           "props": {"glyph": "git-diff", "label": "Diff", "state": "rest"}
+          }
+         ],
+         "fills": "tabs",
+         "name": "tabs",
+         "style": {"layout": "row"}
+        },
+        {
+         "id": "ndx",
+         "children": [
+          {
+           "id": "ndy",
+           "component": "UserTurn",
+           "name": "User",
+           "props": {"text": "Plan the Apple app refresh. Ask me which platform to start with."}
+          },
+          {
+           "id": "ndz",
+           "children": [
+            {"id": "ne0", "component": "ToolSummary", "name": "Summary", "props": {"label": "2 tool calls"}},
+            {
+             "id": "ne1",
+             "component": "ToolRow",
+             "name": "t1",
+             "props": {"arg": "reviewer", "glyph": "robot", "meta": "running", "verb": "Start subagent"}
+            },
+            {
+             "id": "ne2",
+             "component": "ToolRow",
+             "name": "t2",
+             "props": {"arg": "Choose the first platform", "glyph": "question", "verb": "Ask"}
+            }
+           ],
+           "name": "Tools",
+           "style": {"layout": "column"}
+          },
+          {
+           "id": "ne3",
+           "component": "Dock",
+           "fills": "dock",
+           "name": "Dock",
+           "parts": {"Source chip": {"hidden": true}},
+           "props": {
+            "d1": "The tiles and plugin surfaces first.",
+            "d2": "The workspace switcher first.",
+            "d3": "Foundations in KitShared, then both.",
+            "glyph": "question",
+            "kind": "select",
+            "message": "Pick one; the other follows in the same release.",
+            "o1": "Mac",
+            "o2": "iPhone",
+            "o3": "Both",
+            "title": "Choose the first platform for the refresh"
+           }
+          }
+         ],
+         "component": "Conversation",
+         "name": "Conversation",
+         "props": {"state": "running"}
+        }
+       ],
+       "component": "Tile",
+       "name": "Agent tile",
+       "props": {"focused": "no"},
+       "style": {"basis": 0, "grow": 1}
+      },
+      {
+       "id": "ne4",
+       "children": [
+        {
+         "id": "ne5",
+         "children": [
+          {
+           "id": "ne6",
+           "component": "Tab",
+           "name": "reviewer",
+           "props": {"glyph": "robot", "label": "reviewer", "state": "focused"}
+          }
+         ],
+         "fills": "tabs",
+         "name": "tabs",
+         "style": {"layout": "row"}
+        },
+        {
+         "id": "ne7",
+         "children": [
+          {
+           "id": "ne8",
+           "name": "Origin",
+           "style": {"color": "$neutral-10", "size": "$text-xs"},
+           "text": "Started by the agent · reads only"
+          },
+          {
+           "id": "ne9",
+           "children": [
+            {"id": "nea", "component": "ToolSummary", "name": "Summary", "props": {"label": "3 tool calls"}},
+            {
+             "id": "neb",
+             "component": "ToolRow",
+             "name": "t1",
+             "props": {"arg": "git diff main...", "glyph": "terminal-window", "meta": "14 files", "verb": "Run"}
+            },
+            {
+             "id": "nec",
+             "component": "ToolRow",
+             "name": "t2",
+             "props": {"arg": "…/Views/WorkspaceLayout.swift", "glyph": "file", "verb": "Read file"}
+            },
+            {
+             "id": "ned",
+             "component": "ToolRow",
+             "name": "t3",
+             "props": {"arg": "TileDivider", "glyph": "magnifying-glass", "meta": "3 matches", "verb": "Search"}
+            }
+           ],
+           "name": "Tools",
+           "style": {"layout": "column"}
+          },
+          {
+           "id": "nee",
+           "component": "Prose",
+           "name": "Reply",
+           "props": {
+            "text": "The divider rounds its position to whole points, so a 50/50 split of an odd width leaves the right tile one point wider. Not visible at 2×; worth a test."
+           }
+          }
+         ],
+         "component": "Conversation",
+         "name": "Conversation",
+         "props": {"placeholder": "Message reviewer…"}
+        }
+       ],
+       "component": "Tile",
+       "name": "Reviewer tile",
+       "props": {"focused": "yes"},
+       "style": {"basis": 0, "grow": 1}
+      }
+     ],
+     "component": "MacWindow",
+     "name": "Window",
+     "props": {
+      "b1": "question",
+      "b2": "running",
+      "b3": "unread",
+      "b4": "none",
+      "r1": "Plan the Apple app refresh",
+      "r2": "Vet the theme package",
+      "r3": "Session replica walkthrough",
+      "r4": "Document the OKLCH helper",
+      "title": "Plan the Apple app refresh"
+     }
+    }
+   ],
+   "at": [1900, 2080],
+   "theme": "a-light"
+  },
+  {
+   "id": "ngp",
+   "name": "5b · iPhone subagents",
+   "style": {"layout": "column", "width": 2654, "fill": "$neutral-2", "gap": 24, "padding": 40},
+   "children": [
+    {
+     "id": "ngq",
+     "children": [
+      {
+       "id": "ngr",
+       "name": "Title",
+       "style": {"color": "$neutral-12", "size": 28, "weight": 600},
+       "text": "5b · iPhone subagents — B′ chosen"
+      },
+      {
+       "id": "ngs",
+       "name": "Description",
+       "style": {"color": "$neutral-11", "line_height": 22, "size": 15, "width": 1500, "wrap": true},
+       "text": "Chosen: B′. The first tab is Chat; once the session has a subagent, a participants row (Agent, reviewer, explorer) appears under it while Chat is selected, and the composer addresses the participant chosen. Not chosen: A′, long-press for a menu, because nothing on screen shows it's there; and C, a button beside the composer."
+      }
+     ],
+     "name": "Caption",
+     "style": {"gap": 8, "layout": "column"}
+    },
+    {
+     "id": "ngt",
+     "name": "Phones",
+     "style": {"gap": 32, "layout": "row"},
+     "children": [
+      {
+       "id": "nh1",
+       "children": [
+        {
+         "id": "nh2",
+         "name": "Label",
+         "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+         "text": "B′ · Chat tab + participants"
+        },
+        {
+         "id": "nh3",
+         "children": [
+          {
+           "id": "nh4",
+           "component": "Participant",
+           "fills": "sub",
+           "name": "p0",
+           "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+          },
+          {
+           "id": "nh5",
+           "component": "Participant",
+           "fills": "sub",
+           "name": "p1",
+           "props": {"label": "reviewer", "status": "running"}
+          },
+          {
+           "id": "nh6",
+           "component": "Participant",
+           "fills": "sub",
+           "name": "p2",
+           "props": {"label": "explorer", "status": "done"}
+          },
+          {
+           "id": "nh7",
+           "component": "UserTurn",
+           "name": "User",
+           "parts": {"Text": {"line_height": 21, "size": 15}},
+           "props": {"text": "Review the tile refresh before I open the PR."},
+           "style": {"margin": [0, 0, 0, 36]}
+          },
+          {
+           "id": "nh8",
+           "component": "Prose",
+           "name": "Reply",
+           "parts": {"Text": {"size": 15}},
+           "props": {"text": "I've started the reviewer on the diff. I'll summarise when it's done."}
+          }
+         ],
+         "component": "Phone",
+         "name": "B",
+         "props": {"agent_glyph": "chat-circle", "agent_label": "Chat", "title": "Review the tile refresh"}
+        }
+       ],
+       "name": "Col B",
+       "style": {"gap": 10, "layout": "column"}
+      },
+      {
+       "id": "nhx",
+       "children": [
+        {
+         "id": "nhy",
+         "name": "Label",
+         "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+         "text": "B′ · reviewer chosen"
+        },
+        {
+         "id": "nhz",
+         "children": [
+          {
+           "id": "ni0",
+           "component": "Participant",
+           "fills": "sub",
+           "name": "p0",
+           "props": {"glyph": "chat-circle", "label": "Agent"}
+          },
+          {
+           "id": "ni1",
+           "component": "Participant",
+           "fills": "sub",
+           "name": "p1",
+           "props": {"label": "reviewer", "state": "selected", "status": "running"}
+          },
+          {
+           "id": "ni2",
+           "component": "Participant",
+           "fills": "sub",
+           "name": "p2",
+           "props": {"label": "explorer", "status": "done"}
+          },
+          {
+           "id": "ni3",
+           "name": "Origin",
+           "style": {"color": "$neutral-10", "size": 13},
+           "text": "Started by the agent · reads only"
+          },
+          {
+           "id": "ni4",
+           "children": [
+            {
+             "id": "ni5",
+             "component": "ToolSummary",
+             "name": "Summary",
+             "parts": {"Label": {"size": 13}},
+             "props": {"label": "3 tool calls"}
+            },
+            {
+             "id": "ni6",
+             "component": "ToolRow",
+             "name": "t1",
+             "parts": {"Arg": {"size": 12}, "Glyph": {"size": 15}, "Verb": {"size": 15}},
+             "props": {"arg": "git diff main...", "glyph": "terminal-window", "verb": "Run"},
+             "style": {"height": 30}
+            },
+            {
+             "id": "ni7",
+             "component": "ToolRow",
+             "name": "t2",
+             "parts": {"Arg": {"size": 12}, "Glyph": {"size": 15}, "Verb": {"size": 15}},
+             "props": {"arg": "…/WorkspaceLayout.swift", "glyph": "file", "verb": "Read"},
+             "style": {"height": 30}
+            }
+           ],
+           "name": "Tools",
+           "style": {"layout": "column"}
+          },
+          {
+           "id": "ni8",
+           "component": "Prose",
+           "name": "Reply",
+           "parts": {"Text": {"size": 15}},
+           "props": {
+            "text": "The divider rounds to whole points, so a 50/50 split of an odd width leaves the right tile a point wider."
+           }
+          }
+         ],
+         "component": "Phone",
+         "name": "B2",
+         "props": {"placeholder": "Message reviewer…", "title": "Review the tile refresh"}
+        }
+       ],
+       "name": "Col B2",
+       "style": {"gap": 10, "layout": "column"}
+      },
+      {
+       "id": "ngu",
+       "children": [
+        {
+         "id": "ngv",
+         "name": "Label",
+         "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+         "text": "not chosen · A′ long-press"
+        },
+        {
+         "id": "ngw",
+         "children": [
+          {
+           "id": "ngx",
+           "component": "UserTurn",
+           "name": "User",
+           "parts": {"Text": {"line_height": 21, "size": 15}},
+           "props": {"text": "Review the tile refresh before I open the PR."},
+           "style": {"margin": [0, 0, 0, 36]}
+          },
+          {
+           "id": "ngy",
+           "component": "Prose",
+           "name": "Reply",
+           "parts": {"Text": {"size": 15}},
+           "props": {"text": "I've started the reviewer on the diff. I'll summarise when it's done."}
+          },
+          {
+           "id": "ngz",
+           "children": [
+            {
+             "id": "nh0",
+             "component": "ConvMenu",
+             "name": "Menu",
+             "props": {"sel": "agent"},
+             "style": {"pin": {"left": 18, "top": 152}}
+            }
+           ],
+           "fills": "overlay",
+           "name": "ov",
+           "style": {"fill": "#00000014", "pin": {"bottom": 0, "left": 0, "right": 0, "top": 0}}
+          }
+         ],
+         "component": "Phone",
+         "name": "A",
+         "props": {"title": "Review the tile refresh"}
+        }
+       ],
+       "name": "Col A",
+       "style": {"gap": 10, "layout": "column"}
+      },
+      {
+       "id": "nh9",
+       "children": [
+        {
+         "id": "nha",
+         "name": "Label",
+         "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+         "text": "not chosen · C composer button"
+        },
+        {
+         "id": "nhb",
+         "children": [
+          {"id": "nhc", "component": "SubButton", "fills": "accessory", "name": "sb", "props": {"state": "running"}},
+          {
+           "id": "nhd",
+           "component": "UserTurn",
+           "name": "User",
+           "parts": {"Text": {"line_height": 21, "size": 15}},
+           "props": {"text": "Review the tile refresh before I open the PR."},
+           "style": {"margin": [0, 0, 0, 36]}
+          },
+          {
+           "id": "nhe",
+           "component": "Prose",
+           "name": "Reply",
+           "parts": {"Text": {"size": 15}},
+           "props": {"text": "I've started the reviewer on the diff. I'll summarise when it's done."}
+          }
+         ],
+         "component": "Phone",
+         "name": "C1",
+         "props": {"title": "Review the tile refresh"}
+        }
+       ],
+       "name": "Col C1",
+       "style": {"gap": 10, "layout": "column"}
+      },
+      {
+       "id": "nhf",
+       "children": [
+        {
+         "id": "nhg",
+         "name": "Label",
+         "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+         "text": "not chosen · C button tapped"
+        },
+        {
+         "id": "nhh",
+         "children": [
+          {"id": "nhi", "component": "SubButton", "fills": "accessory", "name": "sb", "props": {"state": "running"}},
+          {
+           "id": "nhj",
+           "component": "UserTurn",
+           "name": "User",
+           "parts": {"Text": {"line_height": 21, "size": 15}},
+           "props": {"text": "Review the tile refresh before I open the PR."},
+           "style": {"margin": [0, 0, 0, 36]}
+          },
+          {
+           "id": "nhk",
+           "component": "Prose",
+           "name": "Reply",
+           "parts": {"Text": {"size": 15}},
+           "props": {"text": "I've started the reviewer on the diff. I'll summarise when it's done."}
+          },
+          {
+           "id": "nhl",
+           "children": [
+            {
+             "id": "nhm",
+             "component": "ConvMenu",
+             "name": "Menu",
+             "props": {"sel": "agent"},
+             "style": {"pin": {"bottom": 96, "left": 60}}
+            }
+           ],
+           "fills": "overlay",
+           "name": "ov",
+           "style": {"fill": "#00000014", "pin": {"bottom": 0, "left": 0, "right": 0, "top": 0}}
+          }
+         ],
+         "component": "Phone",
+         "name": "C2",
+         "props": {"title": "Review the tile refresh"}
+        }
+       ],
+       "name": "Col C2",
+       "style": {"gap": 10, "layout": "column"}
+      },
+      {
+       "id": "nhn",
+       "children": [
+        {
+         "id": "nho",
+         "name": "Label",
+         "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+         "text": "not chosen · C reviewer shown"
+        },
+        {
+         "id": "nhp",
+         "children": [
+          {"id": "nhq", "component": "SubButton", "fills": "accessory", "name": "sb", "props": {"state": "active"}},
+          {
+           "id": "nhr",
+           "name": "Origin",
+           "style": {"color": "$neutral-10", "size": 13},
+           "text": "reviewer · started by the agent · reads only"
+          },
+          {
+           "id": "nhs",
+           "children": [
+            {
+             "id": "nht",
+             "component": "ToolSummary",
+             "name": "Summary",
+             "parts": {"Label": {"size": 13}},
+             "props": {"label": "3 tool calls"}
+            },
+            {
+             "id": "nhu",
+             "component": "ToolRow",
+             "name": "t1",
+             "parts": {"Arg": {"size": 12}, "Glyph": {"size": 15}, "Verb": {"size": 15}},
+             "props": {"arg": "git diff main...", "glyph": "terminal-window", "verb": "Run"},
+             "style": {"height": 30}
+            },
+            {
+             "id": "nhv",
+             "component": "ToolRow",
+             "name": "t2",
+             "parts": {"Arg": {"size": 12}, "Glyph": {"size": 15}, "Verb": {"size": 15}},
+             "props": {"arg": "…/WorkspaceLayout.swift", "glyph": "file", "verb": "Read"},
+             "style": {"height": 30}
+            }
+           ],
+           "name": "Tools",
+           "style": {"layout": "column"}
+          },
+          {
+           "id": "nhw",
+           "component": "Prose",
+           "name": "Reply",
+           "parts": {"Text": {"size": 15}},
+           "props": {
+            "text": "The divider rounds to whole points, so a 50/50 split of an odd width leaves the right tile a point wider."
+           }
+          }
+         ],
+         "component": "Phone",
+         "name": "C3",
+         "props": {"placeholder": "Message reviewer…", "title": "Review the tile refresh"}
+        }
+       ],
+       "name": "Col C3",
+       "style": {"gap": 10, "layout": "column"}
+      }
+     ]
+    }
+   ],
+   "at": [1900, 3200],
+   "theme": "a-light"
+  },
+  {
+   "id": "niu",
+   "name": "4b · iPhone shell",
+   "style": {"layout": "column", "width": 2220, "fill": "$neutral-2", "gap": 24, "padding": 40},
+   "children": [
+    {
+     "id": "niv",
+     "children": [
+      {
+       "id": "niw",
+       "name": "Title",
+       "style": {"color": "$neutral-12", "size": 28, "weight": 600},
+       "text": "4b · iPhone: terminals and tasks in a Shell tab"
+      },
+      {
+       "id": "nix",
+       "name": "Description",
+       "style": {"color": "$neutral-11", "line_height": 22, "size": 15, "width": 1600, "wrap": true},
+       "text": "A terminal is an interactive task, so both live in one Shell tab, and its row of chips works like Chat's participants: each terminal and task is a chip, + opens a new terminal, and the one chosen fills the tab. Terminals run on the server (ADR 0101), so a shell started on the Mac is here too and keeps running when the phone leaves. A task is read-only: its log, its time, and Stop. The Shell tab has no composer, because typing goes to the shell, and the draft waits in Chat. The header's “2 tasks” chip goes; a ring on the Shell icon says something is running, which falls under the open question about tab badges."
+      }
+     ],
+     "name": "Caption",
+     "style": {"gap": 8, "layout": "column"}
+    },
+    {
+     "id": "niy",
+     "children": [
+      {
+       "id": "niz",
+       "children": [
+        {
+         "id": "nj0",
+         "name": "Label",
+         "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+         "text": "A terminal, typing"
+        },
+        {
+         "id": "nj1",
+         "children": [
+          {
+           "id": "nj2",
+           "component": "Participant",
+           "fills": "sub",
+           "name": "c1",
+           "props": {"glyph": "terminal-window", "label": "zsh", "state": "selected"}
+          },
+          {
+           "id": "nj3",
+           "component": "Participant",
+           "fills": "sub",
+           "name": "c2",
+           "props": {"glyph": "terminal-window", "label": "dev server", "status": "running"}
+          },
+          {
+           "id": "nj4",
+           "component": "Participant",
+           "fills": "sub",
+           "name": "c3",
+           "props": {"glyph": "clock", "label": "lint", "status": "running"}
+          },
+          {"id": "nj5", "component": "AddChip", "fills": "sub", "name": "add"},
+          {
+           "id": "nj6",
+           "children": [
+            {
+             "id": "nj7",
+             "name": "l1",
+             "style": {"color": "$neutral-10", "font": "$font-mono", "line_height": 17, "size": 12},
+             "text": "~/kit main* ❯ git status -s"
+            },
+            {
+             "id": "nj8",
+             "name": "l2",
+             "style": {"color": "$color-warn-text", "font": "$font-mono", "line_height": 17, "size": 12},
+             "text": " M apps/ios/Kit/Session/SessionScreen.swift"
+            },
+            {
+             "id": "nj9",
+             "name": "l3",
+             "style": {"color": "$color-warn-text", "font": "$font-mono", "line_height": 17, "size": 12},
+             "text": " M apps/macos/Sources/Kit/Support/MicaTheme.swift"
+            },
+            {
+             "id": "nja",
+             "name": "l4",
+             "style": {"color": "$color-success-text", "font": "$font-mono", "line_height": 17, "size": 12},
+             "text": "?? design/explorations/evolved-mica.json"
+            },
+            {
+             "id": "njb",
+             "name": "l5",
+             "style": {"color": "$neutral-10", "font": "$font-mono", "line_height": 17, "size": 12},
+             "text": "~/kit main* ❯ go test ./internal/terminal/..."
+            },
+            {
+             "id": "njc",
+             "name": "l6",
+             "style": {"color": "$color-success-text", "font": "$font-mono", "line_height": 17, "size": 12},
+             "text": "ok  github.com/akonwi/kit/internal/terminal 2.31s"
+            },
+            {
+             "id": "njd",
+             "children": [
+              {
+               "id": "nje",
+               "name": "p",
+               "style": {"color": "$neutral-10", "font": "$font-mono", "line_height": 17, "size": 12},
+               "text": "~/kit main* ❯ git add -p"
+              },
+              {"id": "njf", "name": "Cursor", "style": {"fill": "$neutral-12", "height": 15, "width": 7}}
+             ],
+             "name": "Prompt",
+             "style": {"align": "center", "layout": "row"}
+            }
+           ],
+           "name": "Screen",
+           "style": {"gap": 0, "layout": "column", "margin": [-4, -4, 0, -4]}
+          },
+          {
+           "id": "njg",
+           "children": [
+            {"id": "njh", "component": "KeyBar", "name": "keys"},
+            {"id": "nji", "component": "Keyboard", "name": "kb"}
+           ],
+           "fills": "bottom",
+           "name": "kbd",
+           "style": {"align": "stretch", "layout": "column", "margin": [0, -14, -26, -14]}
+          }
+         ],
+         "component": "Phone",
+         "name": "T1",
+         "props": {
+          "agent": "rest",
+          "composer": "hidden",
+          "shell": "selected",
+          "shell_badge": "live",
+          "title": "Review the tile refresh"
+         }
+        }
+       ],
+       "name": "Col 1",
+       "style": {"gap": 10, "layout": "column"}
+      },
+      {
+       "id": "njj",
+       "children": [
+        {
+         "id": "njk",
+         "name": "Label",
+         "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+         "text": "A terminal, reading"
+        },
+        {
+         "id": "njl",
+         "children": [
+          {
+           "id": "njm",
+           "component": "Participant",
+           "fills": "sub",
+           "name": "c1",
+           "props": {"glyph": "terminal-window", "label": "zsh"}
+          },
+          {
+           "id": "njn",
+           "component": "Participant",
+           "fills": "sub",
+           "name": "c2",
+           "props": {"glyph": "terminal-window", "label": "dev server", "state": "selected", "status": "running"}
+          },
+          {
+           "id": "njo",
+           "component": "Participant",
+           "fills": "sub",
+           "name": "c3",
+           "props": {"glyph": "clock", "label": "lint", "status": "running"}
+          },
+          {"id": "njp", "component": "AddChip", "fills": "sub", "name": "add"},
+          {
+           "id": "njq",
+           "children": [
+            {
+             "id": "njr",
+             "name": "l1",
+             "style": {"color": "$neutral-10", "font": "$font-mono", "line_height": 17, "size": 12},
+             "text": "~/kit/site main ❯ bun run dev"
+            },
+            {
+             "id": "njs",
+             "name": "l2",
+             "style": {"color": "$neutral-12", "font": "$font-mono", "line_height": 17, "size": 12},
+             "text": "  VITE v6.0.3  ready in 412 ms"
+            },
+            {
+             "id": "njt",
+             "name": "l3",
+             "style": {"color": "$neutral-12", "font": "$font-mono", "line_height": 17, "size": 12},
+             "text": "  ➜  Local:   http://localhost:5173/"
+            },
+            {
+             "id": "nju",
+             "name": "l4",
+             "style": {"color": "$neutral-10", "font": "$font-mono", "line_height": 17, "size": 12},
+             "text": "  ➜  Network: use --host to expose"
+            },
+            {
+             "id": "njv",
+             "name": "l5",
+             "style": {"color": "$neutral-12", "font": "$font-mono", "line_height": 17, "size": 12},
+             "text": "12:04:11 [vite] page reload src/App.tsx"
+            },
+            {
+             "id": "njw",
+             "name": "l6",
+             "style": {"color": "$neutral-12", "font": "$font-mono", "line_height": 17, "size": 12},
+             "text": "12:05:37 [vite] hmr update /src/Tile.tsx"
+            }
+           ],
+           "name": "Screen",
+           "style": {"gap": 0, "grow": 1, "layout": "column", "margin": [-4, -4, 0, -4]}
+          },
+          {
+           "id": "njx",
+           "children": [
+            {
+             "id": "njy",
+             "children": [
+              {
+               "id": "njz",
+               "name": "t",
+               "style": {"color": "$neutral-11", "size": 13},
+               "text": "Tap to type · the Mac is attached too"
+              },
+              {"id": "nk0", "name": "sp", "style": {"grow": 1}},
+              {
+               "id": "nk1",
+               "children": [
+                {"id": "nk2", "icon": "x", "name": "i", "style": {"color": "$neutral-11", "size": 12}},
+                {"id": "nk3", "name": "t", "style": {"color": "$neutral-12", "size": 13}, "text": "Close"}
+               ],
+               "name": "Close",
+               "style": {
+                "align": "center",
+                "border": {"color": "$k-chip-border", "width": 1},
+                "gap": 5,
+                "height": 30,
+                "layout": "row",
+                "padding": [0, 11],
+                "radius": 15
+               }
+              }
+             ],
+             "name": "bar",
+             "style": {"align": "center", "layout": "row", "padding": [8, 4, 12, 4]}
+            }
+           ],
+           "fills": "bottom",
+           "name": "b",
+           "style": {"layout": "column"}
+          }
+         ],
+         "component": "Phone",
+         "name": "T2",
+         "props": {
+          "agent": "rest",
+          "composer": "hidden",
+          "shell": "selected",
+          "shell_badge": "live",
+          "title": "Review the tile refresh"
+         }
+        }
+       ],
+       "name": "Col 2",
+       "style": {"gap": 10, "layout": "column"}
+      },
+      {
+       "id": "nk4",
+       "children": [
+        {
+         "id": "nk5",
+         "name": "Label",
+         "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+         "text": "A task the agent started"
+        },
+        {
+         "id": "nk6",
+         "children": [
+          {
+           "id": "nk7",
+           "component": "Participant",
+           "fills": "sub",
+           "name": "c1",
+           "props": {"glyph": "terminal-window", "label": "zsh"}
+          },
+          {
+           "id": "nk8",
+           "component": "Participant",
+           "fills": "sub",
+           "name": "c2",
+           "props": {"glyph": "terminal-window", "label": "dev server", "status": "running"}
+          },
+          {
+           "id": "nk9",
+           "component": "Participant",
+           "fills": "sub",
+           "name": "c3",
+           "props": {"glyph": "clock", "label": "lint", "state": "selected", "status": "running"}
+          },
+          {"id": "nka", "component": "AddChip", "fills": "sub", "name": "add"},
+          {
+           "id": "nkb",
+           "children": [
+            {
+             "id": "nkc",
+             "children": [
+              {
+               "id": "nkd",
+               "name": "k",
+               "style": {"color": "$neutral-12", "font": "$font-mono", "size": 13, "weight": 600},
+               "text": "swiftlint lint apps/macos"
+              },
+              {
+               "id": "nke",
+               "name": "m",
+               "style": {"color": "$neutral-10", "size": 12},
+               "text": "Task · started by the agent · 0:38"
+              }
+             ],
+             "name": "tx",
+             "style": {"gap": 2, "grow": 1, "layout": "column"}
+            },
+            {
+             "id": "nkf",
+             "children": [
+              {"id": "nkg", "name": "sq", "style": {"fill": "$color-danger", "height": 8, "radius": 1, "width": 8}},
+              {"id": "nkh", "name": "t", "style": {"color": "$color-danger", "size": 13}, "text": "Stop"}
+             ],
+             "name": "Stop",
+             "style": {
+              "align": "center",
+              "border": {"color": "$k-chip-border", "width": 1},
+              "gap": 5,
+              "height": 30,
+              "layout": "row",
+              "padding": [0, 11],
+              "radius": 15
+             }
+            }
+           ],
+           "name": "Head",
+           "style": {
+            "align": "center",
+            "border_bottom": {"color": "$k-line", "width": 1},
+            "gap": 10,
+            "layout": "row",
+            "padding": [0, 0, 12, 0]
+           }
+          },
+          {
+           "id": "nki",
+           "children": [
+            {
+             "id": "nkj",
+             "name": "l1",
+             "style": {"color": "$neutral-12", "font": "$font-mono", "line_height": 17, "size": 11},
+             "text": "Linting Swift files in current working directory"
+            },
+            {
+             "id": "nkk",
+             "name": "l2",
+             "style": {"color": "$neutral-12", "font": "$font-mono", "line_height": 17, "size": 11},
+             "text": "Linting 'TileDivider.swift' (1/412)"
+            },
+            {
+             "id": "nkl",
+             "name": "l3",
+             "style": {"color": "$neutral-12", "font": "$font-mono", "line_height": 17, "size": 11},
+             "text": "Linting 'WorkspaceLayout.swift' (2/412)"
+            },
+            {
+             "id": "nkm",
+             "name": "l4",
+             "style": {"color": "$color-warn-text", "font": "$font-mono", "line_height": 17, "size": 11},
+             "text": "WorkspaceLayout.swift:212: warning: line_length"
+            },
+            {
+             "id": "nkn",
+             "name": "l5",
+             "style": {"color": "$neutral-12", "font": "$font-mono", "line_height": 17, "size": 11},
+             "text": "Linting 'SessionTabs.swift' (3/412)"
+            },
+            {
+             "id": "nko",
+             "name": "l6",
+             "style": {"color": "$neutral-12", "font": "$font-mono", "line_height": 17, "size": 11},
+             "text": "Linting 'MicaTheme.swift' (4/412)"
+            }
+           ],
+           "name": "Log",
+           "style": {"layout": "column"}
+          }
+         ],
+         "component": "Phone",
+         "name": "T3",
+         "props": {
+          "agent": "rest",
+          "composer": "hidden",
+          "shell": "selected",
+          "shell_badge": "live",
+          "title": "Review the tile refresh"
+         }
+        }
+       ],
+       "name": "Col 3",
+       "style": {"gap": 10, "layout": "column"}
+      },
+      {
+       "id": "nkp",
+       "children": [
+        {
+         "id": "nkq",
+         "name": "Label",
+         "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+         "text": "Chat while a task runs"
+        },
+        {
+         "id": "nkr",
+         "children": [
+          {
+           "id": "nks",
+           "component": "UserTurn",
+           "name": "User",
+           "parts": {"Text": {"line_height": 21, "size": 15}},
+           "props": {"text": "Lint the Mac app and fix anything new."},
+           "style": {"margin": [0, 0, 0, 36]}
+          },
+          {
+           "id": "nkt",
+           "children": [
+            {
+             "id": "nku",
+             "component": "ToolSummary",
+             "name": "Summary",
+             "parts": {"Label": {"size": 13}},
+             "props": {"label": "1 tool call"}
+            },
+            {
+             "id": "nkv",
+             "component": "ToolRow",
+             "name": "t1",
+             "parts": {"Arg": {"size": 12}, "Glyph": {"size": 15}, "Verb": {"size": 15}},
+             "props": {"arg": "lint", "glyph": "clock", "meta": "running · in Shell", "verb": "Start task"},
+             "style": {"height": 30}
+            }
+           ],
+           "name": "Tools",
+           "style": {"layout": "column"}
+          },
+          {
+           "id": "nkw",
+           "component": "Prose",
+           "name": "Reply",
+           "parts": {"Text": {"size": 15}},
+           "props": {"text": "Lint is running as a task. I'll pick up the warnings when it finishes."}
+          }
+         ],
+         "component": "Phone",
+         "name": "T4",
+         "props": {"shell_badge": "live", "title": "Review the tile refresh"}
+        }
+       ],
+       "name": "Col 4",
+       "style": {"gap": 10, "layout": "column"}
+      },
+      {
+       "id": "nkx",
+       "children": [
+        {
+         "id": "nky",
+         "name": "Label",
+         "style": {"color": "$neutral-10", "font": "$k-font-meta", "size": 12},
+         "text": "Nothing running"
+        },
+        {
+         "id": "nkz",
+         "children": [
+          {
+           "id": "nl0",
+           "children": [
+            {"id": "nl1", "icon": "terminal-window", "name": "i", "style": {"color": "$neutral-9", "size": 28}},
+            {
+             "id": "nl2",
+             "name": "t",
+             "style": {"color": "$neutral-12", "size": 17, "weight": 600},
+             "text": "No terminals or tasks"
+            },
+            {
+             "id": "nl3",
+             "name": "d",
+             "style": {
+              "color": "$neutral-10",
+              "line_height": 20,
+              "size": 14,
+              "text_align": "center",
+              "width": 260,
+              "wrap": true
+             },
+             "text": "A terminal opens in ~/kit on the server, and stays when you leave."
+            },
+            {
+             "id": "nl4",
+             "children": [
+              {
+               "id": "nl5",
+               "name": "t",
+               "style": {"color": "$color-on-primary", "size": 15, "weight": 600},
+               "text": "New terminal"
+              }
+             ],
+             "name": "New",
+             "style": {
+              "align": "center",
+              "fill": "$color-primary",
+              "height": 40,
+              "layout": "row",
+              "margin": [6, 0, 0, 0],
+              "padding": [0, 18],
+              "radius": 20
+             }
+            }
+           ],
+           "name": "Empty",
+           "style": {"align": "center", "gap": 8, "grow": 1, "justify": "center", "layout": "column"}
+          }
+         ],
+         "component": "Phone",
+         "name": "T5",
+         "props": {"agent": "rest", "composer": "hidden", "shell": "selected", "title": "Review the tile refresh"}
+        }
+       ],
+       "name": "Col 5",
+       "style": {"gap": 10, "layout": "column"}
+      }
+     ],
+     "name": "Phones",
+     "style": {"gap": 32, "layout": "row"}
+    }
+   ],
+   "at": [1900, 4400],
+   "theme": "a-light"
+  }
+ ]
+}

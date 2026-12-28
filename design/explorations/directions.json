@@ -1,0 +1,1377 @@
+{
+ "vellum": 2,
+ "uses": ["../../../vellum/projects/mica/foundations.json"],
+ "icons": "../icons",
+ "tokens": {
+  "k-accent": "$accent-9",
+  "k-added": "$color-success-surface",
+  "k-card": "$neutral-2",
+  "k-card-border": "$neutral-6",
+  "k-chip": "$neutral-3",
+  "k-chip-border": "$neutral-3",
+  "k-composer": "$neutral-1",
+  "k-composer-border": "$neutral-6",
+  "k-composer-shadow": "#0000000D",
+  "k-font-meta": "System Monospace",
+  "k-font-title": "SF Pro",
+  "k-inset": 8,
+  "k-line": "$neutral-6",
+  "k-on-send": "$neutral-1",
+  "k-pane": "$neutral-1",
+  "k-pane-border": "$neutral-6",
+  "k-pane-shadow": "#00000000",
+  "k-r-button-phone": 20,
+  "k-r-card": 8,
+  "k-r-composer": 10,
+  "k-r-composer-phone": 22,
+  "k-r-control": 6,
+  "k-r-pane": 10,
+  "k-r-user": 8,
+  "k-send": "$neutral-12",
+  "k-sidebar-sel": "$neutral-1",
+  "k-sidebar-sel-text": "$neutral-12",
+  "k-title-weight": 600,
+  "k-user": "$accent-2",
+  "k-user-rule": "$accent-2",
+  "k-user-rule-width": 0,
+  "k-user-text": "$neutral-12",
+  "k-window": "$neutral-3"
+ },
+ "themes": {
+  "a-dark": {"appearance": "dark", "extends": "dark"},
+  "a-light": {"appearance": "light", "extends": "light"},
+  "b-light": {
+   "appearance": "light",
+   "extends": "slate",
+   "values": {
+    "k-accent": "$accent-9",
+    "k-card": "$neutral-2",
+    "k-card-border": "$neutral-5",
+    "k-composer": "$neutral-1/92",
+    "k-composer-border": "$neutral-1/0",
+    "k-composer-shadow": "#0B1A3A29",
+    "k-font-meta": "SF Pro",
+    "k-inset": 10,
+    "k-on-send": "$color-on-accent",
+    "k-pane": "$neutral-1/88",
+    "k-pane-border": "$neutral-1/60",
+    "k-pane-shadow": "#0B1A3A1F",
+    "k-r-button-phone": 22,
+    "k-r-card": 12,
+    "k-r-composer": 20,
+    "k-r-composer-phone": 26,
+    "k-r-control": 9,
+    "k-r-pane": 16,
+    "k-r-user": 18,
+    "k-send": "$accent-9",
+    "k-sidebar-sel": "$neutral-1/70",
+    "k-user": "$accent-9",
+    "k-user-rule": "$accent-9",
+    "k-user-text": "$color-on-accent",
+    "k-window": "mix($neutral-3 $accent-4 70%)"
+   }
+  },
+  "c-light": {
+   "appearance": "light",
+   "extends": "light",
+   "values": {
+    "k-accent": "oklch(55% 0.15 45)",
+    "k-added": "oklch(94% 0.04 150)",
+    "k-card": "oklch(96% 0.01 85)",
+    "k-card-border": "oklch(88% 0.012 85)",
+    "k-chip": "#00000000",
+    "k-chip-border": "oklch(86% 0.012 85)",
+    "k-composer": "oklch(99.5% 0.004 85)",
+    "k-composer-border": "oklch(30% 0.01 85)",
+    "k-composer-shadow": "#00000000",
+    "k-font-title": "System Monospace",
+    "k-inset": 0,
+    "k-line": "oklch(88% 0.012 85)",
+    "k-on-send": "#FFFFFF",
+    "k-pane": "oklch(98.2% 0.006 85)",
+    "k-pane-border": "oklch(88% 0.012 85)",
+    "k-r-button-phone": 6,
+    "k-r-card": 3,
+    "k-r-composer": 4,
+    "k-r-composer-phone": 6,
+    "k-r-control": 3,
+    "k-r-pane": 0,
+    "k-r-user": 0,
+    "k-send": "oklch(55% 0.15 45)",
+    "k-sidebar-sel": "oklch(93.5% 0.012 85)",
+    "k-title-weight": 500,
+    "k-user": "#00000000",
+    "k-user-rule": "oklch(55% 0.15 45)",
+    "k-user-rule-width": 2,
+    "k-user-text": "$neutral-12",
+    "k-window": "oklch(98.2% 0.006 85)"
+   }
+  },
+  "c-dark": {
+   "appearance": "dark",
+   "extends": "dark",
+   "values": {
+    "k-accent": "oklch(72% 0.14 50)",
+    "k-added": "oklch(26% 0.05 150)",
+    "k-card": "oklch(20.5% 0.008 85)",
+    "k-card-border": "oklch(30% 0.01 85)",
+    "k-chip": "#00000000",
+    "k-chip-border": "oklch(32% 0.01 85)",
+    "k-composer": "oklch(19% 0.006 85)",
+    "k-composer-border": "oklch(75% 0.01 85)",
+    "k-composer-shadow": "#00000000",
+    "k-font-title": "System Monospace",
+    "k-inset": 0,
+    "k-line": "oklch(30% 0.01 85)",
+    "k-on-send": "oklch(17% 0.006 85)",
+    "k-pane": "oklch(17% 0.006 85)",
+    "k-pane-border": "oklch(30% 0.01 85)",
+    "k-r-button-phone": 6,
+    "k-r-card": 3,
+    "k-r-composer": 4,
+    "k-r-composer-phone": 6,
+    "k-r-control": 3,
+    "k-r-pane": 0,
+    "k-r-user": 0,
+    "k-send": "oklch(72% 0.14 50)",
+    "k-sidebar-sel": "oklch(23% 0.01 85)",
+    "k-title-weight": 500,
+    "k-user": "#00000000",
+    "k-user-rule": "oklch(72% 0.14 50)",
+    "k-user-rule-width": 2,
+    "k-user-text": "$neutral-12",
+    "k-window": "oklch(17% 0.006 85)"
+   }
+  },
+  "b-dark": {
+   "appearance": "dark",
+   "extends": "dark",
+   "values": {
+    "k-accent": "$accent-9",
+    "k-card": "$neutral-2",
+    "k-card-border": "$neutral-5",
+    "k-composer": "$neutral-4/92",
+    "k-composer-border": "$neutral-12/8",
+    "k-composer-shadow": "#00000066",
+    "k-font-meta": "SF Pro",
+    "k-inset": 10,
+    "k-on-send": "$color-on-accent",
+    "k-pane": "$neutral-3/85",
+    "k-pane-border": "$neutral-12/10",
+    "k-pane-shadow": "#00000066",
+    "k-r-button-phone": 22,
+    "k-r-card": 12,
+    "k-r-composer": 20,
+    "k-r-composer-phone": 26,
+    "k-r-control": 9,
+    "k-r-pane": 16,
+    "k-r-user": 18,
+    "k-send": "$accent-9",
+    "k-sidebar-sel": "$neutral-12/10",
+    "k-user": "$accent-9",
+    "k-user-rule": "$accent-9",
+    "k-user-text": "$color-on-accent",
+    "k-window": "mix($neutral-2 $accent-4 90%)"
+   }
+  }
+ },
+ "components": {
+  "MacSession": {
+   "name": "MacSession",
+   "props": {},
+   "children": [
+    {
+     "children": [
+      {
+       "children": [
+        {
+         "children": [
+          {"name": "close", "style": {"fill": "#FF5F57", "height": 12, "radius": 6, "width": 12}},
+          {"name": "min", "style": {"fill": "#FEBC2E", "height": 12, "radius": 6, "width": 12}},
+          {"name": "zoom", "style": {"fill": "#28C840", "height": 12, "radius": 6, "width": 12}}
+         ],
+         "name": "Traffic lights",
+         "style": {"align": "center", "gap": 8, "layout": "row"}
+        },
+        {"name": "Spacer", "style": {"grow": 1}},
+        {"icon": "sidebar-simple", "name": "sidebar-simple", "style": {"color": "$neutral-11", "size": 14}},
+        {"icon": "plus", "name": "plus", "style": {"color": "$neutral-11", "size": 14}}
+       ],
+       "name": "Titlebar",
+       "style": {"align": "center", "gap": 14, "height": 36, "layout": "row", "padding": [0, 8, 0, 10]}
+      },
+      {
+       "name": "Text",
+       "style": {"color": "$neutral-9", "font": "$k-font-meta", "margin": [14, 10, 4, 10], "size": "$text-2xs"},
+       "text": "kit"
+      },
+      {
+       "children": [
+        {
+         "name": "Text",
+         "style": {"color": "$k-sidebar-sel-text", "grow": 1, "size": "$text-sm", "truncate": "end", "weight": 500},
+         "text": "Document the OKLCH helper"
+        }
+       ],
+       "name": "Session row",
+       "style": {
+        "align": "center",
+        "fill": "$k-sidebar-sel",
+        "gap": 8,
+        "height": 28,
+        "layout": "row",
+        "padding": [0, 10],
+        "radius": "$k-r-control"
+       }
+      },
+      {
+       "children": [
+        {
+         "name": "Text",
+         "style": {"color": "$neutral-11", "grow": 1, "size": "$text-sm", "truncate": "end", "weight": 400},
+         "text": "Pick a refresh focus"
+        },
+        {
+         "children": [
+          {"name": "Text", "style": {"color": "$color-on-warn", "size": 10, "weight": 700}, "text": "?"}
+         ],
+         "name": "Badge",
+         "style": {
+          "align": "center",
+          "fill": "$color-warn",
+          "height": 16,
+          "justify": "center",
+          "layout": "row",
+          "radius": 8,
+          "width": 16
+         }
+        }
+       ],
+       "name": "Session row",
+       "style": {
+        "align": "center",
+        "gap": 8,
+        "height": 28,
+        "layout": "row",
+        "padding": [0, 10],
+        "radius": "$k-r-control"
+       }
+      },
+      {
+       "children": [
+        {
+         "name": "Text",
+         "style": {"color": "$neutral-11", "grow": 1, "size": "$text-sm", "truncate": "end", "weight": 400},
+         "text": "Vet the theme package"
+        }
+       ],
+       "name": "Session row",
+       "style": {
+        "align": "center",
+        "gap": 8,
+        "height": 28,
+        "layout": "row",
+        "padding": [0, 10],
+        "radius": "$k-r-control"
+       }
+      },
+      {
+       "children": [
+        {
+         "name": "Text",
+         "style": {"color": "$neutral-11", "grow": 1, "size": "$text-sm", "truncate": "end", "weight": 400},
+         "text": "Session replica walkthrough"
+        }
+       ],
+       "name": "Session row",
+       "style": {
+        "align": "center",
+        "gap": 8,
+        "height": 28,
+        "layout": "row",
+        "padding": [0, 10],
+        "radius": "$k-r-control"
+       }
+      },
+      {
+       "name": "Text",
+       "style": {"color": "$neutral-9", "font": "$k-font-meta", "margin": [14, 10, 4, 10], "size": "$text-2xs"},
+       "text": "ranger"
+      },
+      {
+       "children": [
+        {
+         "name": "Text",
+         "style": {"color": "$neutral-11", "grow": 1, "size": "$text-sm", "truncate": "end", "weight": 400},
+         "text": "Ranger overview"
+        }
+       ],
+       "name": "Session row",
+       "style": {
+        "align": "center",
+        "gap": 8,
+        "height": 28,
+        "layout": "row",
+        "padding": [0, 10],
+        "radius": "$k-r-control"
+       }
+      }
+     ],
+     "name": "Sidebar",
+     "style": {"gap": 2, "layout": "column", "padding": [6, 8], "width": 232}
+    },
+    {
+     "children": [
+      {
+       "children": [
+        {
+         "children": [
+          {
+           "name": "Text",
+           "style": {"color": "$neutral-12", "font": "$k-font-title", "size": "$text-sm", "weight": "$k-title-weight"},
+           "text": "Document the OKLCH helper"
+          },
+          {
+           "children": [
+            {"icon": "folder-simple", "name": "folder-simple", "style": {"color": "$neutral-9", "size": 12}},
+            {
+             "name": "Text",
+             "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": "$text-2xs"},
+             "text": "~/kit"
+            },
+            {"icon": "git-branch", "name": "git-branch", "style": {"color": "$neutral-9", "size": 12}},
+            {
+             "name": "Text",
+             "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": "$text-2xs"},
+             "text": "main*"
+            }
+           ],
+           "name": "Meta",
+           "style": {"align": "center", "gap": 5, "layout": "row"}
+          },
+          {"name": "Spacer", "style": {"grow": 1}},
+          {
+           "children": [
+            {
+             "children": [
+              {"icon": "chat-circle", "name": "chat-circle", "style": {"color": "$neutral-12", "size": 12}},
+              {"name": "Text", "style": {"color": "$neutral-12", "size": "$text-xs", "weight": 500}, "text": "Agent"}
+             ],
+             "name": "Tab agent",
+             "style": {
+              "align": "center",
+              "fill": "$k-chip",
+              "gap": 6,
+              "layout": "row",
+              "padding": [4, 10],
+              "radius": "$k-r-control"
+             }
+            },
+            {
+             "children": [
+              {"icon": "git-diff", "name": "git-diff", "style": {"color": "$neutral-11", "size": 12}},
+              {"name": "Text", "style": {"color": "$neutral-11", "size": "$text-xs"}, "text": "Diff"}
+             ],
+             "name": "Tab diff",
+             "style": {"align": "center", "gap": 6, "layout": "row", "padding": [4, 10]}
+            },
+            {"icon": "plus", "name": "plus", "style": {"color": "$neutral-11", "size": 12}}
+           ],
+           "name": "Tabs",
+           "style": {"align": "center", "gap": 4, "layout": "row"}
+          },
+          {
+           "icon": "square-split-horizontal",
+           "name": "square-split-horizontal",
+           "style": {"color": "$neutral-11", "size": 14}
+          }
+         ],
+         "name": "Pane header",
+         "style": {
+          "align": "center",
+          "border_bottom": {"color": "$k-line", "width": 1},
+          "gap": 12,
+          "height": 44,
+          "layout": "row",
+          "padding": [0, 14, 0, 18]
+         }
+        },
+        {
+         "children": [
+          {
+           "children": [
+            {
+             "children": [
+              {
+               "name": "Text",
+               "style": {"color": "$k-user-text", "line_height": 20, "size": "$text-sm", "wrap": true},
+               "text": "Add a concise doc comment to the static oklch(_:_:_:) function in MicaTheme.swift explaining the conversion, then show me the diff."
+              }
+             ],
+             "name": "User message",
+             "style": {
+              "border_left": {"color": "$k-user-rule", "width": "$k-user-rule-width"},
+              "fill": "$k-user",
+              "layout": "column",
+              "padding": [10, 14],
+              "radius": "$k-r-user"
+             }
+            },
+            {
+             "children": [
+              {
+               "children": [
+                {"icon": "caret-down", "name": "caret-down", "style": {"color": "$neutral-11", "size": 10}},
+                {"name": "Text", "style": {"color": "$neutral-11", "size": "$text-xs"}, "text": "4 tool calls"}
+               ],
+               "name": "Summary",
+               "style": {"align": "center", "gap": 6, "height": 22, "layout": "row"}
+              },
+              {
+               "children": [
+                {"icon": "magnifying-glass", "name": "magnifying-glass", "style": {"color": "$neutral-11", "size": 13}},
+                {"name": "Text", "style": {"color": "$neutral-12", "size": "$text-sm"}, "text": "Search"},
+                {
+                 "children": [
+                  {
+                   "name": "Text",
+                   "style": {
+                    "color": "$neutral-11",
+                    "font": "System Monospace",
+                    "size": "$text-2xs",
+                    "truncate": "end"
+                   },
+                   "text": "static func oklch"
+                  }
+                 ],
+                 "name": "Chip",
+                 "style": {
+                  "border": {"color": "$k-chip-border", "width": 1},
+                  "fill": "$k-chip",
+                  "layout": "row",
+                  "padding": [1, 6],
+                  "radius": "$k-r-control"
+                 }
+                },
+                {"name": "Text", "style": {"color": "$neutral-9", "size": "$text-2xs"}, "text": "1 match"}
+               ],
+               "name": "Tool row",
+               "style": {"align": "center", "gap": 8, "height": 26, "layout": "row"}
+              },
+              {
+               "children": [
+                {"icon": "file", "name": "file", "style": {"color": "$neutral-11", "size": 13}},
+                {"name": "Text", "style": {"color": "$neutral-12", "size": "$text-sm"}, "text": "Read file"},
+                {
+                 "children": [
+                  {
+                   "name": "Text",
+                   "style": {
+                    "color": "$neutral-11",
+                    "font": "System Monospace",
+                    "size": "$text-2xs",
+                    "truncate": "end"
+                   },
+                   "text": "…/Support/MicaTheme.swift:1–80"
+                  }
+                 ],
+                 "name": "Chip",
+                 "style": {
+                  "border": {"color": "$k-chip-border", "width": 1},
+                  "fill": "$k-chip",
+                  "layout": "row",
+                  "padding": [1, 6],
+                  "radius": "$k-r-control"
+                 }
+                }
+               ],
+               "name": "Tool row",
+               "style": {"align": "center", "gap": 8, "height": 26, "layout": "row"}
+              },
+              {
+               "children": [
+                {"icon": "pencil-simple", "name": "pencil-simple", "style": {"color": "$neutral-11", "size": 13}},
+                {"name": "Text", "style": {"color": "$neutral-12", "size": "$text-sm"}, "text": "Edit"},
+                {
+                 "children": [
+                  {
+                   "name": "Text",
+                   "style": {
+                    "color": "$neutral-11",
+                    "font": "System Monospace",
+                    "size": "$text-2xs",
+                    "truncate": "end"
+                   },
+                   "text": "…/Support/MicaTheme.swift"
+                  }
+                 ],
+                 "name": "Chip",
+                 "style": {
+                  "border": {"color": "$k-chip-border", "width": 1},
+                  "fill": "$k-chip",
+                  "layout": "row",
+                  "padding": [1, 6],
+                  "radius": "$k-r-control"
+                 }
+                },
+                {
+                 "name": "Text",
+                 "style": {"color": "$color-success-text", "font": "System Monospace", "size": "$text-2xs"},
+                 "text": "+1 −0"
+                }
+               ],
+               "name": "Tool row",
+               "style": {"align": "center", "gap": 8, "height": 26, "layout": "row"}
+              },
+              {
+               "children": [
+                {"icon": "terminal-window", "name": "terminal-window", "style": {"color": "$neutral-11", "size": 13}},
+                {"name": "Text", "style": {"color": "$neutral-12", "size": "$text-sm"}, "text": "Run"},
+                {
+                 "children": [
+                  {
+                   "name": "Text",
+                   "style": {
+                    "color": "$neutral-11",
+                    "font": "System Monospace",
+                    "size": "$text-2xs",
+                    "truncate": "end"
+                   },
+                   "text": "git diff -- MicaTheme.swift"
+                  }
+                 ],
+                 "name": "Chip",
+                 "style": {
+                  "border": {"color": "$k-chip-border", "width": 1},
+                  "fill": "$k-chip",
+                  "layout": "row",
+                  "padding": [1, 6],
+                  "radius": "$k-r-control"
+                 }
+                }
+               ],
+               "name": "Tool row",
+               "style": {"align": "center", "gap": 8, "height": 26, "layout": "row"}
+              }
+             ],
+             "name": "Tools",
+             "style": {"gap": 0, "layout": "column"}
+            },
+            {
+             "children": [
+              {
+               "name": "Text",
+               "style": {"color": "$neutral-12", "line_height": 20, "size": "$text-sm"},
+               "text": "Added a concise doc comment. Here's the diff:"
+              }
+             ],
+             "name": "Reply",
+             "style": {"align": "center", "layout": "row"}
+            },
+            {
+             "children": [
+              {
+               "children": [
+                {"icon": "file", "name": "file", "style": {"color": "$neutral-11", "size": 12}},
+                {
+                 "name": "Text",
+                 "style": {
+                  "color": "$neutral-12",
+                  "font": "$k-font-meta",
+                  "grow": 1,
+                  "size": "$text-xs",
+                  "truncate": "start",
+                  "weight": 500
+                 },
+                 "text": "apps/macos/Sources/Kit/Support/MicaTheme.swift"
+                },
+                {
+                 "name": "Text",
+                 "style": {"color": "$color-success-text", "font": "System Monospace", "size": "$text-2xs"},
+                 "text": "+1"
+                },
+                {
+                 "name": "Text",
+                 "style": {"color": "$neutral-9", "font": "System Monospace", "size": "$text-2xs"},
+                 "text": "−0"
+                },
+                {"icon": "copy", "name": "copy", "style": {"color": "$neutral-11", "size": 12}}
+               ],
+               "name": "Card header",
+               "style": {
+                "align": "center",
+                "border_bottom": {"color": "$k-card-border", "width": 1},
+                "gap": 8,
+                "layout": "row",
+                "padding": [8, 12]
+               }
+              },
+              {
+               "children": [
+                {
+                 "name": "Line",
+                 "style": {
+                  "color": "$neutral-9",
+                  "font": "System Monospace",
+                  "line_height": 17,
+                  "margin": [0, 12],
+                  "size": "$text-2xs"
+                 },
+                 "text": "@@ -27,6 +27,7 @@ struct MicaTheme: Equatable {"
+                },
+                {
+                 "name": "Line",
+                 "style": {
+                  "color": "$neutral-12",
+                  "font": "System Monospace",
+                  "line_height": 17,
+                  "margin": [0, 12],
+                  "size": "$text-2xs"
+                 },
+                 "text": "        Self.oklch(self.dark ? dark : light, 0, 263)"
+                },
+                {
+                 "name": "Line",
+                 "style": {
+                  "color": "$neutral-12",
+                  "font": "System Monospace",
+                  "line_height": 17,
+                  "margin": [0, 12],
+                  "size": "$text-2xs"
+                 },
+                 "text": "    }"
+                },
+                {
+                 "children": [
+                  {
+                   "name": "Line",
+                   "style": {
+                    "color": "$color-success-text",
+                    "font": "System Monospace",
+                    "line_height": 17,
+                    "size": "$text-2xs"
+                   },
+                   "text": "+   /// Converts OKLCH lightness, chroma and hue to a clamped sRGB color."
+                  }
+                 ],
+                 "name": "Added",
+                 "style": {"fill": "$k-added", "padding": [0, 12]}
+                },
+                {
+                 "name": "Line",
+                 "style": {
+                  "color": "$neutral-12",
+                  "font": "System Monospace",
+                  "line_height": 17,
+                  "margin": [0, 12],
+                  "size": "$text-2xs"
+                 },
+                 "text": "    static func oklch(_ l: Double, _ c: Double, _ h: Double) -> Color {"
+                }
+               ],
+               "name": "Lines",
+               "style": {"align": "stretch", "layout": "column", "padding": [8, 0]}
+              }
+             ],
+             "name": "Diff card",
+             "style": {
+              "align": "stretch",
+              "border": {"color": "$k-card-border", "width": 1},
+              "clip": true,
+              "fill": "$k-card",
+              "layout": "column",
+              "radius": "$k-r-card"
+             }
+            }
+           ],
+           "name": "Column",
+           "style": {"align": "stretch", "gap": 16, "layout": "column", "width": 660}
+          }
+         ],
+         "name": "Transcript",
+         "style": {"align": "center", "grow": 1, "layout": "column", "padding": [28, 0]}
+        },
+        {
+         "children": [
+          {
+           "children": [
+            {"name": "Text", "style": {"color": "$neutral-9", "size": "$text-sm"}, "text": "Ask Kit…"},
+            {
+             "children": [
+              {
+               "children": [
+                {"icon": "sparkle", "name": "sparkle", "style": {"color": "$neutral-11", "size": 12}},
+                {"name": "Text", "style": {"color": "$neutral-11", "size": "$text-xs"}, "text": "GPT-6 Luna"}
+               ],
+               "name": "Model",
+               "style": {
+                "align": "center",
+                "border": {"color": "$k-chip-border", "width": 1},
+                "fill": "$k-chip",
+                "gap": 5,
+                "layout": "row",
+                "padding": [3, 8],
+                "radius": "$k-r-control"
+               }
+              },
+              {
+               "children": [
+                {"name": "Text", "style": {"color": "$neutral-11", "size": "$text-xs"}, "text": "Medium"}
+               ],
+               "name": "Thinking",
+               "style": {
+                "align": "center",
+                "border": {"color": "$k-chip-border", "width": 1},
+                "fill": "$k-chip",
+                "layout": "row",
+                "padding": [3, 8],
+                "radius": "$k-r-control"
+               }
+              },
+              {"icon": "paperclip", "name": "paperclip", "style": {"color": "$neutral-11", "size": 14}},
+              {"name": "Spacer", "style": {"grow": 1}},
+              {
+               "children": [
+                {"icon": "arrow-up", "name": "arrow-up", "style": {"color": "$k-on-send", "size": 14}}
+               ],
+               "name": "Send",
+               "style": {
+                "align": "center",
+                "fill": "$k-send",
+                "height": 28,
+                "justify": "center",
+                "layout": "row",
+                "radius": "$k-r-control",
+                "width": 28
+               }
+              }
+             ],
+             "name": "Controls",
+             "style": {"align": "center", "gap": 8, "layout": "row"}
+            }
+           ],
+           "name": "Composer",
+           "style": {
+            "border": {"color": "$k-composer-border", "width": 1},
+            "fill": "$k-composer",
+            "gap": 12,
+            "layout": "column",
+            "padding": [12, 12, 10, 14],
+            "radius": "$k-r-composer",
+            "shadow": {"blur": 16, "color": "$k-composer-shadow", "x": 0, "y": 4},
+            "width": 660,
+            "align": "stretch"
+           }
+          }
+         ],
+         "name": "Composer area",
+         "style": {"align": "center", "justify": "center", "layout": "row", "padding": [0, 0, 18, 0]}
+        }
+       ],
+       "name": "Pane",
+       "style": {
+        "align": "stretch",
+        "border": {"color": "$k-pane-border", "width": 1},
+        "clip": true,
+        "fill": "$k-pane",
+        "grow": 1,
+        "layout": "column",
+        "radius": "$k-r-pane",
+        "shadow": {"blur": 28, "color": "$k-pane-shadow", "x": 0, "y": 8}
+       }
+      }
+     ],
+     "name": "Main",
+     "style": {"align": "stretch", "grow": 1, "layout": "column", "padding": ["$k-inset", "$k-inset", "$k-inset", 0]}
+    }
+   ],
+   "style": {
+    "align": "stretch",
+    "border": {"color": "$neutral-7", "width": 1},
+    "clip": true,
+    "fill": "$k-window",
+    "height": 760,
+    "layout": "row",
+    "radius": 12,
+    "width": 1200
+   }
+  },
+  "PhoneSession": {
+   "name": "PhoneSession",
+   "props": {},
+   "children": [
+    {
+     "children": [
+      {"name": "Text", "style": {"color": "$neutral-12", "size": 16, "weight": 600}, "text": "11:05"},
+      {"name": "Spacer", "style": {"grow": 1}},
+      {"name": "Battery", "style": {"fill": "$neutral-12", "height": 12, "radius": 4, "width": 26}}
+     ],
+     "name": "Status bar",
+     "style": {"align": "center", "height": 54, "layout": "row", "padding": [16, 32, 0, 40]}
+    },
+    {
+     "children": [
+      {
+       "children": [
+        {"icon": "caret-left", "name": "caret-left", "style": {"color": "$neutral-12", "size": 18}}
+       ],
+       "name": "Button caret-left",
+       "style": {
+        "align": "center",
+        "border": {"color": "$k-composer-border", "width": 1},
+        "fill": "$k-composer",
+        "height": 44,
+        "justify": "center",
+        "layout": "row",
+        "radius": "$k-r-button-phone",
+        "shadow": {"blur": 10, "color": "$k-composer-shadow", "x": 0, "y": 2},
+        "width": 44
+       }
+      },
+      {
+       "children": [
+        {
+         "name": "Text",
+         "style": {
+          "color": "$neutral-12",
+          "font": "$k-font-title",
+          "size": 17,
+          "truncate": "end",
+          "weight": "$k-title-weight"
+         },
+         "text": "Document the OKLCH helper"
+        },
+        {
+         "name": "Text",
+         "style": {"color": "$neutral-9", "font": "$k-font-meta", "size": 12},
+         "text": "~/kit · main*"
+        }
+       ],
+       "name": "Title",
+       "style": {"gap": 1, "grow": 1, "layout": "column", "shrink": 1}
+      },
+      {
+       "children": [
+        {"icon": "dots-three", "name": "dots-three", "style": {"color": "$neutral-12", "size": 18}}
+       ],
+       "name": "Button dots-three",
+       "style": {
+        "align": "center",
+        "border": {"color": "$k-composer-border", "width": 1},
+        "fill": "$k-composer",
+        "height": 44,
+        "justify": "center",
+        "layout": "row",
+        "radius": "$k-r-button-phone",
+        "shadow": {"blur": 10, "color": "$k-composer-shadow", "x": 0, "y": 2},
+        "width": 44
+       }
+      }
+     ],
+     "name": "Header",
+     "style": {"align": "center", "gap": 10, "layout": "row", "padding": [4, 16]}
+    },
+    {
+     "children": [
+      {
+       "children": [
+        {"icon": "chat-circle", "name": "chat-circle", "style": {"color": "$neutral-12", "size": 14}},
+        {"name": "Text", "style": {"color": "$neutral-12", "size": 13, "weight": 600}, "text": "Agent"}
+       ],
+       "name": "Seg Agent",
+       "style": {
+        "align": "center",
+        "border": {"color": "$k-composer-border", "width": 1},
+        "fill": "$k-composer",
+        "gap": 5,
+        "layout": "row",
+        "padding": [7, 11],
+        "radius": "$k-r-button-phone",
+        "shadow": {"blur": 4, "color": "$k-composer-shadow", "x": 0, "y": 1}
+       }
+      },
+      {
+       "children": [
+        {"icon": "git-diff", "name": "git-diff", "style": {"color": "$neutral-11", "size": 14}},
+        {"name": "Text", "style": {"color": "$neutral-11", "size": 13, "weight": 500}, "text": "Changes"},
+        {
+         "children": [
+          {"name": "Text", "style": {"color": "$color-on-accent", "size": 11, "weight": 700}, "text": "2"}
+         ],
+         "name": "Count",
+         "style": {"fill": "$k-accent", "padding": [0, 5], "radius": 8}
+        }
+       ],
+       "name": "Seg Changes",
+       "style": {"align": "center", "gap": 5, "layout": "row", "padding": [7, 11], "radius": "$k-r-button-phone"}
+      },
+      {
+       "children": [
+        {"icon": "files", "name": "files", "style": {"color": "$neutral-11", "size": 14}},
+        {"name": "Text", "style": {"color": "$neutral-11", "size": 13, "weight": 500}, "text": "Files"}
+       ],
+       "name": "Seg Files",
+       "style": {"align": "center", "gap": 5, "layout": "row", "padding": [7, 11], "radius": "$k-r-button-phone"}
+      },
+      {
+       "children": [
+        {"icon": "note", "name": "note", "style": {"color": "$neutral-11", "size": 14}},
+        {"name": "Text", "style": {"color": "$neutral-11", "size": 13, "weight": 500}, "text": "Notes"}
+       ],
+       "name": "Seg Notes",
+       "style": {"align": "center", "gap": 5, "layout": "row", "padding": [7, 11], "radius": "$k-r-button-phone"}
+      }
+     ],
+     "name": "Workspace switcher",
+     "style": {
+      "align": "center",
+      "fill": "$k-chip",
+      "gap": 2,
+      "layout": "row",
+      "margin": [6, 16, 0, 16],
+      "padding": 3,
+      "radius": "$k-r-button-phone"
+     }
+    },
+    {
+     "children": [
+      {
+       "children": [
+        {
+         "name": "Text",
+         "style": {"color": "$k-user-text", "line_height": 21, "size": 15, "wrap": true},
+         "text": "Add a concise doc comment to oklch(_:_:_:) in MicaTheme.swift, then show me the diff."
+        }
+       ],
+       "name": "User message",
+       "style": {
+        "border_left": {"color": "$k-user-rule", "width": "$k-user-rule-width"},
+        "fill": "$k-user",
+        "layout": "column",
+        "margin": [0, 0, 0, 36],
+        "padding": [11, 14],
+        "radius": "$k-r-user"
+       }
+      },
+      {
+       "children": [
+        {
+         "children": [
+          {"icon": "caret-down", "name": "caret-down", "style": {"color": "$neutral-11", "size": 11}},
+          {"name": "Text", "style": {"color": "$neutral-11", "size": 13}, "text": "4 tool calls"}
+         ],
+         "name": "Summary",
+         "style": {"align": "center", "gap": 6, "height": 24, "layout": "row"}
+        },
+        {
+         "children": [
+          {"icon": "magnifying-glass", "name": "magnifying-glass", "style": {"color": "$neutral-11", "size": 15}},
+          {"name": "Text", "style": {"color": "$neutral-12", "size": 15}, "text": "Search"},
+          {
+           "children": [
+            {
+             "name": "Text",
+             "style": {"color": "$neutral-11", "font": "System Monospace", "size": 12, "truncate": "end"},
+             "text": "static func oklch"
+            }
+           ],
+           "name": "Chip",
+           "style": {
+            "border": {"color": "$k-chip-border", "width": 1},
+            "fill": "$k-chip",
+            "layout": "row",
+            "padding": [1, 6],
+            "radius": "$k-r-control",
+            "shrink": 1
+           }
+          }
+         ],
+         "name": "Tool row",
+         "style": {"align": "center", "gap": 8, "height": 30, "layout": "row"}
+        },
+        {
+         "children": [
+          {"icon": "pencil-simple", "name": "pencil-simple", "style": {"color": "$neutral-11", "size": 15}},
+          {"name": "Text", "style": {"color": "$neutral-12", "size": 15}, "text": "Edit"},
+          {
+           "children": [
+            {
+             "name": "Text",
+             "style": {"color": "$neutral-11", "font": "System Monospace", "size": 12, "truncate": "end"},
+             "text": "…/MicaTheme.swift"
+            }
+           ],
+           "name": "Chip",
+           "style": {
+            "border": {"color": "$k-chip-border", "width": 1},
+            "fill": "$k-chip",
+            "layout": "row",
+            "padding": [1, 6],
+            "radius": "$k-r-control",
+            "shrink": 1
+           }
+          }
+         ],
+         "name": "Tool row",
+         "style": {"align": "center", "gap": 8, "height": 30, "layout": "row"}
+        },
+        {
+         "children": [
+          {"icon": "terminal-window", "name": "terminal-window", "style": {"color": "$neutral-11", "size": 15}},
+          {"name": "Text", "style": {"color": "$neutral-12", "size": 15}, "text": "Run"},
+          {
+           "children": [
+            {
+             "name": "Text",
+             "style": {"color": "$neutral-11", "font": "System Monospace", "size": 12, "truncate": "end"},
+             "text": "git diff"
+            }
+           ],
+           "name": "Chip",
+           "style": {
+            "border": {"color": "$k-chip-border", "width": 1},
+            "fill": "$k-chip",
+            "layout": "row",
+            "padding": [1, 6],
+            "radius": "$k-r-control",
+            "shrink": 1
+           }
+          }
+         ],
+         "name": "Tool row",
+         "style": {"align": "center", "gap": 8, "height": 30, "layout": "row"}
+        }
+       ],
+       "name": "Tools",
+       "style": {"layout": "column"}
+      },
+      {
+       "name": "Text",
+       "style": {"color": "$neutral-12", "line_height": 21, "size": 15, "wrap": true},
+       "text": "Added a concise doc comment. Here's the diff:"
+      },
+      {
+       "children": [
+        {
+         "children": [
+          {"icon": "file", "name": "file", "style": {"color": "$neutral-11", "size": 13}},
+          {
+           "name": "Text",
+           "style": {
+            "color": "$neutral-12",
+            "font": "$k-font-meta",
+            "grow": 1,
+            "size": 12,
+            "truncate": "start",
+            "weight": 500
+           },
+           "text": "…/Support/MicaTheme.swift"
+          },
+          {
+           "name": "Text",
+           "style": {"color": "$color-success-text", "font": "System Monospace", "size": 12},
+           "text": "+1"
+          }
+         ],
+         "name": "Card header",
+         "style": {
+          "align": "center",
+          "border_bottom": {"color": "$k-card-border", "width": 1},
+          "gap": 7,
+          "layout": "row",
+          "padding": [8, 12]
+         }
+        },
+        {
+         "children": [
+          {
+           "name": "Line",
+           "style": {
+            "color": "$neutral-9",
+            "font": "System Monospace",
+            "line_height": 18,
+            "margin": [0, 12],
+            "size": 12,
+            "truncate": "end"
+           },
+           "text": "@@ -27,6 +27,7 @@ struct MicaTheme"
+          },
+          {
+           "name": "Line",
+           "style": {
+            "color": "$neutral-12",
+            "font": "System Monospace",
+            "line_height": 18,
+            "margin": [0, 12],
+            "size": 12,
+            "truncate": "end"
+           },
+           "text": "    }"
+          },
+          {
+           "children": [
+            {
+             "name": "Line",
+             "style": {
+              "color": "$color-success-text",
+              "font": "System Monospace",
+              "line_height": 18,
+              "size": 12,
+              "truncate": "end"
+             },
+             "text": "+ /// Converts OKLCH lightness, chroma…"
+            }
+           ],
+           "name": "Added",
+           "style": {"fill": "$k-added", "padding": [0, 12]}
+          },
+          {
+           "name": "Line",
+           "style": {
+            "color": "$neutral-12",
+            "font": "System Monospace",
+            "line_height": 18,
+            "margin": [0, 12],
+            "size": 12,
+            "truncate": "end"
+           },
+           "text": "  static func oklch(_ l: Double, …"
+          }
+         ],
+         "name": "Lines",
+         "style": {"align": "stretch", "layout": "column", "padding": [6, 0]}
+        }
+       ],
+       "name": "Diff card",
+       "style": {
+        "align": "stretch",
+        "border": {"color": "$k-card-border", "width": 1},
+        "clip": true,
+        "fill": "$k-card",
+        "layout": "column",
+        "radius": "$k-r-card"
+       }
+      }
+     ],
+     "name": "Transcript",
+     "style": {"align": "stretch", "gap": 14, "grow": 1, "layout": "column", "padding": [18, 18]}
+    },
+    {
+     "children": [
+      {
+       "children": [
+        {"icon": "plus", "name": "plus", "style": {"color": "$neutral-12", "size": 18}}
+       ],
+       "name": "Button plus",
+       "style": {
+        "align": "center",
+        "border": {"color": "$k-composer-border", "width": 1},
+        "fill": "$k-composer",
+        "height": 44,
+        "justify": "center",
+        "layout": "row",
+        "radius": "$k-r-button-phone",
+        "shadow": {"blur": 10, "color": "$k-composer-shadow", "x": 0, "y": 2},
+        "width": 44
+       }
+      },
+      {
+       "children": [
+        {"name": "Text", "style": {"color": "$neutral-9", "grow": 1, "size": 16}, "text": "Ask Kit…"},
+        {
+         "children": [
+          {"icon": "arrow-up", "name": "arrow-up", "style": {"color": "$k-on-send", "size": 17}}
+         ],
+         "name": "Send",
+         "style": {
+          "align": "center",
+          "fill": "$k-send",
+          "height": 34,
+          "justify": "center",
+          "layout": "row",
+          "radius": "$k-r-button-phone",
+          "width": 34
+         }
+        }
+       ],
+       "name": "Field",
+       "style": {
+        "align": "center",
+        "border": {"color": "$k-composer-border", "width": 1},
+        "fill": "$k-composer",
+        "grow": 1,
+        "height": 48,
+        "layout": "row",
+        "padding": [0, 7, 0, 16],
+        "radius": "$k-r-composer-phone",
+        "shadow": {"blur": 16, "color": "$k-composer-shadow", "x": 0, "y": 4}
+       }
+      }
+     ],
+     "name": "Composer bar",
+     "style": {"align": "center", "gap": 8, "layout": "row", "padding": [8, 14, 8, 14]}
+    },
+    {
+     "children": [
+      {"name": "Bar", "style": {"fill": "$neutral-12", "height": 5, "radius": 3, "width": 140}}
+     ],
+     "name": "Home indicator",
+     "style": {"align": "center", "height": 26, "justify": "center", "layout": "row"}
+    }
+   ],
+   "style": {
+    "align": "stretch",
+    "border": {"color": "$neutral-7", "width": 1},
+    "clip": true,
+    "fill": "$k-pane",
+    "height": 874,
+    "layout": "column",
+    "radius": 44,
+    "width": 402
+   }
+  }
+ },
+ "boards": [
+  {
+   "id": "nb",
+   "name": "A · Evolved Mica",
+   "style": {"layout": "column", "width": 1764, "fill": "#FFFFFF", "gap": 20, "padding": 40},
+   "children": [
+    {
+     "id": "nf",
+     "children": [
+      {
+       "id": "ng",
+       "name": "Title",
+       "style": {"color": "#111111", "size": 28, "weight": 700},
+       "text": "A · Evolved Mica — chosen"
+      },
+      {
+       "id": "nh",
+       "name": "Description",
+       "style": {"color": "#444444", "line_height": 22, "size": 15, "wrap": true},
+       "text": "What ships today, tightened: monochrome neutrals, flat panes on a quiet frame, one blue accent used sparingly, shared 6/8/10 corners. The lowest-risk path; it's mostly consolidation."
+      }
+     ],
+     "name": "Caption",
+     "style": {"gap": 6, "layout": "column", "width": 1200}
+    },
+    {
+     "id": "ni",
+     "children": [
+      {"id": "nj", "component": "MacSession", "name": "Mac"},
+      {"id": "nk", "component": "PhoneSession", "name": "iPhone"}
+     ],
+     "name": "Theme a-light",
+     "style": {"align": "start", "fill": "$neutral-2", "gap": 32, "layout": "row", "padding": 32, "radius": 16},
+     "theme": "a-light"
+    },
+    {
+     "id": "nl",
+     "children": [
+      {"id": "nm", "component": "MacSession", "name": "Mac"},
+      {"id": "nn", "component": "PhoneSession", "name": "iPhone"}
+     ],
+     "name": "Theme a-dark",
+     "style": {"align": "start", "fill": "$neutral-2", "gap": 32, "layout": "row", "padding": 32, "radius": 16},
+     "theme": "a-dark"
+    }
+   ],
+   "at": [0, 0]
+  },
+  {
+   "id": "no",
+   "name": "B · Soft glass",
+   "style": {"layout": "column", "width": 1764, "fill": "#FFFFFF", "gap": 20, "padding": 40},
+   "children": [
+    {
+     "id": "np",
+     "children": [
+      {
+       "id": "nq",
+       "name": "Title",
+       "style": {"color": "#111111", "size": 28, "weight": 700},
+       "text": "B · Soft glass — not a direction: becomes A's Window glass option"
+      },
+      {
+       "id": "nr",
+       "name": "Description",
+       "style": {"color": "#444444", "line_height": 22, "size": 15, "wrap": true},
+       "text": "Leans into macOS 26 / iOS 26: a faintly tinted window, panes that float with soft shadows, rounder 9/12/16/20 shapes, accent-filled user messages and send. Warmer and more 'native app'; more visual weight."
+      }
+     ],
+     "name": "Caption",
+     "style": {"gap": 6, "layout": "column", "width": 1200}
+    },
+    {
+     "id": "ns",
+     "children": [
+      {"id": "nt", "component": "MacSession", "name": "Mac"},
+      {"id": "nu", "component": "PhoneSession", "name": "iPhone"}
+     ],
+     "name": "Theme b-light",
+     "style": {"align": "start", "fill": "$neutral-2", "gap": 32, "layout": "row", "padding": 32, "radius": 16},
+     "theme": "b-light"
+    },
+    {
+     "id": "nv",
+     "children": [
+      {"id": "nw", "component": "MacSession", "name": "Mac"},
+      {"id": "nx", "component": "PhoneSession", "name": "iPhone"}
+     ],
+     "name": "Theme b-dark",
+     "style": {"align": "start", "fill": "$neutral-2", "gap": 32, "layout": "row", "padding": 32, "radius": 16},
+     "theme": "b-dark"
+    }
+   ],
+   "at": [0, 2120]
+  },
+  {
+   "id": "ny",
+   "name": "C · Editorial terminal",
+   "style": {"layout": "column", "width": 1764, "fill": "#FFFFFF", "gap": 20, "padding": 40},
+   "children": [
+    {
+     "id": "nz",
+     "children": [
+      {
+       "id": "n10",
+       "name": "Title",
+       "style": {"color": "#111111", "size": 28, "weight": 700},
+       "text": "C · Editorial terminal — not pursued"
+      },
+      {
+       "id": "n11",
+       "name": "Description",
+       "style": {"color": "#444444", "line_height": 22, "size": 15, "wrap": true},
+       "text": "Kit's TUI roots, made deliberate: warm paper neutrals, hairlines instead of cards, square 0–4 corners, mono titles and metadata, user turns marked by an amber rule. Distinctive and dense; furthest from stock Apple."
+      }
+     ],
+     "name": "Caption",
+     "style": {"gap": 6, "layout": "column", "width": 1200}
+    },
+    {
+     "id": "n12",
+     "children": [
+      {"id": "n13", "component": "MacSession", "name": "Mac"},
+      {"id": "n14", "component": "PhoneSession", "name": "iPhone"}
+     ],
+     "name": "Theme c-light",
+     "style": {"align": "start", "fill": "$neutral-2", "gap": 32, "layout": "row", "padding": 32, "radius": 16},
+     "theme": "c-light"
+    },
+    {
+     "id": "n15",
+     "children": [
+      {"id": "n16", "component": "MacSession", "name": "Mac"},
+      {"id": "n17", "component": "PhoneSession", "name": "iPhone"}
+     ],
+     "name": "Theme c-dark",
+     "style": {"align": "start", "fill": "$neutral-2", "gap": 32, "layout": "row", "padding": 32, "radius": 16},
+     "theme": "c-dark"
+    }
+   ],
+   "at": [0, 4240]
+  }
+ ]
+}

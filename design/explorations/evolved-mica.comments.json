@@ -1,0 +1,23 @@
+{
+ "comments": [
+  {
+   "id": "cif6h",
+   "on": "n6e",
+   "board": "n52",
+   "part": [2, 1],
+   "at": [182, 121],
+   "thread": [
+    {
+     "by": "person",
+     "at": "2026-12-28T18:11:53Z",
+     "text": "i feel uneasy about badges on just this icon. It's not important for the initial acceptance of this design, but I will want to investigate a better way to present this."
+    },
+    {
+     "by": "Kit",
+     "at": "2026-12-28T18:12:01Z",
+     "text": "Noted. I'll leave the dot and count as drawn for now and treat this as an open question rather than part of what's being accepted. When we move to implementation I'll record it as a follow-up issue, covering how to show unseen changes and whether other tabs (Files, Notes) need the same signal. I'm leaving this comment open until then."
+    }
+   ]
+  }
+ ]
+}
