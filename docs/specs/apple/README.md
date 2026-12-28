@@ -1,0 +1,11 @@
+# Apple app specs
+
+What the Mac and iPhone apps do, one area per file, written as the behaviour
+to build and test against. Each spec's boards are a page under
+`Kit/apple/flows/` in Vellum, exported to
+[design/apple/flows/](../../../design/apple/flows/). The visual design they
+follow is [ADR 0103](../../adrs/0103-draw-the-apple-apps-with-mica-components.md).
+
+| Area | Spec |
+|---|---|
+| Workspace: tiles, tabs, panes, losing the server | [workspace.md](workspace.md) |
