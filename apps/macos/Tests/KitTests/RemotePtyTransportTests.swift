@@ -113,12 +113,7 @@ import Testing
     }
 
     @Test func postLayoutMarkerFocusesTerminalVtView() async throws {
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 640, height: 480),
-            styleMask: [.titled, .resizable],
-            backing: .buffered,
-            defer: false
-        )
+        let window = NSWindow(testContentRect: NSRect(x: 0, y: 0, width: 640, height: 480), styleMask: [.titled, .resizable])
         defer { window.close() }
         let content = try #require(window.contentView)
 
