@@ -19,8 +19,36 @@ struct SelectableText: NSViewRepresentable {
     var lineSpacing: CGFloat = 0
     var alignment: NSTextAlignment = .natural
 
-    func makeNSView(context: Context) -> NSTextField {
-        let field = NSTextField(labelWithAttributedString: NSAttributedString())
+    /// The field: one that opens a clicked link with the environment's
+    /// `openURL`, as SwiftUI's `Text` does, so Kit opens it in a tab, by
+    /// session, or as a ⌘-click says. AppKit's field editor asks its
+    /// delegate, the field, to follow a clicked link, and opens it with the
+    /// system's handler when the field doesn't, which knows no `kit-file:`
+    /// or session link.
+    final class Field: NSTextField {
+        /// What a clicked link opens with; nil leaves it to AppKit.
+        var openLink: (@MainActor (URL) -> Void)?
+
+        /// Follows the link clicked in the field editor: true when the field
+        /// opened it, so the editor doesn't.
+        @objc(textView:clickedOnLink:atIndex:)
+        func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
+            guard let openLink, let url = Self.url(link) else { return false }
+            openLink(url)
+            return true
+        }
+
+        private static func url(_ link: Any) -> URL? {
+            switch link {
+            case let url as URL: url
+            case let string as String: URL(string: string)
+            default: nil
+            }
+        }
+    }
+
+    func makeNSView(context: Context) -> Field {
+        let field = Field(labelWithAttributedString: NSAttributedString())
         field.isSelectable = true
         field.isEditable = false
         field.allowsEditingTextAttributes = true
@@ -43,7 +71,9 @@ struct SelectableText: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    func updateNSView(_ field: NSTextField, context: Context) {
+    func updateNSView(_ field: Field, context: Context) {
+        let open = context.environment.openURL
+        field.openLink = { open($0) }
         field.attributedStringValue = Self.attributedString(
             value, color: color, font: font,
             codeFont: codeFont ?? Typography.shared.font(size: 12, weight: .regular, mono: true),
@@ -51,7 +81,7 @@ struct SelectableText: NSViewRepresentable {
         context.coordinator.width = -1
     }
 
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextField, context: Context) -> CGSize? {
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: Field, context: Context) -> CGSize? {
         guard let width = proposal.width, width > 0 else { return nil }
         let length = nsView.attributedStringValue.length
         let measured = context.coordinator

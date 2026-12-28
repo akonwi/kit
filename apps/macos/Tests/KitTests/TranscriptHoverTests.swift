@@ -19,9 +19,10 @@ import Testing
         let theme: MicaTheme
 
         /// `message` marks the text as a transcript message, which copies;
-        /// `sessionLink` links its session mentions.
+        /// `sessionLink` links its session mentions; `openURL`, when set,
+        /// opens its clicked links.
         init(_ source: String, theme: MicaTheme = MicaTheme(dark: false), message: Bool = false,
-             sessionLink: TranscriptSessionLink? = nil) {
+             sessionLink: TranscriptSessionLink? = nil, openURL: OpenURLAction? = nil) {
             // An accent swatch below the text, painted as the text is.
             let host = NSHostingView(rootView: VStack(alignment: .leading, spacing: 0) {
                 MarkdownView(source: source)
@@ -29,6 +30,7 @@ import Testing
             }
                 .background { if message { MessageCopyRegion(markdown: source) } }
                 .environment(\.transcriptSessionLink, sessionLink)
+                .transformEnvironment(\.openURL) { if let openURL { $0 = openURL } }
                 .frame(width: TranscriptHoverTests.width, alignment: .topLeading)
                 .environment(\.mica, theme).foregroundStyle(theme.text).background(theme.surface))
             // The window fits the text, so its size stays put as it lays out.
