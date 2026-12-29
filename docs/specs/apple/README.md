@@ -13,3 +13,4 @@ follow is [ADR 0103](../../adrs/0103-draw-the-apple-apps-with-mica-components.md
 | Interactions: questions, approvals and sign-ins that wait on you | [interactions.md](interactions.md) |
 | Composer: writing, attachments, model, commands, shell, queue, dictation | [composer.md](composer.md) |
 | Sessions: the sidebar and list, starting, renaming, forking and deleting | [sessions.md](sessions.md) |
+| Servers and pairing: adding a server, SSH, device access and recovery | [servers.md](servers.md) |
