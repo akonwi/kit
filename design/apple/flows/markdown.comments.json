@@ -1,0 +1,29 @@
+{
+ "comments": [
+  {
+   "id": "cmjrp",
+   "on": "n6l",
+   "board": "n4s",
+   "at": [5, 25],
+   "thread": [
+    {"by": "person", "at": "2026-12-29T16:59:59Z", "text": "why is the table different from the mac version?"},
+    {
+     "by": "Kit",
+     "at": "2026-12-29T17:00:27Z",
+     "text": "I carried over the existing iPhone style. The narrower columns help: this table fits in 327 pt, while the Mac’s three 180 pt columns would need 540 pt and force sideways scrolling. The styling doesn’t need to differ, though. I’d use the Mac’s tinted header, row dividers and rounded border on both, with columns sized to their content on iPhone."
+    },
+    {
+     "by": "person",
+     "at": "2026-12-29T17:02:22Z",
+     "text": "i want to be consistent across both rather than have multple versions to maintain. that goes for everything"
+    },
+    {
+     "by": "Kit",
+     "at": "2026-12-29T17:05:58Z",
+     "text": "Both tables now use the same Vellum component. I applied the rule across all nine Markdown boards, including callouts, code, figures and Mermaid, and recorded it for every Apple flow. Layout responds to space and text size; gestures and navigation adapt to the device."
+    }
+   ],
+   "addressed": true
+  }
+ ]
+}

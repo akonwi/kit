@@ -6,6 +6,17 @@ to build and test against. Each spec's boards are a page under
 [design/apple/flows/](../../../design/apple/flows/). The visual design they
 follow is [ADR 0103](../../adrs/0103-draw-the-apple-apps-with-mica-components.md).
 
+## One design for both apps
+
+Use one shared component for the same content or action across every flow.
+Keep its styling, labels, states and behaviour together in Vellum and in
+`KitShared`. Adapt to measured space, text size and available input, not the
+platform name. A narrow Mac tile should reflow like an equally wide phone.
+Native navigation, system controls and gestures can differ where needed;
+document the reason rather than maintaining a second version of the content.
+
+## Flows
+
 | Area | Spec |
 |---|---|
 | Workspace: tiles, tabs, panes, losing the server | [workspace.md](workspace.md) |

@@ -195,9 +195,6 @@ spacing and rendering of prose, code, tables, figures and Mermaid diagrams.
   Returning to that comment reveals its words, opening a folded group and
   its tool result if needed. If the source is no longer loaded, edit at
   the comment chip instead.
-- A code block has its own **Wrap** and **Copy**. Start wrapped except for
-  box drawings. Keep the choice per block while the conversation is open.
-  Copy preserves indentation and line breaks, not visual wrapping or fences.
 
 ### iPhone
 
@@ -208,8 +205,11 @@ spacing and rendering of prose, code, tables, figures and Mermaid diagrams.
   Keep headings and link labels readable and code on its original lines,
   without fences. Use the system selection handles and menu. **Done**
   returns to the same place in Chat. This sheet doesn't make text comments.
-- Scroll a long code line sideways inside its block. Long-press the block
-  for **Copy Code**.
+
+### Code blocks
+
+Use the shared [code card](markdown.md#code-and-diffs) with **Wrap** and
+**Copy** on both platforms. Long-press **Copy Code** is an extra shortcut.
 
 ### Links and media
 
