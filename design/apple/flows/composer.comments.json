@@ -63,44 +63,18 @@
    "addressed": true
   },
   {
-   "id": "c33zu",
-   "on": "n47b",
+   "id": "cz2vm",
+   "on": "n47a",
    "board": "n46w",
-   "part": [1, 0, 0, 0, 0],
-   "at": [32, 47],
+   "part": [1, 3],
+   "at": [438, 63],
    "thread": [
     {
      "by": "person",
-     "at": "2026-12-29T03:57:25Z",
-     "text": "why isn't this spinner the same color as the text in this?"
-    },
-    {
-     "by": "Kit",
-     "at": "2026-12-29T04:00:10Z",
-     "text": "Fixed: the tab's spinner was Mica's MacSpinner, which always draws in the muted colour. The PaneTab and Participant spinners now take the label's colour: accent in the focused tab, text when selected, muted at rest. That's the shared components, so every page gets it. The spec says spinners match the words beside them."
+     "at": "2026-12-29T04:02:37Z",
+     "text": "perhaps the mic and attachment buttons should be grouped together"
     }
-   ],
-   "addressed": true
-  },
-  {
-   "id": "c3rjx",
-   "on": "n481",
-   "board": "n46w",
-   "part": [1],
-   "at": [73, 44],
-   "thread": [
-    {
-     "by": "person",
-     "at": "2026-12-29T03:58:41Z",
-     "text": "this shouldn't be displayed differently from the other submission errors that should appear as a pill"
-    },
-    {
-     "by": "Kit",
-     "at": "2026-12-29T04:00:10Z",
-     "text": "Done: the red line inside the queue is gone. The held queue's reason is now the same red Notice pill as the other failed sends, above the queue; the queue keeps \"2 held\" and the dimmed Send now. The iPhone follows the Mac's held state. Spec updated."
-    }
-   ],
-   "addressed": true
+   ]
   }
  ]
 }

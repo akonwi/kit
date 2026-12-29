@@ -325,22 +325,9 @@
      "style": {"align": "stretch", "gap": 4, "layout": "column", "width": "full"}
     },
     {
+     "name": "Controls",
+     "style": {"align": "center", "gap": 8, "layout": "row", "width": "full"},
      "children": [
-      {
-       "children": [
-        {"icon": "plus", "name": "PlusGlyph", "style": {"color": "$color-text", "size": 14}}
-       ],
-       "name": "Add",
-       "style": {
-        "align": "center",
-        "fill": "$color-text/6",
-        "height": 28,
-        "justify": "center",
-        "layout": "row",
-        "radius": "$radius-full",
-        "width": 28
-       }
-      },
       {
        "id": "n429",
        "name": "Config",
@@ -388,6 +375,21 @@
       {"name": "Spacer", "style": {"grow": 1, "height": 1}},
       {
        "children": [
+        {"icon": "plus", "name": "PlusGlyph", "style": {"color": "$color-text", "size": 14}}
+       ],
+       "name": "Add",
+       "style": {
+        "align": "center",
+        "fill": "$color-text/6",
+        "height": 28,
+        "justify": "center",
+        "layout": "row",
+        "radius": "$radius-full",
+        "width": 28
+       }
+      },
+      {
+       "children": [
         {"icon": "mic", "name": "MicGlyph", "style": {"color": "$color-text-muted", "size": 16}}
        ],
        "name": "Mic",
@@ -429,9 +431,7 @@
         }
        ]
       }
-     ],
-     "name": "Controls",
-     "style": {"align": "center", "gap": 8, "layout": "row", "width": "full"}
+     ]
     }
    ],
    "variants": [

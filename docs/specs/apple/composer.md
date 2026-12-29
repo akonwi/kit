@@ -45,11 +45,11 @@ The rules on both apps:
 ### Writing a message (Mac 1)
 
 - The composer is a glass card at the bottom of the Agent tab: the row of
-  things going with the message, the text, then a row with **+**, the model
-  pill, the mic, and Send.
+  things going with the message, the text, then a row with the model pill
+  at the left and **+**, the mic and Send at the right.
 - Return sends. ⌘Return starts a new line. The field grows to 240 points,
   then scrolls.
-- **+** opens a menu: **Attach Files…**, then **Mention a File** (@),
+- **+** opens a menu above it, right edges aligned: **Attach Files…**, then **Mention a File** (@),
   **Mention a Session** (#), **Commands** (/) and **Shell Command** (!).
   Each item shows the character that does the same as you type, so the menu
   teaches the keys.
