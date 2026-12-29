@@ -1,0 +1,23 @@
+{
+ "comments": [
+  {
+   "id": "c24hx",
+   "on": "n1ie",
+   "board": "n1i3",
+   "at": [81, 6],
+   "thread": [
+    {
+     "by": "person",
+     "at": "2026-12-29T14:57:42Z",
+     "text": "The need you I say pill choice can go away. I think it's better to have the actual list sectioned so that the need you stuff is always the top, and then the rest listed separately. And if there are none to show waiting on the user, then that section shouldn't be shown."
+    },
+    {
+     "by": "Kit",
+     "at": "2026-12-29T15:02:20Z",
+     "text": "Replaced the pill with a Needs you section at the top, followed by Other sessions. When nothing is waiting, both headings disappear and the list starts with the rows. The first two examples show these states side by side. Server filters apply to both sections."
+    }
+   ],
+   "addressed": true
+  }
+ ]
+}

@@ -125,40 +125,21 @@
   },
   "FilterChip": {
    "name": "FilterChip",
-   "props": {"count": "2", "counted": "no", "label": "All", "selected": "no"},
-   "choices": {"counted": ["no", "yes"], "selected": ["no", "yes"]},
+   "props": {"label": "All", "selected": "no"},
+   "choices": {"selected": ["no", "yes"]},
    "children": [
-    {"name": "Label", "slot": "label", "style": {"color": "$color-text", "size": 15, "weight": 500}, "text": "All"},
-    {
-     "children": [
-      {"name": "Count", "slot": "count", "style": {"color": "$color-on-warn", "size": 12, "weight": 700}, "text": "2"}
-     ],
-     "name": "Badge",
-     "style": {
-      "align": "center",
-      "fill": "$color-warn",
-      "height": 20,
-      "justify": "center",
-      "layout": "row",
-      "min_width": 20,
-      "padding": [0, 6],
-      "radius": "$radius-full"
-     }
-    }
+    {"name": "Label", "slot": "label", "style": {"color": "$color-text", "size": 15, "weight": 500}, "text": "All"}
    ],
    "style": {
     "align": "center",
     "border": {"color": "$color-border", "width": 0.5},
     "fill": "$ios-cell",
-    "gap": 6,
     "height": 34,
     "layout": "row",
     "padding": [0, 14],
     "radius": "$radius-full"
    },
    "variants": [
-    {"parts": {"Badge": {"hidden": true}}, "when": {"counted": "no"}},
-    {"style": {"padding": [0, 12, 0, 14]}, "when": {"counted": "yes"}},
     {
      "parts": {"Label": {"color": "$color-surface", "weight": 600}},
      "style": {"border": {"color": "$color-text", "width": 0}, "fill": "$color-text"},
@@ -541,6 +522,98 @@
     {"parts": {"Waiting": {"hidden": true}, "Working": {"hidden": true}}, "when": {"mark": "none"}},
     {"parts": {"Waiting": {"hidden": true}}, "when": {"mark": "working"}},
     {"parts": {"Working": {"hidden": true}}, "when": {"mark": "asking"}}
+   ]
+  },
+  "SessionListBackdrop": {
+   "name": "SessionListBackdrop",
+   "style": {"align": "stretch", "layout": "column", "padding": [12, 0, 0, 0]},
+   "children": [
+    {
+     "id": "n2p",
+     "name": "Needs you",
+     "style": {"color": "$color-text", "margin": [3, 20, 2, 20], "size": 17, "weight": 600},
+     "text": "Needs you"
+    },
+    {
+     "id": "n1l5",
+     "component": "PhoneSessionRow",
+     "name": "R1",
+     "props": {
+      "age": "14m",
+      "lane": "asking",
+      "preview": "Approve: rm -rf .build && swift build",
+      "title": "Pick a refresh focus",
+      "where": "This Mac · ~/kit"
+     }
+    },
+    {
+     "id": "n1l6",
+     "component": "PhoneSessionRow",
+     "name": "R2",
+     "props": {
+      "age": "3m",
+      "lane": "asking",
+      "preview": "Question: Which theme should ship first?",
+      "title": "Ranger overview",
+      "where": "ranger · ~/src/ranger"
+     }
+    },
+    {
+     "id": "n2m",
+     "name": "Other sessions",
+     "style": {"color": "$color-text", "margin": [16, 20, 2, 20], "size": 17, "weight": 600},
+     "text": "Other sessions"
+    },
+    {
+     "id": "n1l7",
+     "component": "PhoneSessionRow",
+     "name": "R3",
+     "props": {
+      "age": "1m",
+      "lane": "finished",
+      "preview": "Both approaches render the same swatches; OKLab is…",
+      "title": "Try OKLab before OKLCH",
+      "where": "This Mac · ~/kit"
+     }
+    },
+    {
+     "id": "n1l8",
+     "component": "PhoneSessionRow",
+     "name": "R4",
+     "props": {
+      "age": "now",
+      "lane": "working",
+      "preview": "Running go test ./internal/session/...",
+      "title": "Document the OKLCH helper",
+      "where": "This Mac · ~/kit"
+     }
+    },
+    {
+     "id": "n1l9",
+     "component": "PhoneSessionRow",
+     "name": "R5",
+     "props": {
+      "age": "2h",
+      "lane": "none",
+      "preview": "The package’s tokens match Mica’s; two colours are…",
+      "stands": "no",
+      "title": "Vet the theme package",
+      "where": "This Mac · ~/kit"
+     }
+    },
+    {
+     "id": "n1la",
+     "component": "PhoneSessionRow",
+     "name": "R6",
+     "props": {
+      "age": "Yesterday",
+      "lane": "none",
+      "preview": "The replica now follows the live session within a…",
+      "stands": "no",
+      "title": "Session replica walkthrough",
+      "where": "ranger · ~/src/kit"
+     }
+    }
    ]
   }
  },
@@ -5110,7 +5183,7 @@
        "id": "n1i7",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "One list holds every paired server's sessions: those that ask you something, the longest-waiting first; then finished replies and other changes you haven't seen; then working sessions; then the rest by latest activity. Each row has a lane mark, its title (semibold while it has something to show), what it's asking or doing or how its last reply began, and its server and folder. Chips filter: All; Needs you, with its count, while something does; and each server when there's more than one. Pull to refresh. A server that can't be reached gets a banner with Retry; its rows keep their last-seen state under a hollow mark, sort as idle, and leave Needs you. A long press offers Rename and Delete, off while the server can't be reached."
+       "text": "Needs you comes first, longest wait first. Other sessions lists unseen replies and changes, working sessions, then the rest by latest activity. When nothing needs you, the list starts directly with the rows. With several servers, choose All or a server to filter both sections. Pull to refresh. If a server can’t be reached, its rows leave Needs you and show their last known state with a hollow ring. Retry from the banner. A long press offers Rename and Delete, unavailable while the server can’t be reached."
       }
      ],
      "name": "Heading",
@@ -5135,23 +5208,25 @@
          "children": [
           {
            "id": "n1ic",
+           "name": "Filters",
+           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]},
            "children": [
             {"id": "n1id", "component": "FilterChip", "name": "All", "props": {"label": "All", "selected": "yes"}},
-            {
-             "id": "n1ie",
-             "component": "FilterChip",
-             "name": "Needs you",
-             "props": {"count": "2", "counted": "yes", "label": "Needs you"}
-            },
             {"id": "n1if", "component": "FilterChip", "name": "This Mac", "props": {"label": "This Mac"}},
             {"id": "n1ig", "component": "FilterChip", "name": "ranger", "props": {"label": "ranger"}}
-           ],
-           "name": "Filters",
-           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]}
+           ]
           },
           {
            "id": "n1ih",
+           "name": "Rows",
+           "style": {"align": "stretch", "layout": "column", "padding": [12, 0, 0, 0]},
            "children": [
+            {
+             "id": "n1ie",
+             "name": "Needs you",
+             "style": {"color": "$color-text", "margin": [3, 20, 2, 20], "size": 17, "weight": 600},
+             "text": "Needs you"
+            },
             {
              "id": "n1ii",
              "component": "PhoneSessionRow",
@@ -5175,6 +5250,12 @@
               "title": "Ranger overview",
               "where": "ranger · ~/src/ranger"
              }
+            },
+            {
+             "id": "n2o",
+             "name": "Other sessions",
+             "style": {"color": "$color-text", "margin": [16, 20, 2, 20], "size": 17, "weight": 600},
+             "text": "Other sessions"
             },
             {
              "id": "n1ik",
@@ -5226,9 +5307,7 @@
               "where": "ranger · ~/src/kit"
              }
             }
-           ],
-           "name": "Rows",
-           "style": {"align": "stretch", "layout": "column", "padding": [12, 0, 0, 0]}
+           ]
           }
          ],
          "component": "PhoneList",
@@ -5245,26 +5324,25 @@
          "id": "n1jy",
          "name": "Cap",
          "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 12},
-         "text": "2 · Needs you"
+         "text": "2 · This Mac · nothing waiting on you"
         },
         {
          "id": "n1jz",
          "children": [
           {
            "id": "n1k0",
+           "name": "Filters",
+           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]},
            "children": [
             {"id": "n1k1", "component": "FilterChip", "name": "All", "props": {"label": "All", "selected": "no"}},
             {
-             "id": "n1k2",
+             "id": "n1k3",
              "component": "FilterChip",
-             "name": "Needs you",
-             "props": {"count": "2", "counted": "yes", "label": "Needs you", "selected": "yes"}
+             "name": "This Mac",
+             "props": {"label": "This Mac", "selected": "yes"}
             },
-            {"id": "n1k3", "component": "FilterChip", "name": "This Mac", "props": {"label": "This Mac"}},
             {"id": "n1k4", "component": "FilterChip", "name": "ranger", "props": {"label": "ranger"}}
-           ],
-           "name": "Filters",
-           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]}
+           ]
           },
           {
            "id": "n1k5",
@@ -5272,27 +5350,37 @@
            "style": {"align": "stretch", "layout": "column", "padding": [12, 0, 0, 0]},
            "children": [
             {
-             "id": "n1k6",
+             "id": "n2r",
              "component": "PhoneSessionRow",
-             "name": "R1",
              "props": {
-              "age": "14m",
-              "lane": "asking",
-              "preview": "Approve: rm -rf .build && swift build",
-              "title": "Pick a refresh focus",
+              "age": "1m",
+              "lane": "finished",
+              "preview": "Both approaches render the same swatches; OKLab is…",
+              "title": "Try OKLab before OKLCH",
               "where": "This Mac · ~/kit"
              }
             },
             {
-             "id": "n1k7",
+             "id": "n2s",
              "component": "PhoneSessionRow",
-             "name": "R2",
              "props": {
-              "age": "3m",
-              "lane": "asking",
-              "preview": "Question: Which theme should ship first?",
-              "title": "Ranger overview",
-              "where": "ranger · ~/src/ranger"
+              "age": "now",
+              "lane": "working",
+              "preview": "Running go test ./internal/session/...",
+              "title": "Document the OKLCH helper",
+              "where": "This Mac · ~/kit"
+             }
+            },
+            {
+             "id": "n2t",
+             "component": "PhoneSessionRow",
+             "props": {
+              "age": "2h",
+              "lane": "none",
+              "preview": "The package’s tokens match Mica’s; two colours are…",
+              "stands": "no",
+              "title": "Vet the theme package",
+              "where": "This Mac · ~/kit"
              }
             }
            ]
@@ -5302,7 +5390,7 @@
          "name": "Phone"
         }
        ],
-       "name": "Needs you",
+       "name": "No pending requests",
        "style": {"gap": 12, "layout": "column"}
       },
       {
@@ -5321,19 +5409,13 @@
          "children": [
           {
            "id": "n1jl",
+           "name": "Filters",
+           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]},
            "children": [
             {"id": "n1jm", "component": "FilterChip", "name": "All", "props": {"label": "All", "selected": "yes"}},
-            {
-             "id": "n1jn",
-             "component": "FilterChip",
-             "name": "Needs you",
-             "props": {"count": "1", "counted": "yes", "label": "Needs you"}
-            },
             {"id": "n1jo", "component": "FilterChip", "name": "This Mac", "props": {"label": "This Mac"}},
             {"id": "n1jp", "component": "FilterChip", "name": "ranger", "props": {"label": "ranger"}}
-           ],
-           "name": "Filters",
-           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]}
+           ]
           },
           {
            "id": "n1kc",
@@ -5393,6 +5475,12 @@
            "style": {"align": "stretch", "layout": "column", "padding": [12, 0, 0, 0]},
            "children": [
             {
+             "id": "n2q",
+             "name": "Needs you",
+             "style": {"color": "$color-text", "margin": [3, 20, 2, 20], "size": 17, "weight": 600},
+             "text": "Needs you"
+            },
+            {
              "id": "n1jr",
              "component": "PhoneSessionRow",
              "name": "R1",
@@ -5403,6 +5491,12 @@
               "title": "Pick a refresh focus",
               "where": "This Mac · ~/kit"
              }
+            },
+            {
+             "id": "n2n",
+             "name": "Other sessions",
+             "style": {"color": "$color-text", "margin": [16, 20, 2, 20], "size": 17, "weight": 600},
+             "text": "Other sessions"
             },
             {
              "id": "n1jt",
@@ -5491,101 +5585,15 @@
          "children": [
           {
            "id": "n1j6",
+           "name": "Filters",
+           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]},
            "children": [
             {"id": "n1j7", "component": "FilterChip", "name": "All", "props": {"label": "All", "selected": "yes"}},
-            {
-             "id": "n1j8",
-             "component": "FilterChip",
-             "name": "Needs you",
-             "props": {"count": "2", "counted": "yes", "label": "Needs you"}
-            },
             {"id": "n1j9", "component": "FilterChip", "name": "This Mac", "props": {"label": "This Mac"}},
             {"id": "n1ja", "component": "FilterChip", "name": "ranger", "props": {"label": "ranger"}}
-           ],
-           "name": "Filters",
-           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]}
+           ]
           },
-          {
-           "id": "n1jb",
-           "children": [
-            {
-             "id": "n1jc",
-             "component": "PhoneSessionRow",
-             "name": "R1",
-             "props": {
-              "age": "14m",
-              "lane": "asking",
-              "preview": "Approve: rm -rf .build && swift build",
-              "title": "Pick a refresh focus",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1jd",
-             "component": "PhoneSessionRow",
-             "name": "R2",
-             "props": {
-              "age": "3m",
-              "lane": "asking",
-              "preview": "Question: Which theme should ship first?",
-              "title": "Ranger overview",
-              "where": "ranger · ~/src/ranger"
-             }
-            },
-            {
-             "id": "n1je",
-             "component": "PhoneSessionRow",
-             "name": "R3",
-             "props": {
-              "age": "1m",
-              "lane": "finished",
-              "preview": "Both approaches render the same swatches; OKLab is…",
-              "title": "Try OKLab before OKLCH",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1jf",
-             "component": "PhoneSessionRow",
-             "name": "R4",
-             "props": {
-              "age": "now",
-              "lane": "working",
-              "preview": "Running go test ./internal/session/...",
-              "title": "Document the OKLCH helper",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1jg",
-             "component": "PhoneSessionRow",
-             "name": "R5",
-             "props": {
-              "age": "2h",
-              "lane": "none",
-              "preview": "The package’s tokens match Mica’s; two colours are…",
-              "stands": "no",
-              "title": "Vet the theme package",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1jh",
-             "component": "PhoneSessionRow",
-             "name": "R6",
-             "props": {
-              "age": "Yesterday",
-              "lane": "none",
-              "preview": "The replica now follows the live session within a…",
-              "stands": "no",
-              "title": "Session replica walkthrough",
-              "where": "ranger · ~/src/kit"
-             }
-            }
-           ],
-           "name": "Rows",
-           "style": {"align": "stretch", "layout": "column", "padding": [12, 0, 0, 0]}
-          },
+          {"id": "n1jb", "name": "Rows", "component": "SessionListBackdrop"},
           {
            "id": "n1ki",
            "children": [
@@ -5618,7 +5626,7 @@
               "continuous": true,
               "fill": "$ios-cell",
               "layout": "column",
-              "pin": {"left": 12, "right": 12, "top": 520},
+              "pin": {"left": 12, "right": 12, "top": 584},
               "radius": 22,
               "shadow": {"blur": 30, "color": "#00000026", "x": 0, "y": 10}
              }
@@ -5641,7 +5649,7 @@
              ],
              "component": "IOSMenu",
              "name": "Menu",
-             "style": {"pin": {"left": 12, "top": 618}, "width": 250}
+             "style": {"pin": {"left": 12, "top": 674}, "width": 250}
             }
            ],
            "fills": "overlay",
@@ -5665,15 +5673,9 @@
         },
         {
          "id": "n1iq",
+         "component": "PhoneList",
+         "name": "Phone",
          "children": [
-          {
-           "id": "n1ir",
-           "name": "Filters",
-           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]},
-           "children": [
-            {"id": "n1is", "component": "FilterChip", "name": "All", "props": {"label": "All", "selected": "yes"}}
-           ]
-          },
           {
            "id": "n1iw",
            "name": "Rows",
@@ -5691,9 +5693,7 @@
            ],
            "style": {"align": "center", "layout": "column", "padding": [140, 40, 0, 40]}
           }
-         ],
-         "component": "PhoneList",
-         "name": "Phone"
+         ]
         }
        ],
        "name": "Empty",
@@ -5756,101 +5756,15 @@
          "children": [
           {
            "id": "n1kz",
+           "name": "Filters",
+           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]},
            "children": [
             {"id": "n1l0", "component": "FilterChip", "name": "All", "props": {"label": "All", "selected": "yes"}},
-            {
-             "id": "n1l1",
-             "component": "FilterChip",
-             "name": "Needs you",
-             "props": {"count": "2", "counted": "yes", "label": "Needs you"}
-            },
             {"id": "n1l2", "component": "FilterChip", "name": "This Mac", "props": {"label": "This Mac"}},
             {"id": "n1l3", "component": "FilterChip", "name": "ranger", "props": {"label": "ranger"}}
-           ],
-           "name": "Filters",
-           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]}
+           ]
           },
-          {
-           "id": "n1l4",
-           "children": [
-            {
-             "id": "n1l5",
-             "component": "PhoneSessionRow",
-             "name": "R1",
-             "props": {
-              "age": "14m",
-              "lane": "asking",
-              "preview": "Approve: rm -rf .build && swift build",
-              "title": "Pick a refresh focus",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1l6",
-             "component": "PhoneSessionRow",
-             "name": "R2",
-             "props": {
-              "age": "3m",
-              "lane": "asking",
-              "preview": "Question: Which theme should ship first?",
-              "title": "Ranger overview",
-              "where": "ranger · ~/src/ranger"
-             }
-            },
-            {
-             "id": "n1l7",
-             "component": "PhoneSessionRow",
-             "name": "R3",
-             "props": {
-              "age": "1m",
-              "lane": "finished",
-              "preview": "Both approaches render the same swatches; OKLab is…",
-              "title": "Try OKLab before OKLCH",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1l8",
-             "component": "PhoneSessionRow",
-             "name": "R4",
-             "props": {
-              "age": "now",
-              "lane": "working",
-              "preview": "Running go test ./internal/session/...",
-              "title": "Document the OKLCH helper",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1l9",
-             "component": "PhoneSessionRow",
-             "name": "R5",
-             "props": {
-              "age": "2h",
-              "lane": "none",
-              "preview": "The package’s tokens match Mica’s; two colours are…",
-              "stands": "no",
-              "title": "Vet the theme package",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1la",
-             "component": "PhoneSessionRow",
-             "name": "R6",
-             "props": {
-              "age": "Yesterday",
-              "lane": "none",
-              "preview": "The replica now follows the live session within a…",
-              "stands": "no",
-              "title": "Session replica walkthrough",
-              "where": "ranger · ~/src/kit"
-             }
-            }
-           ],
-           "name": "Rows",
-           "style": {"align": "stretch", "layout": "column", "padding": [12, 0, 0, 0]}
-          },
+          {"id": "n1l4", "name": "Rows", "component": "SessionListBackdrop"},
           {
            "id": "n1on",
            "children": [
@@ -6085,101 +5999,15 @@
          "children": [
           {
            "id": "n1rw",
+           "name": "Filters",
+           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]},
            "children": [
             {"id": "n1rx", "component": "FilterChip", "name": "All", "props": {"label": "All", "selected": "yes"}},
-            {
-             "id": "n1ry",
-             "component": "FilterChip",
-             "name": "Needs you",
-             "props": {"count": "2", "counted": "yes", "label": "Needs you"}
-            },
             {"id": "n1rz", "component": "FilterChip", "name": "This Mac", "props": {"label": "This Mac"}},
             {"id": "n1s0", "component": "FilterChip", "name": "ranger", "props": {"label": "ranger"}}
-           ],
-           "name": "Filters",
-           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]}
+           ]
           },
-          {
-           "id": "n1s1",
-           "children": [
-            {
-             "id": "n1s2",
-             "component": "PhoneSessionRow",
-             "name": "R1",
-             "props": {
-              "age": "14m",
-              "lane": "asking",
-              "preview": "Approve: rm -rf .build && swift build",
-              "title": "Pick a refresh focus",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1s3",
-             "component": "PhoneSessionRow",
-             "name": "R2",
-             "props": {
-              "age": "3m",
-              "lane": "asking",
-              "preview": "Question: Which theme should ship first?",
-              "title": "Ranger overview",
-              "where": "ranger · ~/src/ranger"
-             }
-            },
-            {
-             "id": "n1s4",
-             "component": "PhoneSessionRow",
-             "name": "R3",
-             "props": {
-              "age": "1m",
-              "lane": "finished",
-              "preview": "Both approaches render the same swatches; OKLab is…",
-              "title": "Try OKLab before OKLCH",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1s5",
-             "component": "PhoneSessionRow",
-             "name": "R4",
-             "props": {
-              "age": "now",
-              "lane": "working",
-              "preview": "Running go test ./internal/session/...",
-              "title": "Document the OKLCH helper",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1s6",
-             "component": "PhoneSessionRow",
-             "name": "R5",
-             "props": {
-              "age": "2h",
-              "lane": "none",
-              "preview": "The package’s tokens match Mica’s; two colours are…",
-              "stands": "no",
-              "title": "Vet the theme package",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1s7",
-             "component": "PhoneSessionRow",
-             "name": "R6",
-             "props": {
-              "age": "Yesterday",
-              "lane": "none",
-              "preview": "The replica now follows the live session within a…",
-              "stands": "no",
-              "title": "Session replica walkthrough",
-              "where": "ranger · ~/src/kit"
-             }
-            }
-           ],
-           "name": "Rows",
-           "style": {"align": "stretch", "layout": "column", "padding": [12, 0, 0, 0]}
-          },
+          {"id": "n1s1", "name": "Rows", "component": "SessionListBackdrop"},
           {
            "id": "n1s8",
            "children": [
@@ -6407,101 +6235,15 @@
          "children": [
           {
            "id": "n1qp",
+           "name": "Filters",
+           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]},
            "children": [
             {"id": "n1qq", "component": "FilterChip", "name": "All", "props": {"label": "All", "selected": "yes"}},
-            {
-             "id": "n1qr",
-             "component": "FilterChip",
-             "name": "Needs you",
-             "props": {"count": "2", "counted": "yes", "label": "Needs you"}
-            },
             {"id": "n1qs", "component": "FilterChip", "name": "This Mac", "props": {"label": "This Mac"}},
             {"id": "n1qt", "component": "FilterChip", "name": "ranger", "props": {"label": "ranger"}}
-           ],
-           "name": "Filters",
-           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]}
+           ]
           },
-          {
-           "id": "n1qu",
-           "children": [
-            {
-             "id": "n1qv",
-             "component": "PhoneSessionRow",
-             "name": "R1",
-             "props": {
-              "age": "14m",
-              "lane": "asking",
-              "preview": "Approve: rm -rf .build && swift build",
-              "title": "Pick a refresh focus",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1qw",
-             "component": "PhoneSessionRow",
-             "name": "R2",
-             "props": {
-              "age": "3m",
-              "lane": "asking",
-              "preview": "Question: Which theme should ship first?",
-              "title": "Ranger overview",
-              "where": "ranger · ~/src/ranger"
-             }
-            },
-            {
-             "id": "n1qx",
-             "component": "PhoneSessionRow",
-             "name": "R3",
-             "props": {
-              "age": "1m",
-              "lane": "finished",
-              "preview": "Both approaches render the same swatches; OKLab is…",
-              "title": "Try OKLab before OKLCH",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1qy",
-             "component": "PhoneSessionRow",
-             "name": "R4",
-             "props": {
-              "age": "now",
-              "lane": "working",
-              "preview": "Running go test ./internal/session/...",
-              "title": "Document the OKLCH helper",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1qz",
-             "component": "PhoneSessionRow",
-             "name": "R5",
-             "props": {
-              "age": "2h",
-              "lane": "none",
-              "preview": "The package’s tokens match Mica’s; two colours are…",
-              "stands": "no",
-              "title": "Vet the theme package",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1r0",
-             "component": "PhoneSessionRow",
-             "name": "R6",
-             "props": {
-              "age": "Yesterday",
-              "lane": "none",
-              "preview": "The replica now follows the live session within a…",
-              "stands": "no",
-              "title": "Session replica walkthrough",
-              "where": "ranger · ~/src/kit"
-             }
-            }
-           ],
-           "name": "Rows",
-           "style": {"align": "stretch", "layout": "column", "padding": [12, 0, 0, 0]}
-          },
+          {"id": "n1qu", "name": "Rows", "component": "SessionListBackdrop"},
           {
            "id": "n1r1",
            "children": [
@@ -6756,101 +6498,15 @@
          "children": [
           {
            "id": "n1pi",
+           "name": "Filters",
+           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]},
            "children": [
             {"id": "n1pj", "component": "FilterChip", "name": "All", "props": {"label": "All", "selected": "yes"}},
-            {
-             "id": "n1pk",
-             "component": "FilterChip",
-             "name": "Needs you",
-             "props": {"count": "2", "counted": "yes", "label": "Needs you"}
-            },
             {"id": "n1pl", "component": "FilterChip", "name": "This Mac", "props": {"label": "This Mac"}},
             {"id": "n1pm", "component": "FilterChip", "name": "ranger", "props": {"label": "ranger"}}
-           ],
-           "name": "Filters",
-           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]}
+           ]
           },
-          {
-           "id": "n1pn",
-           "children": [
-            {
-             "id": "n1po",
-             "component": "PhoneSessionRow",
-             "name": "R1",
-             "props": {
-              "age": "14m",
-              "lane": "asking",
-              "preview": "Approve: rm -rf .build && swift build",
-              "title": "Pick a refresh focus",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1pp",
-             "component": "PhoneSessionRow",
-             "name": "R2",
-             "props": {
-              "age": "3m",
-              "lane": "asking",
-              "preview": "Question: Which theme should ship first?",
-              "title": "Ranger overview",
-              "where": "ranger · ~/src/ranger"
-             }
-            },
-            {
-             "id": "n1pq",
-             "component": "PhoneSessionRow",
-             "name": "R3",
-             "props": {
-              "age": "1m",
-              "lane": "finished",
-              "preview": "Both approaches render the same swatches; OKLab is…",
-              "title": "Try OKLab before OKLCH",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1pr",
-             "component": "PhoneSessionRow",
-             "name": "R4",
-             "props": {
-              "age": "now",
-              "lane": "working",
-              "preview": "Running go test ./internal/session/...",
-              "title": "Document the OKLCH helper",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1ps",
-             "component": "PhoneSessionRow",
-             "name": "R5",
-             "props": {
-              "age": "2h",
-              "lane": "none",
-              "preview": "The package’s tokens match Mica’s; two colours are…",
-              "stands": "no",
-              "title": "Vet the theme package",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1pt",
-             "component": "PhoneSessionRow",
-             "name": "R6",
-             "props": {
-              "age": "Yesterday",
-              "lane": "none",
-              "preview": "The replica now follows the live session within a…",
-              "stands": "no",
-              "title": "Session replica walkthrough",
-              "where": "ranger · ~/src/kit"
-             }
-            }
-           ],
-           "name": "Rows",
-           "style": {"align": "stretch", "layout": "column", "padding": [12, 0, 0, 0]}
-          },
+          {"id": "n1pn", "name": "Rows", "component": "SessionListBackdrop"},
           {
            "id": "n1pu",
            "children": [
@@ -7101,101 +6757,15 @@
          "children": [
           {
            "id": "n1tr",
+           "name": "Filters",
+           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]},
            "children": [
             {"id": "n1ts", "component": "FilterChip", "name": "All", "props": {"label": "All", "selected": "yes"}},
-            {
-             "id": "n1tt",
-             "component": "FilterChip",
-             "name": "Needs you",
-             "props": {"count": "2", "counted": "yes", "label": "Needs you"}
-            },
             {"id": "n1tu", "component": "FilterChip", "name": "This Mac", "props": {"label": "This Mac"}},
             {"id": "n1tv", "component": "FilterChip", "name": "ranger", "props": {"label": "ranger"}}
-           ],
-           "name": "Filters",
-           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]}
+           ]
           },
-          {
-           "id": "n1tw",
-           "children": [
-            {
-             "id": "n1tx",
-             "component": "PhoneSessionRow",
-             "name": "R1",
-             "props": {
-              "age": "14m",
-              "lane": "asking",
-              "preview": "Approve: rm -rf .build && swift build",
-              "title": "Pick a refresh focus",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1ty",
-             "component": "PhoneSessionRow",
-             "name": "R2",
-             "props": {
-              "age": "3m",
-              "lane": "asking",
-              "preview": "Question: Which theme should ship first?",
-              "title": "Ranger overview",
-              "where": "ranger · ~/src/ranger"
-             }
-            },
-            {
-             "id": "n1tz",
-             "component": "PhoneSessionRow",
-             "name": "R3",
-             "props": {
-              "age": "1m",
-              "lane": "finished",
-              "preview": "Both approaches render the same swatches; OKLab is…",
-              "title": "Try OKLab before OKLCH",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1u0",
-             "component": "PhoneSessionRow",
-             "name": "R4",
-             "props": {
-              "age": "now",
-              "lane": "working",
-              "preview": "Running go test ./internal/session/...",
-              "title": "Document the OKLCH helper",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1u1",
-             "component": "PhoneSessionRow",
-             "name": "R5",
-             "props": {
-              "age": "2h",
-              "lane": "none",
-              "preview": "The package’s tokens match Mica’s; two colours are…",
-              "stands": "no",
-              "title": "Vet the theme package",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1u2",
-             "component": "PhoneSessionRow",
-             "name": "R6",
-             "props": {
-              "age": "Yesterday",
-              "lane": "none",
-              "preview": "The replica now follows the live session within a…",
-              "stands": "no",
-              "title": "Session replica walkthrough",
-              "where": "ranger · ~/src/kit"
-             }
-            }
-           ],
-           "name": "Rows",
-           "style": {"align": "stretch", "layout": "column", "padding": [12, 0, 0, 0]}
-          },
+          {"id": "n1tw", "name": "Rows", "component": "SessionListBackdrop"},
           {
            "id": "n1u3",
            "children": [

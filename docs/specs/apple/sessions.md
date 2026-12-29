@@ -138,18 +138,19 @@ A session has one status at a time, and both apps mark it the same way:
 
 ### The list (iPhone 1)
 
-- One list holds the sessions of every paired server, in four groups:
-  1. Waiting on you, the longest-waiting first.
-  2. Finished replies and other changes you haven't seen, the oldest first.
-  3. Working.
-  4. The rest, latest activity first.
+- With several paired servers, chips under the title let you choose **All**
+  or one server. With one server, there's no filter row.
+- Within that selection, **Needs you** lists sessions waiting for a response,
+  longest wait first. Each session appears only once.
+- **Other sessions** follows: unseen replies and changes (oldest first),
+  working sessions, then the rest (latest activity first).
+- If nothing needs you, show the rows without either heading. If every
+  session needs you, omit **Other sessions**. Answering the last request
+  leaves the selected server unchanged.
 - A row is a lane mark, the title (semibold while it has a mark), a one-line
   preview, its age, and its server and folder in mono. The preview says what
   it's asking ("Approve: …", "Question: …", in the warning colour), what
   it's doing, or how its last reply began.
-- Chips under the title filter the list: **All**; **Needs you** with its
-  count, only while something needs you; and each server, only when more
-  than one is paired. When a filter runs out, the list returns to All.
 - Pull to refresh. Tapping a row opens the session.
 - A server that can't be reached gets a banner above the rows: "Can't reach
   ranger", "Its sessions show their state from 9:38 AM.", and **Retry**. Its
@@ -211,6 +212,8 @@ A session has one status at a time, and both apps mark it the same way:
 
 ## Changes from the shipped apps
 
+- **iPhone list.** A section at the top replaces the shipped **Needs you**
+  filter and count. Only servers are filters.
 - **iPhone session menu.** The shipped menu holds Changes, Open File…,
   Scratchpad, Details and Delete…, and keeps Rename and Fork in the
   composer's command search. Changes, Files and Notes are tabs in this
