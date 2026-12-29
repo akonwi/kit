@@ -284,34 +284,21 @@
    "name": "Composer",
    "props": {
     "effort": "medium",
+    "mark": "open-ai-logo",
     "model": "GPT-6 Luna",
     "placeholder": "Ask Kit…",
-    "state": "idle",
-    "mark": "open-ai-logo"
+    "state": "idle"
    },
    "choices": {"state": ["idle", "running", "waiting", "dictating"]},
-   "style": {
-    "align": "stretch",
-    "continuous": true,
-    "gap": 12,
-    "glass": {},
-    "layout": "column",
-    "padding": [14, 10, 10, 14],
-    "radius": "$mac-menu-radius",
-    "shadow": {"blur": 24, "color": "#0000001A", "x": 0, "y": 8},
-    "width": "full"
-   },
    "children": [
     {
-     "id": "n2es",
      "children": [],
+     "id": "n2es",
      "name": "Chips",
      "slot": "chips",
      "style": {"align": "center", "gap": 6, "layout": "row", "width": "full"}
     },
     {
-     "id": "n427",
-     "name": "Draft",
      "children": [
       {
        "id": "n428",
@@ -321,21 +308,18 @@
        "text": "Ask Kit…"
       }
      ],
+     "id": "n427",
+     "name": "Draft",
      "slot": "draft",
      "style": {"align": "stretch", "gap": 4, "layout": "column", "width": "full"}
     },
     {
-     "name": "Controls",
-     "style": {"align": "center", "gap": 8, "layout": "row", "width": "full"},
      "children": [
       {
-       "id": "n429",
-       "name": "Config",
        "children": [
         {
-         "id": "n42a",
          "children": [
-          {"id": "n42b", "icon": "{mark}", "name": "ModelGlyph", "style": {"color": "$color-text-muted", "size": 12}},
+          {"icon": "{mark}", "id": "n42b", "name": "ModelGlyph", "style": {"color": "$color-text-muted", "size": 12}},
           {
            "id": "n42c",
            "name": "Model",
@@ -351,12 +335,13 @@
            "text": "medium"
           },
           {
-           "id": "n42e",
            "icon": "chevron-updown",
+           "id": "n42e",
            "name": "UpDown",
            "style": {"color": "$color-text-muted", "size": 11}
           }
          ],
+         "id": "n42a",
          "name": "Model picker",
          "style": {
           "align": "center",
@@ -369,40 +354,64 @@
          }
         }
        ],
+       "id": "n429",
+       "name": "Config",
        "slot": "config",
        "style": {"align": "center", "gap": 8, "layout": "row"}
       },
       {"name": "Spacer", "style": {"grow": 1, "height": 1}},
       {
        "children": [
-        {"icon": "plus", "name": "PlusGlyph", "style": {"color": "$color-text", "size": 14}}
+        {
+         "children": [
+          {"icon": "plus", "name": "PlusGlyph", "style": {"color": "$color-text", "size": 14}}
+         ],
+         "name": "Add",
+         "style": {
+          "align": "center",
+          "height": 28,
+          "justify": "center",
+          "layout": "row",
+          "radius": "$radius-full",
+          "width": 30
+         }
+        },
+        {
+         "children": [
+          {"icon": "mic", "name": "MicGlyph", "style": {"color": "$color-text-muted", "size": 16}}
+         ],
+         "name": "Mic",
+         "style": {
+          "align": "center",
+          "height": 28,
+          "justify": "center",
+          "layout": "row",
+          "radius": "$radius-full",
+          "width": 30
+         }
+        }
        ],
-       "name": "Add",
-       "style": {
-        "align": "center",
-        "fill": "$color-text/6",
-        "height": 28,
-        "justify": "center",
-        "layout": "row",
-        "radius": "$radius-full",
-        "width": 28
-       }
+       "name": "Tools",
+       "style": {"align": "center", "fill": "$color-text/6", "height": 28, "layout": "row", "radius": "$radius-full"}
       },
       {
        "children": [
-        {"icon": "mic", "name": "MicGlyph", "style": {"color": "$color-text-muted", "size": 16}}
+        {"icon": "arrow-up", "name": "SendGlyph", "style": {"color": "$color-on-primary", "size": 14}},
+        {
+         "icon": "check",
+         "id": "n485",
+         "name": "DoneGlyph",
+         "style": {"color": "$color-on-primary", "hidden": true, "size": 14}
+        },
+        {"name": "StopGlyph", "style": {"fill": "$color-on-primary", "height": 10, "radius": 2, "width": 10}},
+        {
+         "component": "MacSpinner",
+         "id": "n42f",
+         "name": "Spinner",
+         "props": {"size": "small"},
+         "style": {"hidden": true}
+        }
        ],
-       "name": "Mic",
-       "style": {
-        "align": "center",
-        "height": 28,
-        "justify": "center",
-        "layout": "row",
-        "radius": "$radius-full",
-        "width": 28
-       }
-      },
-      {
        "name": "Send",
        "style": {
         "align": "center",
@@ -412,48 +421,44 @@
         "layout": "row",
         "radius": "$radius-full",
         "width": 28
-       },
-       "children": [
-        {"icon": "arrow-up", "name": "SendGlyph", "style": {"color": "$color-on-primary", "size": 14}},
-        {
-         "id": "n485",
-         "icon": "check",
-         "name": "DoneGlyph",
-         "style": {"color": "$color-on-primary", "hidden": true, "size": 14}
-        },
-        {"name": "StopGlyph", "style": {"fill": "$color-on-primary", "height": 10, "radius": 2, "width": 10}},
-        {
-         "id": "n42f",
-         "component": "MacSpinner",
-         "name": "Spinner",
-         "props": {"size": "small"},
-         "style": {"hidden": true}
-        }
-       ]
+       }
       }
-     ]
+     ],
+     "name": "Controls",
+     "style": {"align": "center", "gap": 8, "layout": "row", "width": "full"}
     }
    ],
+   "style": {
+    "align": "stretch",
+    "continuous": true,
+    "gap": 12,
+    "glass": {},
+    "layout": "column",
+    "padding": [14, 10, 10, 14],
+    "radius": "$mac-menu-radius",
+    "shadow": {"blur": 24, "color": "#0000001A", "x": 0, "y": 8},
+    "width": "full"
+   },
    "variants": [
     {"parts": {"StopGlyph": {"hidden": true}}, "when": {"state": "idle"}},
     {"parts": {"SendGlyph": {"hidden": true}}, "when": {"state": "running"}},
     {
-     "when": {"state": "waiting"},
      "parts": {
       "Send": {"fill": "$color-text/8"},
       "SendGlyph": {"hidden": true},
       "Spinner": {"hidden": false},
       "StopGlyph": {"hidden": true}
-     }
+     },
+     "when": {"state": "waiting"}
     },
     {
-     "when": {"state": "dictating"},
      "parts": {
       "DoneGlyph": {"hidden": false},
       "Mic": {"hidden": true},
       "SendGlyph": {"hidden": true},
       "StopGlyph": {"hidden": true}
-     }
+     },
+     "when": {"state": "dictating"}
     }
    ]
   },

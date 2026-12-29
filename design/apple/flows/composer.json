@@ -611,7 +611,7 @@
          "component": "MacMenu",
          "fills": "overlay",
          "name": "Add menu",
-         "style": {"pin": {"bottom": 104, "right": 98}, "width": 236}
+         "style": {"pin": {"bottom": 104, "right": 92}, "width": 236}
         }
        ],
        "component": "MacCell",

@@ -73,8 +73,14 @@
      "by": "person",
      "at": "2026-12-29T04:02:37Z",
      "text": "perhaps the mic and attachment buttons should be grouped together"
+    },
+    {
+     "by": "Kit",
+     "at": "2026-12-29T04:03:27Z",
+     "text": "Done: + and the mic now share one pill beside Send. When the mic is hidden (typing, dictating, refused) the pill holds + alone, so it looks like it did. It's the shared Composer, so every Mac board gets it; the + menu on Mac 1 still lines up with +. The spec says so."
     }
-   ]
+   ],
+   "addressed": true
   }
  ]
 }

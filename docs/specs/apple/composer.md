@@ -46,7 +46,8 @@ The rules on both apps:
 
 - The composer is a glass card at the bottom of the Agent tab: the row of
   things going with the message, the text, then a row with the model pill
-  at the left and **+**, the mic and Send at the right.
+  at the left and, at the right, **+** and the mic sharing one pill, then
+  Send. When the mic is hidden the pill holds **+** alone.
 - Return sends. ⌘Return starts a new line. The field grows to 240 points,
   then scrolls.
 - **+** opens a menu above it, right edges aligned: **Attach Files…**, then **Mention a File** (@),
