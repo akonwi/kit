@@ -2656,49 +2656,6 @@
            "props": {"title": "Release notes", "kind": "guided"},
            "children": [
             {
-             "id": "n3vb",
-             "children": [
-              {
-               "id": "n3vc",
-               "name": "Done 1",
-               "style": {"fill": "$color-text", "height": 6, "radius": "$radius-full", "width": 6}
-              },
-              {
-               "id": "n3vd",
-               "children": [
-                {
-                 "id": "n3ve",
-                 "name": "Core",
-                 "style": {"fill": "$color-accent", "height": 3, "radius": "$radius-full", "width": 3}
-                }
-               ],
-               "name": "Current",
-               "style": {
-                "align": "center",
-                "border": {"color": "$color-accent", "width": 1.5},
-                "height": 8,
-                "justify": "center",
-                "layout": "row",
-                "radius": "$radius-full",
-                "width": 8
-               }
-              },
-              {
-               "id": "n3vf",
-               "name": "Left 3",
-               "style": {
-                "border": {"color": "$color-text/25", "width": 1},
-                "height": 6,
-                "radius": "$radius-full",
-                "width": 6
-               }
-              }
-             ],
-             "fills": "steps",
-             "name": "Trail",
-             "style": {"align": "center", "gap": 5, "layout": "row"}
-            },
-            {
              "id": "n3vg",
              "children": [
               {
@@ -2764,7 +2721,20 @@
              "props": {"label": "Skip", "variant": "secondary"},
              "style": {"grow": 0, "width": 100}
             },
-            {"id": "n3vq", "component": "AskPill", "fills": "actions", "name": "Next", "props": {"label": "Next"}}
+            {"id": "n3vq", "component": "AskPill", "fills": "actions", "name": "Next", "props": {"label": "Next"}},
+            {
+             "id": "n426",
+             "component": "IOSPageDots",
+             "fills": "steps",
+             "name": "Dots",
+             "parts": {
+              "Dot1": {"height": 7, "width": 7},
+              "Dot2": {"height": 7, "width": 7},
+              "Dot3": {"height": 7, "width": 7}
+             },
+             "props": {"page": "2"},
+             "style": {"gap": 6, "padding": 0}
+            }
            ]
           }
          ],
@@ -2814,7 +2784,7 @@
        "id": "n39g",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "A guided request asks its questions in turn and sends the answers together after the last. The dots show where you are: filled for answered, ringed for this one, hollow for the rest. Back and Page Up return to an earlier answer, which is kept; Skip appears only on optional questions. A multiple choice toggles with clicks, letters or Space, and Return moves on with what is checked. × declines the whole set."
+       "text": "A guided request asks its questions in turn and sends the answers together after the last. The page dots show where you are. Back and Page Up return to an earlier answer, which is kept; Skip appears only on optional questions. A multiple choice toggles with clicks, letters or Space, and Return moves on with what is checked. × declines the whole set."
       }
      ],
      "name": "Heading",
@@ -3342,50 +3312,11 @@
                "children": [
                 {
                  "id": "n3q4",
+                 "component": "AskCard",
+                 "name": "Ask",
+                 "props": {"title": "Release notes"},
+                 "style": {"margin": [0, 0, 10, 0]},
                  "children": [
-                  {
-                   "id": "n3q5",
-                   "children": [
-                    {
-                     "id": "n3q6",
-                     "name": "Done 1",
-                     "style": {"fill": "$color-text", "height": 6, "radius": "$radius-full", "width": 6}
-                    },
-                    {
-                     "id": "n3q7",
-                     "children": [
-                      {
-                       "id": "n3q8",
-                       "name": "Core",
-                       "style": {"fill": "$color-accent", "height": 3, "radius": "$radius-full", "width": 3}
-                      }
-                     ],
-                     "name": "Current",
-                     "style": {
-                      "align": "center",
-                      "border": {"color": "$color-accent", "width": 1.5},
-                      "height": 8,
-                      "justify": "center",
-                      "layout": "row",
-                      "radius": "$radius-full",
-                      "width": 8
-                     }
-                    },
-                    {
-                     "id": "n3q9",
-                     "name": "Left 3",
-                     "style": {
-                      "border": {"color": "$color-text/25", "width": 1},
-                      "height": 6,
-                      "radius": "$radius-full",
-                      "width": 6
-                     }
-                    }
-                   ],
-                   "fills": "steps",
-                   "name": "Trail",
-                   "style": {"align": "center", "gap": 5, "layout": "row"}
-                  },
                   {
                    "id": "n3qa",
                    "name": "Prompt",
@@ -3402,7 +3333,7 @@
                     "width": "full",
                     "wrap": true
                    },
-                   "text": "Optional. Each one gets a line in its notes."
+                   "text": "Each one gets a line in its notes."
                   },
                   {
                    "id": "n3qc",
@@ -3457,12 +3388,21 @@
                    "fills": "actions",
                    "name": "Next",
                    "props": {"keyed": "no", "label": "Next", "variant": "primary"}
+                  },
+                  {
+                   "id": "n425",
+                   "component": "IOSPageDots",
+                   "fills": "steps",
+                   "name": "Dots",
+                   "parts": {
+                    "Dot1": {"height": 6, "width": 6},
+                    "Dot2": {"height": 6, "width": 6},
+                    "Dot3": {"height": 6, "width": 6}
+                   },
+                   "props": {"page": "2"},
+                   "style": {"gap": 5, "padding": 0}
                   }
-                 ],
-                 "component": "AskCard",
-                 "name": "Ask",
-                 "props": {"title": "Release notes"},
-                 "style": {"margin": [0, 0, 10, 0]}
+                 ]
                 },
                 {
                  "id": "n3bi",

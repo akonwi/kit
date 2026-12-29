@@ -1,0 +1,20 @@
+{
+ "comments": [
+  {
+   "id": "csfx9",
+   "on": "n3q5",
+   "board": "n39c",
+   "at": [22, 8],
+   "thread": [
+    {"by": "person", "at": "2026-12-29T02:09:56Z", "text": "there are progress dots in mica"},
+    {
+     "by": "Kit",
+     "at": "2026-12-29T02:10:43Z",
+     "text": "Done: Mac 3 and iPhone phone 4 now use Mica's IOSPageDots (current question dark), sized down to fit the header. The spec and board text no longer describe the custom answered/current/remaining trail, and list the change from the shipped one."
+    }
+   ],
+   "was": [778, 700],
+   "addressed": true
+  }
+ ]
+}

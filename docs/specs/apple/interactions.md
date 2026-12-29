@@ -75,10 +75,9 @@ The rules on both apps:
 
 ### Several questions (Mac 3)
 
-- A guided request has its own title, then each question in turn, with a
-  trail of dots in the header: filled for answered, ringed in accent for the
-  current one, hollow for the rest. Past eight questions the trail is a
-  count ("3/12").
+- A guided request has its own title, then each question in turn, with
+  Mica's page dots in the header, one per question, the current one dark.
+  Past eight questions the dots become a count ("3/12").
 - The footer has **‹ Back** on the left once past the first question, then
   **Skip** for an optional question, then **Next**, or **Submit** on the
   last.
@@ -141,7 +140,7 @@ The rules on both apps:
 
 ### Several questions (iPhone 1, phone 4)
 
-- The header has the set's title, the trail of dots, and ⌄; there's no ×.
+- The header has the set's title, the page dots, and ⌄; there's no ×.
   "QUESTION 2 OF 3" sits over each question.
 - The buttons are **Back** once past the first question, **Skip** for an
   optional one, and **Next**, or **Submit** on the last. **Skip questions**
@@ -172,6 +171,9 @@ The rules on both apps:
   use.
 - **Composer placeholder.** Both apps keep "Ask Kit…" while a request waits.
   The design says "Or reply instead…", since sending declines the request.
+- **Question dots, both apps.** The shipped trail fills answered questions
+  and rings the current one in accent. The design uses Mica's page dots,
+  which mark only the current question.
 - **Mac source.** The shipped card shows the plugin's name as plain grey
   text; the design puts it in a pill.
 - **Mac sign-in hint.** The shipped line is "Approve access at this address
