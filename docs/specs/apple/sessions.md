@@ -1,0 +1,202 @@
+# Sessions: Mac and iPhone
+
+How you find a session, see what it needs, start one, and rename, fork or
+delete it, on the Mac and the iPhone. The design is the Vellum page
+`Kit/apple/flows/sessions`, exported to
+[design/apple/flows/sessions.json](../../../design/apple/flows/sessions.json),
+and draws on the accepted Mica-forward design
+([ADR 0103](../../adrs/0103-draw-the-apple-apps-with-mica-components.md)).
+Each section names its board.
+
+A session has one status at a time, and both apps mark it the same way:
+
+| Status | Mark |
+|---|---|
+| Waiting on you (a question, an approval, a sign-in) | **?** on the warning colour |
+| Working | Spinner in the accent colour |
+| A turn finished while you were elsewhere | Mac: accent dot. iPhone: green check |
+| Last seen on a server that can't be reached (iPhone) | Hollow ring; title and preview muted |
+| Nothing new | No mark |
+
+## Mac
+
+### The sidebar (Mac 1)
+
+- The sidebar lists every session of every connected server, whether or not
+  it's open in a tab. Listing a session never opens it; clicking its row
+  does.
+- A row is the title and at most one mark, from the table above.
+- A fork, or a session another session started, sits under its parent on a
+  rail. A folded family shows its most urgent hidden mark on the parent's
+  row.
+- With one server the rows are a flat list. With more than one, rows group
+  under each server's name. The server's head has **+** to start a session
+  there and folds its rows; a server that can't be reached says so in its
+  head, with **Retry**.
+- Dragging a row moves it and its family among its siblings. A drop line
+  shows where it goes.
+- A row's context menu has **Rename…** and **Close Tab**, then **Delete…**
+  apart. A row that isn't open has **Rename…** and **Delete…**. While the
+  server can't be reached, Rename and Delete are off and a disabled line
+  says why ("Reconnecting…", "Session unavailable").
+
+### Starting a session (Mac 2)
+
+- ⌘T, or **+** beside the sidebar toggle, opens a New tab: the launcher.
+- The launcher lists one server's sessions: active ones first (working or
+  waiting, with their status in words), then recent ones with their age. A
+  temporary session says so after its title. A server menu beside **New
+  session** picks the server.
+- Typing filters by title and folder. ↑ and ↓ move the highlight, and ↩
+  opens the highlighted session in this tab.
+- **New session** opens the form over the window: Server, Folder, Name
+  (optional), Model and Thinking, and **Temporary session** ("Not saved.
+  Gone when you delete it or this Mac's server stops.").
+- On this Mac the folder is shown as a path with **Choose…**, which opens
+  the folder picker. On another machine the field is a typed path, labelled
+  with the server ("Folder on ranger"), with a note that `~` is your home
+  folder there.
+- When the server has no models, the form says so ("No models available.
+  Sign in to a provider on this Mac to start a session."), with **Reload**
+  and **Sign In…**, and Create is off.
+- **Create** waits for the server, then opens the session in the tab that
+  asked for it. When the server doesn't answer, the form stays open and says
+  the session may have been made, and to look for it in the sidebar before
+  trying again.
+
+### Rename, fork and delete (Mac 3)
+
+- Rename and Delete are in a row's and a tab's menu. In the command palette
+  (⌘P), `/name` renames and `/fork` forks the current session; `/delete`
+  disposes of a temporary one.
+- **Rename session** is a small sheet with the title selected. Rename waits
+  for the server.
+- **Fork session** continues from this session's history as it is now, in a
+  new session under it in the sidebar. Name and First message are optional;
+  a first message starts the fork's first turn. A failed fork keeps the
+  sheet open, and Fork becomes Retry.
+- When the fork is made, a toast says "Session forked" with its title and
+  **Open**.
+- **Delete…** asks first, in the words every Kit client uses: "Delete this
+  session", "This cannot be undone." When it has running tasks the message
+  reads "Running tasks will stop. This cannot be undone." A temporary
+  session's alert is "Dispose temporary session?" and says it's removed
+  from the server's memory.
+
+### Hidden sidebar and top tabs (Mac 4)
+
+- ⌘S hides and shows the sidebar. While it's hidden the sidebar toggle and
+  **+** stay after the traffic lights.
+- While the sidebar is hidden and a session is waiting on you, a warning
+  dot sits on the toggle.
+- Resting the pointer on the toggle peeks the sidebar over the tiles. It
+  goes when the pointer leaves it.
+- The placement switch at the sidebar's foot, or Session ▸ Session Tabs ▸
+  On Top, puts session tabs on top instead. Top tabs are fixed-width, carry
+  the same marks, show the selected one filled, and end with a count of the
+  tabs that don't fit.
+- Top tabs are only the open sessions. The launcher still lists every one.
+
+### Keyboard
+
+| Keys | Action |
+|---|---|
+| ⌘T | New tab (the launcher) |
+| ⌘S | Hide or show the sidebar |
+| ⌘P | Command palette |
+| ⌘1 … ⌘9 | Show tab 1 to 9 |
+| ⇧⌘[ and ⇧⌘] | Previous and next tab |
+| ⌘W | Close tab |
+
+## iPhone
+
+### The list (iPhone 1)
+
+- One list holds the sessions of every paired server, in four groups:
+  1. Waiting on you, the longest-waiting first.
+  2. Finished replies and other changes you haven't seen, the oldest first.
+  3. Working.
+  4. The rest, latest activity first.
+- A row is a lane mark, the title (semibold while it has a mark), a one-line
+  preview, its age, and its server and folder in mono. The preview says what
+  it's asking ("Approve: …", "Question: …", in the warning colour), what
+  it's doing, or how its last reply began.
+- Chips under the title filter the list: **All**; **Needs you** with its
+  count, only while something needs you; and each server, only when more
+  than one is paired. When a filter runs out, the list returns to All.
+- Pull to refresh. Tapping a row opens the session.
+- A server that can't be reached gets a banner above the rows: "Can't reach
+  ranger", "Its sessions show their state from 9:38 AM.", and **Retry**. Its
+  rows keep their last-seen state under a hollow ring, with "Was asking: …"
+  or "Was running …", sort with the idle rows, and leave Needs you.
+- A long press lifts the row and offers **Rename…** and **Delete…**
+  (**Dispose…** for a temporary session). Both are off while the server
+  can't be reached.
+- With nothing to list: "No sessions yet", "Sessions from This Mac show up
+  here, including ones you start on your Mac."
+
+### Starting a session (iPhone 2)
+
+- **+** in the header opens **New session** as a sheet, with Cancel and
+  Create.
+- The form starts on the server of the latest session, in its latest
+  folder. With more than one server paired, segments choose the server;
+  switching moves to that server's latest folder and reloads its models.
+- The folder is a typed path on every server. While the field has focus,
+  the server segments and the rest of the form give way to up to five
+  recent folders on that server ("Recent on This Mac"), with the typed part
+  muted and the rest bold, and a footer: "Or type any path. `~` is your home
+  folder on This Mac, /Users/akonwi." Tapping a folder picks it.
+- Model and Thinking are pickers that start on the server's defaults. Name
+  is optional. The iPhone doesn't start temporary sessions.
+- When the server refuses the folder, the field is outlined in the danger
+  colour and says "No folder at ~/Developer/kits on This Mac."
+- When models don't load, Model shows **Reload**, the error shows under the
+  form, and Create is off. When only the default model can't be read, the
+  form says "Couldn't load the default model, so choose one."
+- **Create** shows a spinner in its place and waits for the server, then
+  closes the sheet and opens the session. When the answer is lost, the
+  form says the server may have created the session and to close and pull
+  to refresh Sessions before trying again; Create and the server segments
+  stay off.
+
+### Rename, fork and delete (iPhone 3)
+
+- **•••** in a session's header opens its menu: **Details**, then
+  **Rename…** and **Fork…**, then **Delete…** in red (**Dispose…** for a
+  temporary session). Rename and Fork are also in the composer's command
+  search.
+- **Rename session** is a short sheet over the keyboard, with the current
+  title. Save is off until the name changes, and waits for the server.
+- **Fork session** has Name (optional) and First message (optional), and
+  the footer "Continues from this session's current history in a separate
+  session. A first message starts the fork's first turn." When it's made,
+  the fork opens in place of the session it came from. A failed fork keeps
+  the sheet, and Fork becomes Retry.
+- **Delete…** asks with the same alert as the Mac: "Delete this session",
+  "This cannot be undone.", or "Running tasks will stop. This cannot be
+  undone." when they will. **Delete session** covers the screen with a
+  spinner until the server answers, then returns to the list. A failure
+  says "Couldn't delete" and why.
+- Delete is off while the stream is down.
+- A session deleted elsewhere closes, back to the screen before it.
+- **Details** is a half sheet: the title, server and folder, Context ("41%
+  used", "82k / 200k" and a bar), and Usage (Input, Output, Cost).
+
+## Changes from the shipped apps
+
+- **iPhone session menu.** The shipped menu holds Changes, Open File…,
+  Scratchpad, Details and Delete…, and keeps Rename and Fork in the
+  composer's command search. Changes, Files and Notes are tabs in this
+  design (see [workspace.md](workspace.md)), so the menu adds Rename… and
+  Fork… beside Details and Delete…; both stay in the command search too.
+- **Look.** The boards restyle both apps in Mica-forward. The behaviour
+  above is the shipped apps'.
+
+## Open questions
+
+- Whether the iPhone list nests forks and child sessions under their
+  parents, as the Mac sidebar does. It lists them flat today.
+- Whether the iPhone can start a temporary session.
+- Whether the iPhone's New session offers a folder browser for This Mac, as
+  the Mac's Choose… does.
