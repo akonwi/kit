@@ -102,10 +102,13 @@ The rules on both apps:
 ### While a turn runs (Mac 3)
 
 - The Agent tab shows its running mark and a pill above the composer, a
-  spinner and a few words, says what the agent is doing. The pill is as
-  wide as the composer and one line tall, its words cut short at the end,
-  so it doesn't change size as activity streams in. The button is **Stop**. ⌘. stops from
-  anywhere in the session's tile.
+  spinner and a few words, says what the agent is doing: "Thinking…" or
+  its latest line of thought, "Working…", "Compacting context…", or
+  "Retrying in 12s". It doesn't name the running tool call, which the
+  transcript already shows, and it has no timer. The pill is as wide as
+  the composer and one line tall, its words cut short at the end, so it
+  doesn't change size as activity streams in.
+- The button is **Stop**. ⌘. stops from anywhere in the session's tile.
 - Stop asks the server to stop the turn, and shows a spinner until the turn
   ends. If it fails, the pill says "Couldn't stop the turn:" and why,
   with **Retry**.
@@ -218,6 +221,9 @@ The rules on both apps:
   words make the button Send, and ⌘. still stops.
 - **Mac mic.** The shipped mic takes Send's place while there's nothing to
   send. The design keeps it beside a dimmed Send, so Send never moves.
+- **iPhone activity pill.** The shipped iPhone names the running tool call
+  and its time in this line. The design leaves both to the transcript and
+  shows what the Mac shows: thinking, working, compacting, retrying.
 - **Status pills, both apps.** The shipped Mac shows what the agent is
   doing, and the composer's problems, in a full-width bordered card above
   the composer; the iPhone shows them as plain lines above the capsule.

@@ -21,6 +21,16 @@
      "by": "Kit",
      "at": "2026-12-29T03:54:55Z",
      "text": "Done: the activity pill is now as wide as the composer, on the Mac and the iPhone, and stays one line, cutting its words short at the end, so it never resizes as activity streams in. Problem notices stay sized to their words. Spec updated."
+    },
+    {
+     "by": "person",
+     "at": "2026-12-29T03:55:52Z",
+     "text": "remove the duration here. also this slot shouldn't restate tool calls"
+    },
+    {
+     "by": "Kit",
+     "at": "2026-12-29T03:56:27Z",
+     "text": "Done: no duration and no tool call. The pill now says what the shipped Mac's line says: \"Thinking…\" or the latest line of thought, \"Working…\", \"Compacting context…\", or \"Retrying in 12s\". The cells show Working…, a thought line, and Thinking…; the iPhone shows Working…. The shipped iPhone does name the tool and its time there, so the spec lists dropping that as a change."
     }
    ],
    "addressed": true

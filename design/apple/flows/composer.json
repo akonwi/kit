@@ -1387,7 +1387,7 @@
          "name": "Activity",
          "component": "Notice",
          "fills": "bottom",
-         "props": {"lead": "spinner", "text": "Running go test · 0:42"}
+         "props": {"lead": "spinner", "text": "Working…"}
         },
         {"id": "n47a", "component": "Composer", "fills": "bottom", "name": "Composer", "props": {"state": "running"}}
        ],
@@ -1444,7 +1444,7 @@
          "name": "Activity",
          "component": "Notice",
          "fills": "bottom",
-         "props": {"lead": "spinner", "text": "Running go test · 0:48"}
+         "props": {"lead": "spinner", "text": "Checking the subscriber map for writes outside the lock"}
         },
         {
          "id": "n47j",
@@ -1519,7 +1519,7 @@
          "name": "Activity",
          "component": "Notice",
          "fills": "bottom",
-         "props": {"lead": "spinner", "text": "Running go test · 0:55"}
+         "props": {"lead": "spinner", "text": "Thinking…"}
         },
         {
          "id": "n47q",
@@ -2927,7 +2927,7 @@
            "name": "Activity",
            "component": "Notice",
            "fills": "bottom",
-           "props": {"lead": "spinner", "platform": "ios", "text": "Running go test · 0:42"}
+           "props": {"lead": "spinner", "platform": "ios", "text": "Working…"}
           },
           {
            "id": "n4dg",
