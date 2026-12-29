@@ -264,6 +264,286 @@
     "radius": 62,
     "width": 402
    }
+  },
+  "SidebarRow": {
+   "name": "SidebarRow",
+   "props": {
+    "depth": "0",
+    "enabled": "yes",
+    "family": "none",
+    "label": "Document the OKLCH helper",
+    "mark": "none",
+    "number": "1",
+    "numbered": "no",
+    "state": "rest"
+   },
+   "choices": {
+    "depth": ["0", "1", "2"],
+    "enabled": ["yes", "no"],
+    "family": ["none", "open", "folded"],
+    "mark": ["none", "working", "asking"],
+    "numbered": ["no", "yes"],
+    "state": ["rest", "hover", "selected"]
+   },
+   "children": [
+    {
+     "children": [
+      {"icon": "caret-down", "name": "Open", "style": {"color": "$color-text-muted", "size": 9}},
+      {"icon": "caret-right", "name": "Folded", "style": {"color": "$color-text-muted", "size": 9}}
+     ],
+     "name": "Lane",
+     "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+    },
+    {
+     "children": [
+      {
+       "name": "Label",
+       "slot": "label",
+       "style": {"color": "$color-text", "grow": 1, "shrink": 1, "size": "$text-sm", "truncate": "end"},
+       "text": "Document the OKLCH helper"
+      },
+      {
+       "children": [
+        {"icon": "spinner-arc", "name": "Working", "style": {"color": "$color-accent", "size": 12}},
+        {"icon": "question-mark", "name": "Asking", "style": {"color": "$color-warn-text", "size": 12}}
+       ],
+       "name": "Mark",
+       "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+      },
+      {
+       "children": [
+        {
+         "name": "Digit",
+         "slot": "number",
+         "style": {"color": "$color-text", "font": "$font-mono", "size": "$text-2xs", "weight": 500},
+         "text": "1"
+        }
+       ],
+       "name": "Number",
+       "style": {
+        "align": "center",
+        "border": {"color": "$color-border-strong", "width": 1},
+        "fill": "$color-surface",
+        "height": 16,
+        "justify": "center",
+        "layout": "row",
+        "radius": 3,
+        "width": 16
+       }
+      }
+     ],
+     "name": "Body",
+     "style": {"align": "center", "gap": 5, "grow": 1, "layout": "row", "min_width": 0, "shrink": 1}
+    }
+   ],
+   "style": {
+    "align": "center",
+    "gap": 2,
+    "height": 30,
+    "layout": "row",
+    "padding": [0, 8, 0, 0],
+    "radius": 3,
+    "width": "full"
+   },
+   "variants": [
+    {"style": {"padding": [0, 8, 0, 12]}, "when": {"depth": "1"}},
+    {"style": {"padding": [0, 8, 0, 24]}, "when": {"depth": "2"}},
+    {"parts": {"Folded": {"hidden": true}, "Open": {"hidden": true}}, "when": {"family": "none"}},
+    {"parts": {"Folded": {"hidden": true}}, "when": {"family": "open"}},
+    {"parts": {"Open": {"hidden": true}}, "when": {"family": "folded"}},
+    {"parts": {"Mark": {"hidden": true}}, "when": {"mark": "none"}},
+    {"parts": {"Asking": {"hidden": true}}, "when": {"mark": "working"}},
+    {"parts": {"Working": {"hidden": true}}, "when": {"mark": "asking"}},
+    {"parts": {"Number": {"hidden": true}}, "when": {"numbered": "no"}},
+    {"style": {"fill": "$kit-frame-hover"}, "when": {"state": "hover"}},
+    {"style": {"fill": "$kit-frame-hover"}, "when": {"state": "selected"}},
+    {"parts": {"Label": {"color": "$color-text-muted"}}, "when": {"enabled": "no"}}
+   ]
+  },
+  "SidebarServer": {
+   "name": "SidebarServer",
+   "props": {"folded": "no", "mark": "none", "name": "ranger", "reach": "ok", "state": "rest"},
+   "choices": {
+    "folded": ["no", "yes"],
+    "mark": ["none", "working", "asking"],
+    "reach": ["ok", "lost"],
+    "state": ["rest", "hover"]
+   },
+   "children": [
+    {
+     "children": [
+      {"icon": "hard-drives", "name": "Server", "style": {"color": "$color-text-muted", "size": 12}}
+     ],
+     "name": "Lane",
+     "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+    },
+    {
+     "children": [
+      {
+       "name": "Name",
+       "slot": "name",
+       "style": {"color": "$color-text-muted", "size": "$text-2xs", "truncate": "end", "weight": 600},
+       "text": "ranger"
+      },
+      {
+       "children": [
+        {"icon": "caret-down", "name": "Open", "style": {"color": "$color-text-muted", "size": 9}},
+        {"icon": "caret-right", "name": "Folded", "style": {"color": "$color-text-muted", "size": 9}}
+       ],
+       "name": "Caret",
+       "style": {"align": "center", "height": 12, "justify": "center", "layout": "row", "width": 12}
+      },
+      {"icon": "warning", "name": "Trouble", "style": {"color": "$color-warn-text", "size": 11}}
+     ],
+     "name": "Title",
+     "style": {"align": "center", "gap": 4, "grow": 1, "layout": "row", "min_width": 0, "shrink": 1}
+    },
+    {"name": "Retry", "style": {"color": "$color-accent", "size": "$text-2xs"}, "text": "Retry"},
+    {
+     "children": [
+      {"icon": "plus", "name": "Plus", "style": {"color": "$color-text-muted", "size": 11}}
+     ],
+     "name": "New",
+     "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+    },
+    {
+     "children": [
+      {"icon": "spinner-arc", "name": "Working", "style": {"color": "$color-accent", "size": 12}},
+      {"icon": "question-mark", "name": "Asking", "style": {"color": "$color-warn-text", "size": 12}}
+     ],
+     "name": "Mark",
+     "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+    }
+   ],
+   "style": {
+    "align": "center",
+    "gap": 2,
+    "height": 26,
+    "layout": "row",
+    "padding": [0, 8, 0, 0],
+    "radius": 3,
+    "width": "full"
+   },
+   "variants": [
+    {"parts": {"Folded": {"hidden": true}}, "when": {"folded": "no"}},
+    {"parts": {"Open": {"hidden": true}}, "when": {"folded": "yes"}},
+    {"parts": {"Retry": {"hidden": true}, "Trouble": {"hidden": true}}, "when": {"reach": "ok"}},
+    {"parts": {"New": {"hidden": true}, "Mark": {"hidden": true}}, "when": {"reach": "lost"}},
+    {"parts": {"Asking": {"hidden": true}, "Working": {"hidden": true}}, "when": {"mark": "none"}},
+    {"parts": {"Asking": {"hidden": true}}, "when": {"mark": "working"}},
+    {"parts": {"Working": {"hidden": true}}, "when": {"mark": "asking"}},
+    {"parts": {"Name": {"color": "$color-text"}}, "style": {"fill": "$kit-frame-hover"}, "when": {"state": "hover"}}
+   ]
+  },
+  "PlacementToggle": {
+   "name": "PlacementToggle",
+   "props": {"placement": "side"},
+   "choices": {"placement": ["side", "top"]},
+   "children": [
+    {
+     "children": [
+      {"icon": "sidebar-simple", "name": "Side icon", "style": {"color": "$color-text", "size": 14}}
+     ],
+     "name": "Side",
+     "style": {
+      "align": "center",
+      "fill": "$kit-frame-hover",
+      "height": 22,
+      "justify": "center",
+      "layout": "row",
+      "radius": 2,
+      "width": 26
+     }
+    },
+    {
+     "children": [
+      {"icon": "browser", "name": "Top icon", "style": {"color": "$color-text-muted", "size": 14}}
+     ],
+     "name": "Top",
+     "style": {"align": "center", "height": 22, "justify": "center", "layout": "row", "radius": 2, "width": 26}
+    }
+   ],
+   "style": {
+    "border": {"color": "$color-border", "width": 1},
+    "fill": "$color-surface",
+    "gap": 2,
+    "layout": "row",
+    "padding": 2,
+    "radius": 3
+   },
+   "variants": [
+    {
+     "parts": {
+      "Side": {"fill": "#00000000"},
+      "Side icon": {"color": "$color-text-muted"},
+      "Top": {"fill": "$kit-frame-hover"},
+      "Top icon": {"color": "$color-text"}
+     },
+     "when": {"placement": "top"}
+    }
+   ]
+  },
+  "ChromeButton": {
+   "name": "ChromeButton",
+   "props": {"attention": "no", "glyph": "sidebar-simple", "state": "rest"},
+   "choices": {"attention": ["no", "yes"], "state": ["rest", "hover"]},
+   "children": [
+    {"icon": "{glyph}", "name": "Glyph", "style": {"color": "$color-text-muted", "size": 14}},
+    {
+     "name": "Dot",
+     "style": {"fill": "$color-warn-text", "height": 6, "pin": {"right": 3, "top": 3}, "radius": 3, "width": 6}
+    }
+   ],
+   "style": {"align": "center", "height": 26, "justify": "center", "layout": "row", "radius": 3, "width": 26},
+   "variants": [
+    {"parts": {"Dot": {"hidden": true}}, "when": {"attention": "no"}},
+    {"style": {"fill": "$kit-frame-hover"}, "when": {"state": "hover"}}
+   ]
+  },
+  "TopTab": {
+   "name": "TopTab",
+   "props": {"label": "Document the OKLCH helper", "mark": "none", "state": "rest"},
+   "choices": {"mark": ["none", "working", "asking"], "state": ["rest", "hover", "selected"]},
+   "children": [
+    {
+     "children": [
+      {"icon": "spinner-arc", "name": "Working", "style": {"color": "$color-accent", "size": 12}},
+      {"icon": "question-mark", "name": "Asking", "style": {"color": "$color-warn-text", "size": 12}}
+     ],
+     "name": "Mark",
+     "style": {"align": "center", "height": 14, "justify": "center", "layout": "row", "width": 12}
+    },
+    {
+     "name": "Label",
+     "slot": "label",
+     "style": {"color": "$color-text-muted", "grow": 1, "shrink": 1, "size": "$text-xs", "truncate": "end"},
+     "text": "Document the OKLCH helper"
+    },
+    {
+     "children": [
+      {"icon": "x", "name": "X", "style": {"color": "$color-text-muted", "size": 10}}
+     ],
+     "name": "Close",
+     "style": {"align": "center", "height": 16, "justify": "center", "layout": "row", "radius": 3, "width": 16}
+    }
+   ],
+   "style": {"align": "center", "gap": 8, "height": 30, "layout": "row", "padding": [0, 10], "radius": 3, "width": 220},
+   "variants": [
+    {"parts": {"Close": {"hidden": true}}, "when": {"state": "rest"}},
+    {"parts": {"Asking": {"hidden": true}, "Working": {"hidden": true}}, "when": {"mark": "none"}},
+    {"parts": {"Asking": {"hidden": true}}, "when": {"mark": "working"}},
+    {"parts": {"Label": {"color": "$color-text"}, "Working": {"hidden": true}}, "when": {"mark": "asking"}},
+    {"style": {"fill": "$kit-frame-hover"}, "when": {"state": "hover"}},
+    {
+     "parts": {"Label": {"color": "$color-text", "weight": 500}},
+     "style": {
+      "border": {"color": "$color-border", "width": 1},
+      "fill": "$color-surface",
+      "shadow": {"blur": 2, "color": "#0000000F", "x": 0, "y": 1}
+     },
+     "when": {"state": "selected"}
+    }
+   ]
   }
  },
  "boards": [
@@ -297,7 +577,7 @@
        "id": "n1a",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "The sidebar lists every session of every connected server, open or not; listing one never opens it. A row shows the title and at most one mark: a spinner while it works, a warning ? while it waits on you. A finished turn leaves no mark. A fork or a session another session started is indented under it. A folded family shows its most urgent hidden mark. With more than one server the rows group under each server's name, with + for a new session there; a server's head folds its rows, and one that can't be reached shows a warning by its name and Retry in place of +. Drag a row to reorder its family among its siblings."
+       "text": "The sidebar lists every session of every connected server, open or not; listing one never opens it. It sits on the window frame, not in a panel of its own. A row is the title and at most one mark at its right: a spinner while it works, a ? while it waits on you; a finished turn leaves no mark. A family's caret sits before the parent's title, and its forks and the sessions it started are indented under it; folded, the parent shows the most urgent hidden mark. With more than one server the rows group under each server: its name with a caret that folds it, and + for a new session there; one that can't be reached shows a warning by its name and Retry in place of +. Drag a row to reorder its family among its siblings."
       }
      ],
      "name": "Heading",
@@ -326,157 +606,61 @@
             {
              "id": "n1g",
              "name": "Sidebar",
-             "style": {
-              "align": "stretch",
-              "continuous": true,
-              "gap": 1,
-              "layout": "column",
-              "margin": 8,
-              "padding": [52, 8, 8, 8],
-              "radius": "$radius-lg",
-              "width": 248
-             },
              "children": [
               {
                "id": "n1h",
-               "children": [
-                {
-                 "id": "n1i",
-                 "children": [
-                  {
-                   "id": "n1j",
-                   "component": "MacToolbarItem",
-                   "name": "Sidebar",
-                   "props": {"glyph": "sidebar-simple"},
-                   "style": {"height": 32, "min_width": 36}
-                  },
-                  {
-                   "id": "n1k",
-                   "component": "MacToolbarItem",
-                   "name": "New tab",
-                   "props": {"glyph": "plus"},
-                   "style": {"height": 32, "min_width": 36}
-                  }
-                 ],
-                 "component": "MacToolbarGroup",
-                 "name": "Toggle",
-                 "style": {"height": 36}
-                }
-               ],
-               "name": "Sidebar actions",
-               "style": {"gap": 2, "layout": "row", "pin": {"right": 8, "top": 0}}
+               "component": "ChromeButton",
+               "name": "Toggle",
+               "props": {"glyph": "sidebar-simple"},
+               "style": {"pin": {"left": 90, "top": 13}}
               },
               {
-               "id": "n1l",
-               "children": [
-                {
-                 "id": "n1m",
-                 "name": "Mark",
-                 "children": [
-                  {"id": "n27v", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "component": "MacRow",
+               "id": "n1i",
+               "component": "ChromeButton",
+               "name": "New tab",
+               "props": {"glyph": "plus"},
+               "style": {"pin": {"left": 206, "top": 13}}
+              },
+              {
+               "id": "n1j",
+               "component": "SidebarRow",
                "name": "S1",
-               "props": {"label": "Document the OKLCH helper", "state": "selected"}
-              },
-              {
-               "id": "n1n",
-               "children": [
-                {"id": "n1o", "component": "MacRow", "name": "C1", "props": {"label": "Try OKLab before OKLCH"}}
-               ],
-               "name": "Family",
-               "style": {
-                "align": "stretch",
-                "gap": 1,
-                "layout": "column",
-                "margin": [0, 0, 0, 12],
-                "padding": [0, 0, 0, 0]
+               "props": {
+                "family": "open",
+                "label": "Document the OKLCH helper",
+                "mark": "working",
+                "state": "selected"
                }
               },
               {
-               "id": "n1p",
-               "children": [
-                {
-                 "id": "n1q",
-                 "name": "Mark",
-                 "children": [
-                  {"id": "n27w", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "component": "MacRow",
+               "id": "n1k",
+               "component": "SidebarRow",
+               "name": "C1",
+               "props": {"depth": "1", "label": "Try OKLab before OKLCH"}
+              },
+              {
+               "id": "n1l",
+               "component": "SidebarRow",
                "name": "S2",
-               "props": {"label": "Pick a refresh focus"}
+               "props": {"label": "Pick a refresh focus", "mark": "asking"}
               },
-              {"id": "n1r", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
-              {"id": "n1s", "component": "MacRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
+              {"id": "n1m", "component": "SidebarRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+              {"id": "n1n", "component": "SidebarRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
               {
-               "id": "n1u",
-               "children": [
-                {
-                 "id": "n1v",
-                 "name": "Rolled up",
-                 "children": [
-                  {
-                   "id": "n28h",
-                   "icon": "caret-right",
-                   "name": "Folded",
-                   "style": {"color": "$color-text-muted", "size": 11}
-                  },
-                  {
-                   "id": "n28i",
-                   "children": [
-                    {"id": "n28j", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}}
-                   ],
-                   "name": "Mark",
-                   "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                  }
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "gap": 4, "layout": "row"}
-                }
-               ],
-               "component": "MacRow",
+               "id": "n1o",
+               "component": "SidebarRow",
                "name": "S5",
-               "props": {"label": "Release notes for 0.9"}
+               "props": {"family": "folded", "label": "Release notes for 0.9", "mark": "working"}
               },
-              {"id": "n1z", "component": "MacRow", "name": "S6", "props": {"label": "Audit the plugin RPC errors"}},
+              {"id": "n1p", "component": "SidebarRow", "name": "S6", "props": {"label": "Audit the plugin RPC errors"}},
               {
-               "id": "n1hz",
-               "children": [
-                {
-                 "id": "n1i0",
-                 "children": [
-                  {
-                   "id": "n1i1",
-                   "component": "MacToolbarItem",
-                   "name": "Side",
-                   "props": {"glyph": "sidebar-simple", "state": "on"},
-                   "style": {"height": 28, "min_width": 32}
-                  },
-                  {
-                   "id": "n1i2",
-                   "component": "MacToolbarItem",
-                   "name": "Top",
-                   "props": {"glyph": "browser"},
-                   "style": {"height": 28, "min_width": 32}
-                  }
-                 ],
-                 "component": "MacToolbarGroup",
-                 "name": "Placement",
-                 "style": {"height": 32}
-                }
-               ],
-               "name": "Footer",
-               "style": {"justify": "end", "layout": "row", "pin": {"bottom": 6, "left": 8, "right": 4}}
+               "id": "n1q",
+               "component": "PlacementToggle",
+               "name": "Placement",
+               "style": {"pin": {"bottom": 13, "right": 12}}
               }
-             ]
+             ],
+             "style": {"align": "stretch", "gap": 2, "layout": "column", "padding": [52, 8, 10, 8], "width": 248}
             },
             {
              "id": "n20",
@@ -644,179 +828,62 @@
             {
              "id": "n5f",
              "name": "Sidebar",
-             "style": {
-              "align": "stretch",
-              "continuous": true,
-              "gap": 1,
-              "layout": "column",
-              "margin": 8,
-              "padding": [52, 8, 8, 8],
-              "radius": "$radius-lg",
-              "width": 248
-             },
              "children": [
               {
-               "id": "n6f",
-               "children": [
-                {
-                 "id": "n6g",
-                 "children": [
-                  {
-                   "id": "n6h",
-                   "component": "MacToolbarItem",
-                   "name": "Sidebar",
-                   "props": {"glyph": "sidebar-simple"},
-                   "style": {"height": 32, "min_width": 36}
-                  }
-                 ],
-                 "component": "MacToolbarGroup",
-                 "name": "Toggle",
-                 "style": {"height": 36}
-                }
-               ],
-               "name": "Sidebar actions",
-               "style": {"gap": 2, "layout": "row", "pin": {"right": 8, "top": 0}}
+               "id": "n1r",
+               "component": "ChromeButton",
+               "name": "Toggle",
+               "props": {"glyph": "sidebar-simple"},
+               "style": {"pin": {"left": 90, "top": 13}}
               },
+              {"id": "n1s", "component": "SidebarServer", "name": "Head This Mac", "props": {"name": "This Mac"}},
               {
-               "id": "n6i",
-               "name": "Head This Mac",
-               "children": [
-                {
-                 "id": "n292",
-                 "name": "Name",
-                 "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
-                 "text": "This Mac"
-                },
-                {"id": "n293", "name": "Spacer", "style": {"grow": 1, "height": 1}},
-                {
-                 "id": "n294",
-                 "children": [
-                  {"id": "n295", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted", "size": 13}}
-                 ],
-                 "name": "New",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                },
-                {
-                 "id": "n296",
-                 "children": [],
-                 "name": "Mark",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [6, 10, 4, 10]}
-              },
-              {
-               "id": "n6m",
-               "children": [
-                {
-                 "id": "n6n",
-                 "name": "Mark",
-                 "children": [
-                  {"id": "n27x", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "component": "MacRow",
+               "id": "n1t",
+               "component": "SidebarRow",
                "name": "S1",
-               "props": {"label": "Document the OKLCH helper", "state": "selected"}
+               "props": {"label": "Document the OKLCH helper", "mark": "working", "state": "selected"}
               },
               {
-               "id": "n6o",
-               "children": [
-                {
-                 "id": "n6p",
-                 "name": "Mark",
-                 "children": [
-                  {"id": "n27y", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "component": "MacRow",
+               "id": "n1u",
+               "component": "SidebarRow",
                "name": "S2",
-               "props": {"label": "Pick a refresh focus"}
+               "props": {"label": "Pick a refresh focus", "mark": "asking"}
               },
-              {"id": "n6q", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+              {"id": "n1v", "component": "SidebarRow", "name": "S3", "props": {"label": "Vet the theme package"}},
               {
-               "id": "n6r",
+               "id": "n1w",
+               "component": "SidebarServer",
                "name": "Head ranger",
-               "children": [
-                {
-                 "id": "n297",
-                 "name": "Name",
-                 "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
-                 "text": "ranger"
-                },
-                {
-                 "id": "n298",
-                 "icon": "caret-right",
-                 "name": "Folded",
-                 "style": {"color": "$color-text-muted", "size": 10}
-                },
-                {"id": "n299", "name": "Spacer", "style": {"grow": 1, "height": 1}},
-                {
-                 "id": "n29a",
-                 "children": [
-                  {"id": "n29b", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted", "size": 13}}
-                 ],
-                 "name": "New",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                },
-                {
-                 "id": "n29c",
-                 "children": [
-                  {
-                   "id": "n29d",
-                   "component": "MacBadge",
-                   "name": "Hidden asks",
-                   "props": {"label": "?", "variant": "warn"}
-                  }
-                 ],
-                 "name": "Mark",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [14, 10, 4, 10]}
+               "props": {"folded": "yes", "mark": "asking", "name": "ranger"},
+               "style": {"margin": [10, 0, 0, 0]}
               },
               {
-               "id": "n6x",
+               "id": "n1x",
+               "component": "SidebarServer",
                "name": "Head studio",
-               "children": [
-                {
-                 "id": "n2a4",
-                 "name": "Name",
-                 "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
-                 "text": "studio"
-                },
-                {"id": "n2a5", "icon": "warning", "name": "Trouble", "style": {"color": "$color-warn", "size": 12}},
-                {"id": "n2a6", "name": "Spacer", "style": {"grow": 1, "height": 1}},
-                {
-                 "id": "n2a7",
-                 "name": "Retry",
-                 "style": {"color": "$color-accent", "size": "$text-xs", "weight": 600},
-                 "text": "Retry"
-                }
-               ],
-               "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [14, 10, 4, 10]}
+               "props": {"name": "studio", "reach": "lost"},
+               "style": {"margin": [10, 0, 0, 0]}
               },
               {
-               "id": "n74",
-               "component": "MacRow",
+               "id": "n1z",
+               "component": "SidebarRow",
                "name": "S4",
-               "parts": {"Label": {"color": "$color-text-muted"}},
-               "props": {"label": "Profile the cold start"}
+               "props": {"enabled": "no", "label": "Profile the cold start"}
               },
               {
-               "id": "n75",
-               "component": "MacRow",
+               "id": "n2y",
+               "component": "SidebarRow",
                "name": "S5",
-               "parts": {"Label": {"color": "$color-text-muted"}},
-               "props": {"label": "Bisect the flaky UI test"}
+               "props": {"enabled": "no", "label": "Bisect the flaky UI test"}
+              },
+              {
+               "id": "n31",
+               "component": "PlacementToggle",
+               "name": "Placement",
+               "style": {"pin": {"bottom": 13, "right": 12}}
               }
-             ]
+             ],
+             "style": {"align": "stretch", "gap": 2, "layout": "column", "padding": [52, 8, 10, 8], "width": 248}
             },
             {
              "id": "n5y",
@@ -984,153 +1051,68 @@
             {
              "id": "n4b",
              "name": "Sidebar",
-             "style": {
-              "align": "stretch",
-              "continuous": true,
-              "gap": 1,
-              "layout": "column",
-              "margin": 8,
-              "padding": [52, 8, 8, 8],
-              "radius": "$radius-lg",
-              "width": 248
-             },
              "children": [
               {
-               "id": "n4c",
-               "children": [
-                {
-                 "id": "n4d",
-                 "children": [
-                  {
-                   "id": "n4e",
-                   "component": "MacToolbarItem",
-                   "name": "Sidebar",
-                   "props": {"glyph": "sidebar-simple"},
-                   "style": {"height": 32, "min_width": 36}
-                  },
-                  {
-                   "id": "n4f",
-                   "component": "MacToolbarItem",
-                   "name": "New tab",
-                   "props": {"glyph": "plus"},
-                   "style": {"height": 32, "min_width": 36}
-                  }
-                 ],
-                 "component": "MacToolbarGroup",
-                 "name": "Toggle",
-                 "style": {"height": 36}
-                }
-               ],
-               "name": "Sidebar actions",
-               "style": {"gap": 2, "layout": "row", "pin": {"right": 8, "top": 0}}
+               "id": "n32",
+               "component": "ChromeButton",
+               "name": "Toggle",
+               "props": {"glyph": "sidebar-simple"},
+               "style": {"pin": {"left": 90, "top": 13}}
               },
               {
-               "id": "n4g",
-               "children": [
-                {
-                 "id": "n4h",
-                 "name": "Mark",
-                 "children": [
-                  {"id": "n27z", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "component": "MacRow",
+               "id": "n4c",
+               "component": "ChromeButton",
+               "name": "New tab",
+               "props": {"glyph": "plus"},
+               "style": {"pin": {"left": 206, "top": 13}}
+              },
+              {
+               "id": "n4d",
+               "component": "SidebarRow",
                "name": "S1",
-               "props": {"label": "Document the OKLCH helper", "state": "selected"},
+               "props": {
+                "family": "open",
+                "label": "Document the OKLCH helper",
+                "mark": "working",
+                "state": "selected"
+               },
                "style": {"opacity": 0.4}
               },
               {
-               "id": "n4i",
-               "children": [
-                {"id": "n4j", "component": "MacRow", "name": "C1", "props": {"label": "Try OKLab before OKLCH"}}
-               ],
-               "name": "Family",
-               "style": {
-                "align": "stretch",
-                "gap": 1,
-                "layout": "column",
-                "margin": [0, 0, 0, 12],
-                "padding": [0, 0, 0, 0],
-                "opacity": 0.4
-               }
+               "id": "n4e",
+               "component": "SidebarRow",
+               "name": "C1",
+               "props": {"depth": "1", "label": "Try OKLab before OKLCH"},
+               "style": {"opacity": 0.4}
               },
+              {
+               "id": "n4f",
+               "component": "SidebarRow",
+               "name": "S2",
+               "props": {"label": "Pick a refresh focus", "mark": "asking"}
+              },
+              {"id": "n4g", "component": "SidebarRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+              {"id": "n4h", "component": "SidebarRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
+              {
+               "id": "n4i",
+               "component": "SidebarRow",
+               "name": "S5",
+               "props": {"family": "folded", "label": "Release notes for 0.9", "mark": "working"}
+              },
+              {"id": "n4j", "component": "SidebarRow", "name": "S6", "props": {"label": "Audit the plugin RPC errors"}},
               {
                "id": "n4k",
-               "children": [
-                {
-                 "id": "n4l",
-                 "name": "Mark",
-                 "children": [
-                  {"id": "n280", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "component": "MacRow",
-               "name": "S2",
-               "props": {"label": "Pick a refresh focus"}
-              },
-              {"id": "n4m", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
-              {"id": "n4n", "component": "MacRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
-              {
-               "id": "n76",
-               "children": [
-                {
-                 "id": "n77",
-                 "name": "Dot",
-                 "style": {
-                  "border": {"color": "$color-accent", "width": 2},
-                  "fill": "$color-surface",
-                  "height": 8,
-                  "radius": "$radius-full",
-                  "width": 8
-                 }
-                },
-                {
-                 "id": "n78",
-                 "name": "Line",
-                 "style": {"fill": "$color-accent", "grow": 1, "height": 2, "radius": "$radius-full"}
-                }
-               ],
                "name": "Drop line",
-               "style": {"align": "center", "height": 8, "layout": "row", "margin": [-4, 4, -4, 4]}
+               "style": {"fill": "$color-accent", "height": 2, "pin": {"left": 8, "right": 8, "top": 210}, "radius": 1}
               },
               {
-               "id": "n4p",
-               "children": [
-                {
-                 "id": "n4q",
-                 "name": "Rolled up",
-                 "children": [
-                  {
-                   "id": "n28k",
-                   "icon": "caret-right",
-                   "name": "Folded",
-                   "style": {"color": "$color-text-muted", "size": 11}
-                  },
-                  {
-                   "id": "n28l",
-                   "children": [
-                    {"id": "n28m", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}}
-                   ],
-                   "name": "Mark",
-                   "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                  }
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "gap": 4, "layout": "row"}
-                }
-               ],
-               "component": "MacRow",
-               "name": "S5",
-               "props": {"label": "Release notes for 0.9"}
-              },
-              {"id": "n4t", "component": "MacRow", "name": "S6", "props": {"label": "Audit the plugin RPC errors"}}
-             ]
+               "id": "n4l",
+               "component": "PlacementToggle",
+               "name": "Placement",
+               "style": {"pin": {"bottom": 13, "right": 12}}
+              }
+             ],
+             "style": {"align": "stretch", "gap": 2, "layout": "column", "padding": [52, 8, 10, 8], "width": 248}
             },
             {
              "id": "n4u",
@@ -1299,135 +1281,67 @@
            "children": [
             {
              "id": "n2l",
+             "name": "Sidebar",
              "children": [
               {
-               "id": "n2m",
-               "children": [
-                {
-                 "id": "n2n",
-                 "children": [
-                  {
-                   "id": "n2o",
-                   "component": "MacToolbarItem",
-                   "name": "Sidebar",
-                   "props": {"glyph": "sidebar-simple"},
-                   "style": {"height": 32, "min_width": 36}
-                  },
-                  {
-                   "id": "n2p",
-                   "component": "MacToolbarItem",
-                   "name": "New tab",
-                   "props": {"glyph": "plus"},
-                   "style": {"height": 32, "min_width": 36}
-                  }
-                 ],
-                 "component": "MacToolbarGroup",
-                 "name": "Toggle",
-                 "style": {"height": 36}
-                }
-               ],
-               "name": "Sidebar actions",
-               "style": {"gap": 2, "layout": "row", "pin": {"right": 8, "top": 0}}
+               "id": "n4m",
+               "component": "ChromeButton",
+               "name": "Toggle",
+               "props": {"glyph": "sidebar-simple"},
+               "style": {"pin": {"left": 90, "top": 13}}
               },
               {
-               "id": "n2q",
-               "children": [
-                {
-                 "id": "n2r",
-                 "name": "Mark",
-                 "children": [
-                  {"id": "n281", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "component": "MacRow",
+               "id": "n4n",
+               "component": "ChromeButton",
+               "name": "New tab",
+               "props": {"glyph": "plus"},
+               "style": {"pin": {"left": 206, "top": 13}}
+              },
+              {
+               "id": "n4o",
+               "component": "SidebarRow",
                "name": "S1",
-               "props": {"label": "Document the OKLCH helper", "state": "selected"}
-              },
-              {
-               "id": "n2s",
-               "children": [
-                {"id": "n2t", "component": "MacRow", "name": "C1", "props": {"label": "Try OKLab before OKLCH"}}
-               ],
-               "name": "Family",
-               "style": {
-                "align": "stretch",
-                "gap": 1,
-                "layout": "column",
-                "margin": [0, 0, 0, 12],
-                "padding": [0, 0, 0, 0]
+               "props": {
+                "family": "open",
+                "label": "Document the OKLCH helper",
+                "mark": "working",
+                "state": "selected"
                }
               },
               {
-               "id": "n2u",
-               "children": [
-                {
-                 "id": "n2v",
-                 "name": "Mark",
-                 "children": [
-                  {"id": "n282", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "component": "MacRow",
+               "id": "n4p",
+               "component": "SidebarRow",
+               "name": "C1",
+               "props": {"depth": "1", "label": "Try OKLab before OKLCH"}
+              },
+              {
+               "id": "n4q",
+               "component": "SidebarRow",
                "name": "S2",
-               "props": {"label": "Pick a refresh focus"}
+               "props": {"label": "Pick a refresh focus", "mark": "asking"}
               },
               {
-               "id": "n2w",
-               "component": "MacRow",
+               "id": "n4r",
+               "component": "SidebarRow",
                "name": "S3",
-               "props": {"label": "Vet the theme package"},
-               "style": {"border": {"color": "$color-accent", "width": 2}}
+               "props": {"label": "Vet the theme package", "state": "hover"}
               },
-              {"id": "n2x", "component": "MacRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
+              {"id": "n4s", "component": "SidebarRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
               {
-               "id": "n2z",
-               "children": [
-                {
-                 "id": "n30",
-                 "name": "Rolled up",
-                 "children": [
-                  {
-                   "id": "n28n",
-                   "icon": "caret-right",
-                   "name": "Folded",
-                   "style": {"color": "$color-text-muted", "size": 11}
-                  },
-                  {
-                   "id": "n28o",
-                   "children": [
-                    {"id": "n28p", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}}
-                   ],
-                   "name": "Mark",
-                   "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                  }
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "gap": 4, "layout": "row"}
-                }
-               ],
-               "component": "MacRow",
+               "id": "n4t",
+               "component": "SidebarRow",
                "name": "S5",
-               "props": {"label": "Release notes for 0.9"}
+               "props": {"family": "folded", "label": "Release notes for 0.9", "mark": "working"}
               },
-              {"id": "n33", "component": "MacRow", "name": "S6", "props": {"label": "Audit the plugin RPC errors"}}
+              {"id": "n5g", "component": "SidebarRow", "name": "S6", "props": {"label": "Audit the plugin RPC errors"}},
+              {
+               "id": "n5h",
+               "component": "PlacementToggle",
+               "name": "Placement",
+               "style": {"pin": {"bottom": 13, "right": 12}}
+              }
              ],
-             "name": "Sidebar",
-             "style": {
-              "align": "stretch",
-              "continuous": true,
-              "gap": 1,
-              "layout": "column",
-              "margin": 8,
-              "padding": [52, 8, 8, 8],
-              "radius": "$radius-lg",
-              "width": 248
-             }
+             "style": {"align": "stretch", "gap": 2, "layout": "column", "padding": [52, 8, 10, 8], "width": 248}
             },
             {
              "id": "n34",
@@ -1638,7 +1552,7 @@
        "id": "n7i",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "⌘T or + opens a New tab: the launcher. Its row sits at the top of its server's group in the sidebar. It lists that server's sessions, active first and then recent, with a search over titles and folders; ↑↓ move the highlight and ↩ opens it in this tab. New session opens the form over the window: server, folder, an optional name, model and thinking, and whether the session is temporary. On this Mac the folder is chosen with Choose…; on another machine it's typed as a path there. Create opens the session in the tab that asked for it."
+       "text": "⌘T opens a New session tab: the launcher. With one server, + at the sidebar's top right does too; grouped, each server's + opens it on that server with the form showing. Its row sits at the top of its server's group in the sidebar. It lists that server's sessions, active first and then recent, with a search over titles and folders; ↑↓ move the highlight and ↩ opens it in this tab. New session opens the form over the window: server, folder, an optional name, model and thinking, and whether the session is temporary. On this Mac the folder is chosen with Choose…; on another machine it's typed as a path there. Create opens the session in the tab that asked for it."
       }
      ],
      "name": "Heading",
@@ -1667,152 +1581,50 @@
             {
              "id": "n7p",
              "name": "Sidebar",
-             "style": {
-              "align": "stretch",
-              "continuous": true,
-              "gap": 1,
-              "layout": "column",
-              "margin": 8,
-              "padding": [52, 8, 8, 8],
-              "radius": "$radius-lg",
-              "width": 248
-             },
              "children": [
               {
-               "id": "n7q",
-               "children": [
-                {
-                 "id": "n7r",
-                 "children": [
-                  {
-                   "id": "n7s",
-                   "component": "MacToolbarItem",
-                   "name": "Sidebar",
-                   "props": {"glyph": "sidebar-simple"},
-                   "style": {"height": 32, "min_width": 36}
-                  },
-                  {
-                   "id": "n7v",
-                   "component": "MacToolbarItem",
-                   "name": "New tab",
-                   "props": {"glyph": "plus"},
-                   "style": {"height": 32, "min_width": 36}
-                  }
-                 ],
-                 "component": "MacToolbarGroup",
-                 "name": "Toggle",
-                 "style": {"height": 36}
-                }
-               ],
-               "name": "Sidebar actions",
-               "style": {"gap": 2, "layout": "row", "pin": {"right": 8, "top": 0}}
+               "id": "n5i",
+               "component": "ChromeButton",
+               "name": "Toggle",
+               "props": {"glyph": "sidebar-simple"},
+               "style": {"pin": {"left": 90, "top": 13}}
               },
+              {"id": "n5j", "component": "SidebarServer", "name": "Head This Mac", "props": {"name": "This Mac"}},
               {
-               "id": "n2aw",
-               "children": [
-                {
-                 "id": "n2ax",
-                 "name": "Name",
-                 "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
-                 "text": "This Mac"
-                },
-                {"id": "n2ay", "name": "Spacer", "style": {"grow": 1, "height": 1}},
-                {
-                 "id": "n2az",
-                 "children": [
-                  {"id": "n2b0", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted", "size": 13}}
-                 ],
-                 "name": "New",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                },
-                {
-                 "id": "n2b1",
-                 "children": [],
-                 "name": "Mark",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "name": "Head This Mac",
-               "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [6, 10, 4, 10]}
-              },
-              {
-               "id": "n82",
-               "component": "MacRow",
+               "id": "n5k",
+               "component": "SidebarRow",
                "name": "Launcher",
-               "props": {"label": "New tab", "state": "selected"},
-               "style": {"margin": [0, 0, 0, 0]}
+               "props": {"label": "New session", "state": "selected"}
               },
               {
-               "id": "n7w",
-               "children": [
-                {
-                 "id": "n7x",
-                 "name": "Mark",
-                 "children": [
-                  {"id": "n283", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "component": "MacRow",
+               "id": "n5l",
+               "component": "SidebarRow",
                "name": "S1",
-               "props": {"label": "Document the OKLCH helper"}
+               "props": {"label": "Document the OKLCH helper", "mark": "working"}
               },
               {
-               "id": "n7y",
-               "children": [
-                {
-                 "id": "n7z",
-                 "name": "Mark",
-                 "children": [
-                  {"id": "n284", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "component": "MacRow",
+               "id": "n5m",
+               "component": "SidebarRow",
                "name": "S2",
-               "props": {"label": "Pick a refresh focus"}
+               "props": {"label": "Pick a refresh focus", "mark": "asking"}
               },
-              {"id": "n80", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
-              {"id": "n81", "component": "MacRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
+              {"id": "n5n", "component": "SidebarRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+              {"id": "n5o", "component": "SidebarRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
               {
-               "id": "n2ac",
-               "children": [
-                {
-                 "id": "n2ad",
-                 "name": "Name",
-                 "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
-                 "text": "ranger"
-                },
-                {
-                 "id": "n2ae",
-                 "icon": "caret-right",
-                 "name": "Folded",
-                 "style": {"color": "$color-text-muted", "size": 10}
-                },
-                {"id": "n2af", "name": "Spacer", "style": {"grow": 1, "height": 1}},
-                {
-                 "id": "n2ag",
-                 "children": [
-                  {"id": "n2ah", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted", "size": 13}}
-                 ],
-                 "name": "New",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                },
-                {
-                 "id": "n2ai",
-                 "children": [],
-                 "name": "Mark",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
+               "id": "n5p",
+               "component": "SidebarServer",
                "name": "Head ranger",
-               "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [14, 10, 4, 10]}
+               "props": {"folded": "yes", "name": "ranger"},
+               "style": {"margin": [10, 0, 0, 0]}
+              },
+              {
+               "id": "n5q",
+               "component": "PlacementToggle",
+               "name": "Placement",
+               "style": {"pin": {"bottom": 13, "right": 12}}
               }
-             ]
+             ],
+             "style": {"align": "stretch", "gap": 2, "layout": "column", "padding": [52, 8, 10, 8], "width": 248}
             },
             {
              "id": "n85",
@@ -1833,7 +1645,7 @@
                     "truncate": "end",
                     "weight": 700
                    },
-                   "text": "New tab"
+                   "text": "New session"
                   }
                  ],
                  "fills": "leading",
@@ -1896,7 +1708,25 @@
                         {
                          "id": "na4",
                          "children": [
-                          {"id": "nac", "component": "MacSpinner", "name": "Mark", "props": {"size": "small"}},
+                          {
+                           "id": "nac",
+                           "name": "Mark box",
+                           "children": [
+                            {
+                             "id": "n6h",
+                             "icon": "spinner-arc",
+                             "name": "Working",
+                             "style": {"color": "$color-accent", "size": 12}
+                            }
+                           ],
+                           "style": {
+                            "align": "center",
+                            "height": 14,
+                            "justify": "center",
+                            "layout": "row",
+                            "width": 14
+                           }
+                          },
                           {
                            "id": "nad",
                            "name": "Title",
@@ -1937,16 +1767,22 @@
                          "children": [
                           {
                            "id": "nah",
+                           "name": "Mark box",
                            "children": [
                             {
-                             "id": "nai",
-                             "component": "MacBadge",
-                             "name": "Mark",
-                             "props": {"label": "?", "variant": "warn"}
+                             "id": "n6i",
+                             "icon": "question-mark",
+                             "name": "Asking",
+                             "style": {"color": "$color-warn-text", "size": 12}
                             }
                            ],
-                           "name": "Mark box",
-                           "style": {"justify": "center", "layout": "row", "width": 14}
+                           "style": {
+                            "align": "center",
+                            "height": 14,
+                            "justify": "center",
+                            "layout": "row",
+                            "width": 14
+                           }
                           },
                           {
                            "id": "naj",
@@ -2243,152 +2079,50 @@
             {
              "id": "ngo",
              "name": "Sidebar",
-             "style": {
-              "align": "stretch",
-              "continuous": true,
-              "gap": 1,
-              "layout": "column",
-              "margin": 8,
-              "padding": [52, 8, 8, 8],
-              "radius": "$radius-lg",
-              "width": 248
-             },
              "children": [
               {
-               "id": "nhg",
-               "children": [
-                {
-                 "id": "nif",
-                 "children": [
-                  {
-                   "id": "njf",
-                   "component": "MacToolbarItem",
-                   "name": "Sidebar",
-                   "props": {"glyph": "sidebar-simple"},
-                   "style": {"height": 32, "min_width": 36}
-                  },
-                  {
-                   "id": "njg",
-                   "component": "MacToolbarItem",
-                   "name": "New tab",
-                   "props": {"glyph": "plus"},
-                   "style": {"height": 32, "min_width": 36}
-                  }
-                 ],
-                 "component": "MacToolbarGroup",
-                 "name": "Toggle",
-                 "style": {"height": 36}
-                }
-               ],
-               "name": "Sidebar actions",
-               "style": {"gap": 2, "layout": "row", "pin": {"right": 8, "top": 0}}
+               "id": "n5r",
+               "component": "ChromeButton",
+               "name": "Toggle",
+               "props": {"glyph": "sidebar-simple"},
+               "style": {"pin": {"left": 90, "top": 13}}
               },
+              {"id": "n5s", "component": "SidebarServer", "name": "Head This Mac", "props": {"name": "This Mac"}},
               {
-               "id": "n2aq",
-               "children": [
-                {
-                 "id": "n2ar",
-                 "name": "Name",
-                 "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
-                 "text": "This Mac"
-                },
-                {"id": "n2as", "name": "Spacer", "style": {"grow": 1, "height": 1}},
-                {
-                 "id": "n2at",
-                 "children": [
-                  {"id": "n2au", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted", "size": 13}}
-                 ],
-                 "name": "New",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                },
-                {
-                 "id": "n2av",
-                 "children": [],
-                 "name": "Mark",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "name": "Head This Mac",
-               "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [6, 10, 4, 10]}
-              },
-              {
-               "id": "nmg",
-               "component": "MacRow",
+               "id": "n5t",
+               "component": "SidebarRow",
                "name": "Launcher",
-               "props": {"label": "New tab", "state": "selected"},
-               "style": {"margin": [0, 0, 0, 0]}
+               "props": {"label": "New session", "state": "selected"}
               },
               {
-               "id": "njh",
-               "children": [
-                {
-                 "id": "nji",
-                 "name": "Mark",
-                 "children": [
-                  {"id": "n285", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "component": "MacRow",
+               "id": "n5u",
+               "component": "SidebarRow",
                "name": "S1",
-               "props": {"label": "Document the OKLCH helper"}
+               "props": {"label": "Document the OKLCH helper", "mark": "working"}
               },
               {
-               "id": "njw",
-               "children": [
-                {
-                 "id": "njx",
-                 "name": "Mark",
-                 "children": [
-                  {"id": "n286", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "component": "MacRow",
+               "id": "n5v",
+               "component": "SidebarRow",
                "name": "S2",
-               "props": {"label": "Pick a refresh focus"}
+               "props": {"label": "Pick a refresh focus", "mark": "asking"}
               },
-              {"id": "njz", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
-              {"id": "nmf", "component": "MacRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
+              {"id": "n5w", "component": "SidebarRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+              {"id": "n5x", "component": "SidebarRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
               {
-               "id": "n2aj",
-               "children": [
-                {
-                 "id": "n2ak",
-                 "name": "Name",
-                 "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
-                 "text": "ranger"
-                },
-                {
-                 "id": "n2al",
-                 "icon": "caret-right",
-                 "name": "Folded",
-                 "style": {"color": "$color-text-muted", "size": 10}
-                },
-                {"id": "n2am", "name": "Spacer", "style": {"grow": 1, "height": 1}},
-                {
-                 "id": "n2an",
-                 "children": [
-                  {"id": "n2ao", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted", "size": 13}}
-                 ],
-                 "name": "New",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                },
-                {
-                 "id": "n2ap",
-                 "children": [],
-                 "name": "Mark",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
+               "id": "n6f",
+               "component": "SidebarServer",
                "name": "Head ranger",
-               "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [14, 10, 4, 10]}
+               "props": {"folded": "yes", "name": "ranger"},
+               "style": {"margin": [10, 0, 0, 0]}
+              },
+              {
+               "id": "n6g",
+               "component": "PlacementToggle",
+               "name": "Placement",
+               "style": {"pin": {"bottom": 13, "right": 12}}
               }
-             ]
+             ],
+             "style": {"align": "stretch", "gap": 2, "layout": "column", "padding": [52, 8, 10, 8], "width": 248}
             },
             {
              "id": "nmh",
@@ -2409,7 +2143,7 @@
                     "truncate": "end",
                     "weight": 700
                    },
-                   "text": "New tab"
+                   "text": "New session"
                   }
                  ],
                  "fills": "leading",
@@ -2472,7 +2206,25 @@
                         {
                          "id": "nmv",
                          "children": [
-                          {"id": "nmw", "component": "MacSpinner", "name": "Mark", "props": {"size": "small"}},
+                          {
+                           "id": "nmw",
+                           "name": "Mark box",
+                           "children": [
+                            {
+                             "id": "n6j",
+                             "icon": "spinner-arc",
+                             "name": "Working",
+                             "style": {"color": "$color-accent", "size": 12}
+                            }
+                           ],
+                           "style": {
+                            "align": "center",
+                            "height": 14,
+                            "justify": "center",
+                            "layout": "row",
+                            "width": 14
+                           }
+                          },
                           {
                            "id": "nmx",
                            "name": "Title",
@@ -2513,16 +2265,22 @@
                          "children": [
                           {
                            "id": "nn1",
+                           "name": "Mark box",
                            "children": [
                             {
-                             "id": "nn2",
-                             "component": "MacBadge",
-                             "name": "Mark",
-                             "props": {"label": "?", "variant": "warn"}
+                             "id": "n6k",
+                             "icon": "question-mark",
+                             "name": "Asking",
+                             "style": {"color": "$color-warn-text", "size": 12}
                             }
                            ],
-                           "name": "Mark box",
-                           "style": {"justify": "center", "layout": "row", "width": 14}
+                           "style": {
+                            "align": "center",
+                            "height": 14,
+                            "justify": "center",
+                            "layout": "row",
+                            "width": 14
+                           }
                           },
                           {
                            "id": "nn3",
@@ -3555,129 +3313,62 @@
            "children": [
             {
              "id": "ntj",
+             "name": "Sidebar",
              "children": [
               {
-               "id": "ntk",
-               "children": [
-                {
-                 "id": "ntl",
-                 "children": [
-                  {
-                   "id": "ntm",
-                   "component": "MacToolbarItem",
-                   "name": "Sidebar",
-                   "props": {"glyph": "sidebar-simple"},
-                   "style": {"height": 32, "min_width": 36}
-                  },
-                  {
-                   "id": "ntn",
-                   "component": "MacToolbarItem",
-                   "name": "New tab",
-                   "props": {"glyph": "plus"},
-                   "style": {"height": 32, "min_width": 36}
-                  }
-                 ],
-                 "component": "MacToolbarGroup",
-                 "name": "Toggle",
-                 "style": {"height": 36}
-                }
-               ],
-               "name": "Sidebar actions",
-               "style": {"gap": 2, "layout": "row", "pin": {"right": 8, "top": 0}}
+               "id": "n6l",
+               "component": "ChromeButton",
+               "name": "Toggle",
+               "props": {"glyph": "sidebar-simple"},
+               "style": {"pin": {"left": 90, "top": 13}}
               },
               {
-               "id": "nto",
-               "children": [
-                {
-                 "id": "ntp",
-                 "name": "Mark",
-                 "children": [
-                  {"id": "n287", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "component": "MacRow",
+               "id": "n6m",
+               "component": "ChromeButton",
+               "name": "New tab",
+               "props": {"glyph": "plus"},
+               "style": {"pin": {"left": 206, "top": 13}}
+              },
+              {
+               "id": "n6n",
+               "component": "SidebarRow",
                "name": "S1",
-               "props": {"label": "Document the OKLCH helper", "state": "selected"}
-              },
-              {
-               "id": "ntq",
-               "children": [
-                {"id": "ntr", "component": "MacRow", "name": "C1", "props": {"label": "Try OKLab before OKLCH"}}
-               ],
-               "name": "Family",
-               "style": {
-                "align": "stretch",
-                "gap": 1,
-                "layout": "column",
-                "margin": [0, 0, 0, 12],
-                "padding": [0, 0, 0, 0]
+               "props": {
+                "family": "open",
+                "label": "Document the OKLCH helper",
+                "mark": "working",
+                "state": "selected"
                }
               },
               {
-               "id": "nts",
-               "children": [
-                {
-                 "id": "ntt",
-                 "name": "Mark",
-                 "children": [
-                  {"id": "n288", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "component": "MacRow",
-               "name": "S2",
-               "props": {"label": "Pick a refresh focus"}
+               "id": "n6o",
+               "component": "SidebarRow",
+               "name": "C1",
+               "props": {"depth": "1", "label": "Try OKLab before OKLCH"}
               },
-              {"id": "ntu", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
-              {"id": "ntv", "component": "MacRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
               {
-               "id": "ntx",
-               "children": [
-                {
-                 "id": "nty",
-                 "name": "Rolled up",
-                 "children": [
-                  {
-                   "id": "n28q",
-                   "icon": "caret-right",
-                   "name": "Folded",
-                   "style": {"color": "$color-text-muted", "size": 11}
-                  },
-                  {
-                   "id": "n28r",
-                   "children": [
-                    {"id": "n28s", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}}
-                   ],
-                   "name": "Mark",
-                   "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                  }
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "gap": 4, "layout": "row"}
-                }
-               ],
-               "component": "MacRow",
-               "name": "S5",
-               "props": {"label": "Release notes for 0.9"}
+               "id": "n6p",
+               "component": "SidebarRow",
+               "name": "S2",
+               "props": {"label": "Pick a refresh focus", "mark": "asking"}
               },
-              {"id": "nu1", "component": "MacRow", "name": "S6", "props": {"label": "Audit the plugin RPC errors"}}
+              {"id": "n6q", "component": "SidebarRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+              {"id": "n6r", "component": "SidebarRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
+              {
+               "id": "n6s",
+               "component": "SidebarRow",
+               "name": "S5",
+               "props": {"family": "folded", "label": "Release notes for 0.9", "mark": "working"}
+              },
+              {"id": "n6t", "component": "SidebarRow", "name": "S6", "props": {"label": "Audit the plugin RPC errors"}},
+              {
+               "id": "n6u",
+               "component": "PlacementToggle",
+               "name": "Placement",
+               "style": {"pin": {"bottom": 13, "right": 12}}
+              }
              ],
-             "name": "Sidebar",
-             "style": {
-              "align": "stretch",
-              "continuous": true,
-              "gap": 1,
-              "layout": "column",
-              "margin": 8,
-              "padding": [52, 8, 8, 8],
-              "radius": "$radius-lg",
-              "width": 248
-             }
+             "style": {"align": "stretch", "gap": 2, "layout": "column", "padding": [52, 8, 10, 8], "width": 248}
             },
             {
              "id": "nu2",
@@ -3879,129 +3570,62 @@
            "children": [
             {
              "id": "n1a8",
+             "name": "Sidebar",
              "children": [
               {
-               "id": "n1a9",
-               "children": [
-                {
-                 "id": "n1aa",
-                 "children": [
-                  {
-                   "id": "n1ab",
-                   "component": "MacToolbarItem",
-                   "name": "Sidebar",
-                   "props": {"glyph": "sidebar-simple"},
-                   "style": {"height": 32, "min_width": 36}
-                  },
-                  {
-                   "id": "n1ac",
-                   "component": "MacToolbarItem",
-                   "name": "New tab",
-                   "props": {"glyph": "plus"},
-                   "style": {"height": 32, "min_width": 36}
-                  }
-                 ],
-                 "component": "MacToolbarGroup",
-                 "name": "Toggle",
-                 "style": {"height": 36}
-                }
-               ],
-               "name": "Sidebar actions",
-               "style": {"gap": 2, "layout": "row", "pin": {"right": 8, "top": 0}}
+               "id": "n6v",
+               "component": "ChromeButton",
+               "name": "Toggle",
+               "props": {"glyph": "sidebar-simple"},
+               "style": {"pin": {"left": 90, "top": 13}}
               },
               {
-               "id": "n1ad",
-               "children": [
-                {
-                 "id": "n1ae",
-                 "name": "Mark",
-                 "children": [
-                  {"id": "n289", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "component": "MacRow",
+               "id": "n6w",
+               "component": "ChromeButton",
+               "name": "New tab",
+               "props": {"glyph": "plus"},
+               "style": {"pin": {"left": 206, "top": 13}}
+              },
+              {
+               "id": "n6x",
+               "component": "SidebarRow",
                "name": "S1",
-               "props": {"label": "Document the OKLCH helper", "state": "selected"}
-              },
-              {
-               "id": "n1af",
-               "children": [
-                {"id": "n1ag", "component": "MacRow", "name": "C1", "props": {"label": "Try OKLab before OKLCH"}}
-               ],
-               "name": "Family",
-               "style": {
-                "align": "stretch",
-                "gap": 1,
-                "layout": "column",
-                "margin": [0, 0, 0, 12],
-                "padding": [0, 0, 0, 0]
+               "props": {
+                "family": "open",
+                "label": "Document the OKLCH helper",
+                "mark": "working",
+                "state": "selected"
                }
               },
               {
-               "id": "n1ah",
-               "children": [
-                {
-                 "id": "n1ai",
-                 "name": "Mark",
-                 "children": [
-                  {"id": "n28a", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "component": "MacRow",
-               "name": "S2",
-               "props": {"label": "Pick a refresh focus"}
+               "id": "n6y",
+               "component": "SidebarRow",
+               "name": "C1",
+               "props": {"depth": "1", "label": "Try OKLab before OKLCH"}
               },
-              {"id": "n1aj", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
-              {"id": "n1ak", "component": "MacRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
               {
-               "id": "n1am",
-               "children": [
-                {
-                 "id": "n1an",
-                 "name": "Rolled up",
-                 "children": [
-                  {
-                   "id": "n28t",
-                   "icon": "caret-right",
-                   "name": "Folded",
-                   "style": {"color": "$color-text-muted", "size": 11}
-                  },
-                  {
-                   "id": "n28u",
-                   "children": [
-                    {"id": "n28v", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}}
-                   ],
-                   "name": "Mark",
-                   "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                  }
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "gap": 4, "layout": "row"}
-                }
-               ],
-               "component": "MacRow",
-               "name": "S5",
-               "props": {"label": "Release notes for 0.9"}
+               "id": "n6z",
+               "component": "SidebarRow",
+               "name": "S2",
+               "props": {"label": "Pick a refresh focus", "mark": "asking"}
               },
-              {"id": "n1aq", "component": "MacRow", "name": "S6", "props": {"label": "Audit the plugin RPC errors"}}
+              {"id": "n70", "component": "SidebarRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+              {"id": "n71", "component": "SidebarRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
+              {
+               "id": "n72",
+               "component": "SidebarRow",
+               "name": "S5",
+               "props": {"family": "folded", "label": "Release notes for 0.9", "mark": "working"}
+              },
+              {"id": "n73", "component": "SidebarRow", "name": "S6", "props": {"label": "Audit the plugin RPC errors"}},
+              {
+               "id": "n74",
+               "component": "PlacementToggle",
+               "name": "Placement",
+               "style": {"pin": {"bottom": 13, "right": 12}}
+              }
              ],
-             "name": "Sidebar",
-             "style": {
-              "align": "stretch",
-              "continuous": true,
-              "gap": 1,
-              "layout": "column",
-              "margin": 8,
-              "padding": [52, 8, 8, 8],
-              "radius": "$radius-lg",
-              "width": 248
-             }
+             "style": {"align": "stretch", "gap": 2, "layout": "column", "padding": [52, 8, 10, 8], "width": 248}
             },
             {
              "id": "n1ar",
@@ -4268,129 +3892,62 @@
            "children": [
             {
              "id": "n194",
+             "name": "Sidebar",
              "children": [
               {
-               "id": "n195",
-               "children": [
-                {
-                 "id": "n196",
-                 "children": [
-                  {
-                   "id": "n197",
-                   "component": "MacToolbarItem",
-                   "name": "Sidebar",
-                   "props": {"glyph": "sidebar-simple"},
-                   "style": {"height": 32, "min_width": 36}
-                  },
-                  {
-                   "id": "n198",
-                   "component": "MacToolbarItem",
-                   "name": "New tab",
-                   "props": {"glyph": "plus"},
-                   "style": {"height": 32, "min_width": 36}
-                  }
-                 ],
-                 "component": "MacToolbarGroup",
-                 "name": "Toggle",
-                 "style": {"height": 36}
-                }
-               ],
-               "name": "Sidebar actions",
-               "style": {"gap": 2, "layout": "row", "pin": {"right": 8, "top": 0}}
+               "id": "n75",
+               "component": "ChromeButton",
+               "name": "Toggle",
+               "props": {"glyph": "sidebar-simple"},
+               "style": {"pin": {"left": 90, "top": 13}}
               },
               {
-               "id": "n199",
-               "children": [
-                {
-                 "id": "n19a",
-                 "name": "Mark",
-                 "children": [
-                  {"id": "n28b", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "component": "MacRow",
+               "id": "n76",
+               "component": "ChromeButton",
+               "name": "New tab",
+               "props": {"glyph": "plus"},
+               "style": {"pin": {"left": 206, "top": 13}}
+              },
+              {
+               "id": "n77",
+               "component": "SidebarRow",
                "name": "S1",
-               "props": {"label": "Document the OKLCH helper", "state": "selected"}
-              },
-              {
-               "id": "n19b",
-               "children": [
-                {"id": "n19c", "component": "MacRow", "name": "C1", "props": {"label": "Try OKLab before OKLCH"}}
-               ],
-               "name": "Family",
-               "style": {
-                "align": "stretch",
-                "gap": 1,
-                "layout": "column",
-                "margin": [0, 0, 0, 12],
-                "padding": [0, 0, 0, 0]
+               "props": {
+                "family": "open",
+                "label": "Document the OKLCH helper",
+                "mark": "working",
+                "state": "selected"
                }
               },
               {
-               "id": "n19d",
-               "children": [
-                {
-                 "id": "n19e",
-                 "name": "Mark",
-                 "children": [
-                  {"id": "n28c", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "component": "MacRow",
-               "name": "S2",
-               "props": {"label": "Pick a refresh focus"}
+               "id": "n78",
+               "component": "SidebarRow",
+               "name": "C1",
+               "props": {"depth": "1", "label": "Try OKLab before OKLCH"}
               },
-              {"id": "n19f", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
-              {"id": "n19g", "component": "MacRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
               {
-               "id": "n19i",
-               "children": [
-                {
-                 "id": "n19j",
-                 "name": "Rolled up",
-                 "children": [
-                  {
-                   "id": "n28w",
-                   "icon": "caret-right",
-                   "name": "Folded",
-                   "style": {"color": "$color-text-muted", "size": 11}
-                  },
-                  {
-                   "id": "n28x",
-                   "children": [
-                    {"id": "n28y", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}}
-                   ],
-                   "name": "Mark",
-                   "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                  }
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "gap": 4, "layout": "row"}
-                }
-               ],
-               "component": "MacRow",
-               "name": "S5",
-               "props": {"label": "Release notes for 0.9"}
+               "id": "n7q",
+               "component": "SidebarRow",
+               "name": "S2",
+               "props": {"label": "Pick a refresh focus", "mark": "asking"}
               },
-              {"id": "n19m", "component": "MacRow", "name": "S6", "props": {"label": "Audit the plugin RPC errors"}}
+              {"id": "n7r", "component": "SidebarRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+              {"id": "n7s", "component": "SidebarRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
+              {
+               "id": "n7v",
+               "component": "SidebarRow",
+               "name": "S5",
+               "props": {"family": "folded", "label": "Release notes for 0.9", "mark": "working"}
+              },
+              {"id": "n7w", "component": "SidebarRow", "name": "S6", "props": {"label": "Audit the plugin RPC errors"}},
+              {
+               "id": "n7x",
+               "component": "PlacementToggle",
+               "name": "Placement",
+               "style": {"pin": {"bottom": 13, "right": 12}}
+              }
              ],
-             "name": "Sidebar",
-             "style": {
-              "align": "stretch",
-              "continuous": true,
-              "gap": 1,
-              "layout": "column",
-              "margin": 8,
-              "padding": [52, 8, 8, 8],
-              "radius": "$radius-lg",
-              "width": 248
-             }
+             "style": {"align": "stretch", "gap": 2, "layout": "column", "padding": [52, 8, 10, 8], "width": 248}
             },
             {
              "id": "n19n",
@@ -4590,134 +4147,57 @@
            "children": [
             {
              "id": "n180",
+             "name": "Sidebar",
              "children": [
               {
-               "id": "n181",
-               "children": [
-                {
-                 "id": "n182",
-                 "children": [
-                  {
-                   "id": "n183",
-                   "component": "MacToolbarItem",
-                   "name": "Sidebar",
-                   "props": {"glyph": "sidebar-simple"},
-                   "style": {"height": 32, "min_width": 36}
-                  },
-                  {
-                   "id": "n184",
-                   "component": "MacToolbarItem",
-                   "name": "New tab",
-                   "props": {"glyph": "plus"},
-                   "style": {"height": 32, "min_width": 36}
-                  }
-                 ],
-                 "component": "MacToolbarGroup",
-                 "name": "Toggle",
-                 "style": {"height": 36}
-                }
-               ],
-               "name": "Sidebar actions",
-               "style": {"gap": 2, "layout": "row", "pin": {"right": 8, "top": 0}}
+               "id": "n7y",
+               "component": "ChromeButton",
+               "name": "Toggle",
+               "props": {"glyph": "sidebar-simple"},
+               "style": {"pin": {"left": 90, "top": 13}}
               },
               {
-               "id": "n185",
-               "component": "MacRow",
+               "id": "n7z",
+               "component": "ChromeButton",
+               "name": "New tab",
+               "props": {"glyph": "plus"},
+               "style": {"pin": {"left": 206, "top": 13}}
+              },
+              {
+               "id": "n80",
+               "component": "SidebarRow",
                "name": "S1",
-               "props": {"label": "Document the OKLCH helper", "state": "selected"}
+               "props": {"family": "open", "label": "Document the OKLCH helper", "state": "selected"}
               },
               {
-               "id": "n187",
-               "children": [
-                {
-                 "id": "n188",
-                 "component": "MacRow",
-                 "name": "C1",
-                 "props": {"label": "Try OKLab before OKLCH"},
-                 "children": [
-                  {
-                   "id": "n1c1",
-                   "name": "Mark",
-                   "children": [
-                    {"id": "n28d", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
-                   ],
-                   "fills": "trailing",
-                   "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                  }
-                 ]
-                }
-               ],
-               "name": "Family",
-               "style": {
-                "align": "stretch",
-                "gap": 1,
-                "layout": "column",
-                "margin": [0, 0, 0, 12],
-                "padding": [0, 0, 0, 0]
-               }
+               "id": "n81",
+               "component": "SidebarRow",
+               "name": "C1",
+               "props": {"depth": "1", "label": "Try OKLab before OKLCH", "mark": "working"}
               },
               {
-               "id": "n189",
-               "children": [
-                {
-                 "id": "n18a",
-                 "name": "Mark",
-                 "children": [
-                  {"id": "n28e", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                }
-               ],
-               "component": "MacRow",
+               "id": "n82",
+               "component": "SidebarRow",
                "name": "S2",
-               "props": {"label": "Pick a refresh focus"}
+               "props": {"label": "Pick a refresh focus", "mark": "asking"}
               },
-              {"id": "n18b", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
-              {"id": "n18c", "component": "MacRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
+              {"id": "nai", "component": "SidebarRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+              {"id": "nhg", "component": "SidebarRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
               {
-               "id": "n18e",
-               "children": [
-                {
-                 "id": "n18f",
-                 "name": "Rolled up",
-                 "children": [
-                  {
-                   "id": "n28z",
-                   "icon": "caret-right",
-                   "name": "Folded",
-                   "style": {"color": "$color-text-muted", "size": 11}
-                  },
-                  {
-                   "id": "n290",
-                   "children": [
-                    {"id": "n291", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}}
-                   ],
-                   "name": "Mark",
-                   "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                  }
-                 ],
-                 "fills": "trailing",
-                 "style": {"align": "center", "gap": 4, "layout": "row"}
-                }
-               ],
-               "component": "MacRow",
+               "id": "nif",
+               "component": "SidebarRow",
                "name": "S5",
-               "props": {"label": "Release notes for 0.9"}
+               "props": {"family": "folded", "label": "Release notes for 0.9", "mark": "working"}
               },
-              {"id": "n18i", "component": "MacRow", "name": "S6", "props": {"label": "Audit the plugin RPC errors"}}
+              {"id": "njf", "component": "SidebarRow", "name": "S6", "props": {"label": "Audit the plugin RPC errors"}},
+              {
+               "id": "njg",
+               "component": "PlacementToggle",
+               "name": "Placement",
+               "style": {"pin": {"bottom": 13, "right": 12}}
+              }
              ],
-             "name": "Sidebar",
-             "style": {
-              "align": "stretch",
-              "continuous": true,
-              "gap": 1,
-              "layout": "column",
-              "margin": 8,
-              "padding": [52, 8, 8, 8],
-              "radius": "$radius-lg",
-              "width": 248
-             }
+             "style": {"align": "stretch", "gap": 2, "layout": "column", "padding": [52, 8, 10, 8], "width": 248}
             },
             {
              "id": "n18j",
@@ -4957,7 +4437,7 @@
        "id": "n1c6",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "⌘S hides the sidebar; the toggle and New tab stay after the traffic lights. While it's hidden, a warning dot on the toggle says a session is waiting on you, and resting on the toggle peeks the sidebar over the tiles until the pointer leaves it. The placement switch at the sidebar's foot puts the session tabs on top instead: fixed-width tabs with the same marks, the selected one filled, and a count for tabs that don't fit. The top tabs are only the open sessions; the launcher still lists every one."
+       "text": "⌘S hides the sidebar; the toggle and + stay after the traffic lights. While it's hidden, a dot on the toggle says a session is waiting on you, and resting on the toggle peeks the sidebar over the tiles, full height and edged with a shadow, until the pointer leaves it. The placement switch at the sidebar's foot puts the session tabs on top instead: 220-point tabs with the same marks at their start, the selected one raised on the tiles' surface with its close button, and a count for the tabs that don't fit. The top tabs are only the open sessions; the launcher still lists every one."
       }
      ],
      "name": "Heading",
@@ -4996,37 +4476,18 @@
                "children": [
                 {
                  "id": "n1h4",
+                 "name": "Toggle",
                  "children": [
                   {
-                   "id": "n1h5",
-                   "component": "MacToolbarItem",
-                   "name": "Sidebar",
-                   "props": {"glyph": "sidebar-simple"},
-                   "style": {"height": 32, "min_width": 36}
+                   "id": "noy",
+                   "component": "ChromeButton",
+                   "name": "Toggle",
+                   "props": {"attention": "yes", "glyph": "sidebar-simple"}
                   },
-                  {
-                   "id": "n1h6",
-                   "component": "MacToolbarItem",
-                   "name": "New tab",
-                   "props": {"glyph": "plus"},
-                   "style": {"height": 32, "min_width": 36}
-                  },
-                  {
-                   "id": "n1h7",
-                   "name": "Attention",
-                   "style": {
-                    "fill": "$color-warn",
-                    "height": 6,
-                    "pin": {"left": 27, "top": 7},
-                    "radius": "$radius-full",
-                    "width": 6
-                   }
-                  }
+                  {"id": "nro", "component": "ChromeButton", "name": "New tab", "props": {"glyph": "plus"}}
                  ],
-                 "component": "MacToolbarGroup",
                  "fills": "leading",
-                 "name": "Toggle",
-                 "style": {"height": 36, "margin": [0, 6, 0, 0]}
+                 "style": {"align": "center", "gap": 6, "layout": "row", "margin": [0, 8, 0, 0]}
                 },
                 {
                  "id": "n1cx",
@@ -5094,7 +4555,7 @@
                  "style": {"gap": 2, "layout": "column"}
                 }
                ],
-               "style": {"padding": [0, 8, 0, 92]}
+               "style": {"padding": [0, 8, 0, 90]}
               },
               {
                "id": "n1d6",
@@ -5194,30 +4655,22 @@
                "component": "MacToolbar",
                "name": "Toolbar",
                "props": {"lights": "no", "subtitled": "no", "titled": "no"},
-               "style": {"padding": [0, 8, 0, 92]},
+               "style": {"padding": [0, 8, 0, 90]},
                "children": [
                 {
                  "id": "n1h8",
+                 "name": "Toggle",
                  "children": [
                   {
-                   "id": "n1h9",
-                   "component": "MacToolbarItem",
-                   "name": "Sidebar",
-                   "props": {"glyph": "sidebar-simple", "state": "pressed"},
-                   "style": {"height": 32, "min_width": 36}
+                   "id": "nrp",
+                   "component": "ChromeButton",
+                   "name": "Toggle",
+                   "props": {"attention": "yes", "glyph": "sidebar-simple", "state": "hover"}
                   },
-                  {
-                   "id": "n1ha",
-                   "component": "MacToolbarItem",
-                   "name": "New tab",
-                   "props": {"glyph": "plus"},
-                   "style": {"height": 32, "min_width": 36}
-                  }
+                  {"id": "nrq", "component": "ChromeButton", "name": "New tab", "props": {"glyph": "plus"}}
                  ],
-                 "component": "MacToolbarGroup",
                  "fills": "leading",
-                 "name": "Toggle",
-                 "style": {"height": 36, "margin": [0, 6, 0, 0]}
+                 "style": {"align": "center", "gap": 6, "layout": "row", "margin": [0, 8, 0, 0]}
                 },
                 {
                  "id": "n1e9",
@@ -5350,160 +4803,79 @@
           {
            "id": "n1dg",
            "name": "Sidebar",
-           "style": {
-            "align": "stretch",
-            "continuous": true,
-            "gap": 1,
-            "layout": "column",
-            "padding": [8, 8, 8, 8],
-            "radius": "$radius-lg",
-            "width": 248,
-            "border": {"color": "$color-text/12", "width": 0.5},
-            "glass": {},
-            "pin": {"bottom": 8, "left": 8, "top": 52},
-            "shadow": [{"blur": 40, "color": "#00000033", "x": 0, "y": 12}]
-           },
            "children": [
             {
-             "id": "n1dk",
-             "name": "Head This Mac",
-             "children": [
-              {
-               "id": "n29l",
-               "name": "Name",
-               "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
-               "text": "This Mac"
-              },
-              {"id": "n29m", "name": "Spacer", "style": {"grow": 1, "height": 1}},
-              {
-               "id": "n29n",
-               "children": [
-                {"id": "n29o", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted", "size": 13}}
-               ],
-               "name": "New",
-               "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-              },
-              {
-               "id": "n29p",
-               "children": [],
-               "name": "Mark",
-               "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-              }
-             ],
-             "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [6, 10, 4, 10]}
+             "id": "nrr",
+             "component": "ChromeButton",
+             "name": "Toggle",
+             "props": {"attention": "yes", "glyph": "sidebar-simple", "state": "hover"},
+             "style": {"pin": {"left": 90, "top": 13}}
             },
             {
-             "id": "n1do",
-             "children": [
-              {
-               "id": "n1dp",
-               "name": "Mark",
-               "children": [
-                {"id": "n28f", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
-               ],
-               "fills": "trailing",
-               "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-              }
-             ],
-             "component": "MacRow",
+             "id": "nrs",
+             "component": "ChromeButton",
+             "name": "New tab",
+             "props": {"glyph": "plus"},
+             "style": {"pin": {"left": 122, "top": 13}}
+            },
+            {"id": "nrt", "component": "SidebarServer", "name": "Head This Mac", "props": {"name": "This Mac"}},
+            {
+             "id": "ntk",
+             "component": "SidebarRow",
              "name": "S1",
-             "props": {"label": "Document the OKLCH helper", "state": "selected"}
+             "props": {"label": "Document the OKLCH helper", "mark": "working", "state": "selected"}
             },
             {
-             "id": "n1dq",
-             "children": [
-              {
-               "id": "n1dr",
-               "name": "Mark",
-               "children": [
-                {"id": "n28g", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
-               ],
-               "fills": "trailing",
-               "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-              }
-             ],
-             "component": "MacRow",
+             "id": "ntl",
+             "component": "SidebarRow",
              "name": "S2",
-             "props": {"label": "Pick a refresh focus"}
+             "props": {"label": "Pick a refresh focus", "mark": "asking"}
             },
-            {"id": "n1ds", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+            {"id": "ntm", "component": "SidebarRow", "name": "S3", "props": {"label": "Vet the theme package"}},
             {
-             "id": "n1dt",
+             "id": "ntn",
+             "component": "SidebarServer",
              "name": "Head ranger",
-             "children": [
-              {
-               "id": "n29q",
-               "name": "Name",
-               "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
-               "text": "ranger"
-              },
-              {
-               "id": "n29r",
-               "icon": "caret-right",
-               "name": "Folded",
-               "style": {"color": "$color-text-muted", "size": 10}
-              },
-              {"id": "n29s", "name": "Spacer", "style": {"grow": 1, "height": 1}},
-              {
-               "id": "n29t",
-               "children": [
-                {"id": "n29u", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted", "size": 13}}
-               ],
-               "name": "New",
-               "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-              },
-              {
-               "id": "n29v",
-               "children": [
-                {
-                 "id": "n29w",
-                 "component": "MacBadge",
-                 "name": "Hidden asks",
-                 "props": {"label": "?", "variant": "warn"}
-                }
-               ],
-               "name": "Mark",
-               "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-              }
-             ],
-             "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [14, 10, 4, 10]}
+             "props": {"folded": "yes", "mark": "asking", "name": "ranger"},
+             "style": {"margin": [10, 0, 0, 0]}
             },
             {
-             "id": "n1dz",
+             "id": "nto",
+             "component": "SidebarServer",
              "name": "Head studio",
-             "children": [
-              {
-               "id": "n2a8",
-               "name": "Name",
-               "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
-               "text": "studio"
-              },
-              {"id": "n2a9", "icon": "warning", "name": "Trouble", "style": {"color": "$color-warn", "size": 12}},
-              {"id": "n2aa", "name": "Spacer", "style": {"grow": 1, "height": 1}},
-              {
-               "id": "n2ab",
-               "name": "Retry",
-               "style": {"color": "$color-accent", "size": "$text-xs", "weight": 600},
-               "text": "Retry"
-              }
-             ],
-             "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [14, 10, 4, 10]}
+             "props": {"name": "studio", "reach": "lost"},
+             "style": {"margin": [10, 0, 0, 0]}
             },
             {
-             "id": "n1e5",
-             "component": "MacRow",
+             "id": "ntp",
+             "component": "SidebarRow",
              "name": "S4",
-             "parts": {"Label": {"color": "$color-text-muted"}},
-             "props": {"label": "Profile the cold start"}
+             "props": {"enabled": "no", "label": "Profile the cold start"}
             },
             {
-             "id": "n1e6",
-             "component": "MacRow",
+             "id": "ntq",
+             "component": "SidebarRow",
              "name": "S5",
-             "parts": {"Label": {"color": "$color-text-muted"}},
-             "props": {"label": "Bisect the flaky UI test"}
+             "props": {"enabled": "no", "label": "Bisect the flaky UI test"}
+            },
+            {
+             "id": "ntr",
+             "component": "PlacementToggle",
+             "name": "Placement",
+             "style": {"pin": {"bottom": 13, "right": 12}}
             }
-           ]
+           ],
+           "style": {
+            "align": "stretch",
+            "border_right": {"color": "$color-border", "width": 1},
+            "fill": "$mac-window",
+            "gap": 2,
+            "layout": "column",
+            "padding": [52, 8, 10, 8],
+            "pin": {"bottom": 0, "left": 0, "top": 0},
+            "shadow": {"blur": 32, "color": "#00000029", "x": 0, "y": 8},
+            "width": 248
+           }
           }
          ]
         }
@@ -5538,128 +4910,80 @@
                "name": "Top bar",
                "children": [
                 {
-                 "id": "n1hi",
+                 "id": "njh",
                  "children": [
                   {
-                   "id": "n1hj",
-                   "children": [
-                    {"id": "n1hk", "component": "MacSpinner", "name": "Mark", "props": {"size": "small"}},
-                    {
-                     "id": "n1hl",
-                     "name": "Label",
-                     "style": {"color": "$color-text", "size": "$text-sm", "truncate": "end", "weight": 600},
-                     "text": "Document the OKLCH helper"
-                    }
-                   ],
+                   "id": "nji",
+                   "component": "TopTab",
                    "name": "Tab 1",
-                   "style": {
-                    "align": "center",
-                    "continuous": true,
-                    "fill": "$color-text/8",
-                    "gap": 6,
-                    "height": 28,
-                    "layout": "row",
-                    "padding": [0, 10],
-                    "radius": "$radius-md",
-                    "width": 180
-                   }
+                   "props": {"label": "Document the OKLCH helper", "mark": "working", "state": "selected"}
                   },
+                  {"id": "njw", "name": "Divider", "style": {"height": 16, "width": 9}},
                   {
-                   "id": "n1hm",
-                   "children": [
-                    {"id": "n1hn", "component": "MacBadge", "name": "Mark", "props": {"label": "?", "variant": "warn"}},
-                    {
-                     "id": "n1ho",
-                     "name": "Label",
-                     "style": {"color": "$color-text", "size": "$text-sm", "truncate": "end"},
-                     "text": "Pick a refresh focus"
-                    }
-                   ],
+                   "id": "njx",
+                   "component": "TopTab",
                    "name": "Tab 2",
-                   "style": {
-                    "align": "center",
-                    "gap": 6,
-                    "height": 28,
-                    "layout": "row",
-                    "padding": [0, 10],
-                    "width": 180
-                   }
+                   "props": {"label": "Pick a refresh focus", "mark": "asking"}
                   },
-                  {"id": "n1hp", "name": "Divider", "style": {"fill": "$mac-separator", "height": 14, "width": 1}},
                   {
-                   "id": "n1hq",
-                   "name": "Tab 3",
-                   "style": {
-                    "align": "center",
-                    "gap": 6,
-                    "height": 28,
-                    "layout": "row",
-                    "padding": [0, 10],
-                    "width": 180
-                   },
+                   "id": "njz",
                    "children": [
-                    {
-                     "id": "n1hs",
-                     "name": "Label",
-                     "style": {"color": "$color-text", "size": "$text-sm", "truncate": "end"},
-                     "text": "Session replica walkthrough"
-                    }
-                   ]
+                    {"id": "nmf", "name": "Line", "style": {"fill": "$color-border", "height": 16, "width": 1}}
+                   ],
+                   "name": "Divider",
+                   "style": {"height": 16, "justify": "center", "layout": "row", "width": 9}
                   },
                   {
-                   "id": "n1ht",
-                   "name": "Count",
-                   "style": {"color": "$color-text-muted", "font": "$font-mono", "margin": [0, 4], "size": 11},
-                   "text": "+2"
+                   "id": "nmg",
+                   "component": "TopTab",
+                   "name": "Tab 3",
+                   "props": {"label": "Session replica walkthrough"}
                   }
                  ],
                  "name": "Tabs",
                  "style": {
                   "align": "center",
-                  "fade": {"right": 24},
-                  "gap": 0,
+                  "clip": true,
+                  "fade": {"right": 96},
                   "grow": 1,
                   "layout": "row",
-                  "shrink": 1,
-                  "min_width": 0
+                  "min_width": 0,
+                  "shrink": 1
                  }
                 },
                 {
-                 "id": "n1hu",
+                 "id": "nn2",
                  "children": [
                   {
-                   "id": "n1hv",
-                   "component": "MacToolbarItem",
-                   "name": "New tab",
-                   "props": {"glyph": "plus"},
-                   "style": {"height": 32, "min_width": 36}
+                   "id": "nov",
+                   "name": "Count",
+                   "style": {"color": "$color-text-muted", "font": "$font-mono", "size": "$text-2xs"},
+                   "text": "+2"
                   }
                  ],
-                 "component": "MacToolbarGroup",
-                 "name": "New",
-                 "style": {"height": 36}
+                 "name": "Overflow",
+                 "style": {
+                  "align": "center",
+                  "border": {"color": "$color-border", "width": 1},
+                  "height": 22,
+                  "layout": "row",
+                  "padding": [0, 7],
+                  "radius": 3
+                 }
                 },
                 {
-                 "id": "n1hw",
-                 "children": [
-                  {
-                   "id": "n1hx",
-                   "component": "MacToolbarItem",
-                   "name": "Side",
-                   "props": {"glyph": "sidebar-simple"},
-                   "style": {"height": 32, "min_width": 36}
-                  },
-                  {
-                   "id": "n1hy",
-                   "component": "MacToolbarItem",
-                   "name": "Top",
-                   "props": {"glyph": "browser", "state": "on"},
-                   "style": {"height": 32, "min_width": 36}
-                  }
-                 ],
-                 "component": "MacToolbarGroup",
+                 "id": "now",
+                 "component": "ChromeButton",
+                 "name": "New tab",
+                 "props": {"glyph": "plus"},
+                 "style": {"height": 28, "width": 28}
+                },
+                {
+                 "id": "nox",
+                 "component": "PlacementToggle",
                  "name": "Placement",
-                 "style": {"height": 36}
+                 "props": {"placement": "top"},
+                 "style": {"margin": [0, 0, 0, 6]}
                 }
                ],
                "style": {
@@ -5667,7 +4991,7 @@
                 "gap": 6,
                 "height": 52,
                 "layout": "row",
-                "padding": [0, 8, 0, 88],
+                "padding": [0, 10, 0, 90],
                 "width": "full"
                }
               },

@@ -1,98 +1,20 @@
 {
  "comments": [
   {
-   "id": "c94vf",
-   "on": "n1n",
+   "id": "ctie9",
+   "on": "n1g",
    "board": "n16",
-   "at": [1, 16],
-   "thread": [
-    {"by": "person", "at": "2026-12-29T06:46:34Z", "text": "main no longer has this nested railing. remove it"},
-    {
-     "by": "Kit",
-     "at": "2026-12-29T06:50:51Z",
-     "text": "Removed the rail from every family on Mac 1 and Mac 3. A child is now indented 12 pt under its parent, as main does it. The Mac 1 text and the spec say so."
-    }
-   ],
-   "addressed": true
-  },
-  {
-   "id": "c6k9a",
-   "on": "n72",
-   "board": "n16",
-   "at": [4, 10],
-   "thread": [
-    {"by": "person", "at": "2026-12-29T06:47:17Z", "text": "the plus button shouldn't show in this state"},
-    {"by": "person", "at": "2026-12-29T06:47:28Z", "text": "it should be replaced by the retry button"},
-    {
-     "by": "Kit",
-     "at": "2026-12-29T06:50:51Z",
-     "text": "The unreachable server's header no longer has +; Retry sits in its place at the right edge (Mac 1 and the peeked sidebar on Mac 4)."
-    }
-   ],
-   "was": [909, 480],
-   "addressed": true
-  },
-  {
-   "id": "cxnu9",
-   "on": "n70",
-   "board": "n16",
-   "at": [10, 8],
-   "thread": [
-    {"by": "person", "at": "2026-12-29T06:47:40Z", "text": "move this next to the server name"},
-    {
-     "by": "Kit",
-     "at": "2026-12-29T06:50:51Z",
-     "text": "The warning now sits right after the server name (studio ⚠), on Mac 1 and Mac 4."
-    }
-   ],
-   "was": [859, 479],
-   "addressed": true
-  },
-  {
-   "id": "csvee",
-   "on": "n6s",
-   "board": "n16",
-   "at": [59, 9],
-   "thread": [
-    {"by": "person", "at": "2026-12-29T06:47:51Z", "text": "remoev the ssh"},
-    {
-     "by": "Kit",
-     "at": "2026-12-29T06:50:51Z",
-     "text": "The header now reads just “ranger”, on Mac 1 and Mac 4. The spec says server headers don't name the kind of connection."
-    }
-   ],
-   "was": [765, 442],
-   "addressed": true
-  },
-  {
-   "id": "cyez4",
-   "on": "n1i2",
-   "board": "n16",
-   "at": [13, 3],
-   "thread": [
-    {"by": "person", "at": "2026-12-29T06:48:42Z", "text": "where's a screen showing the horizontal tabs layout?"},
-    {
-     "by": "Kit",
-     "at": "2026-12-29T06:50:52Z",
-     "text": "It's Mac 4 · Hidden sidebar and top tabs, panel 3 “Session tabs on top”: fixed-width tabs with the same marks, the selected one filled, and +2 for the ones that don't fit. Want a copy next to Mac 1 too, or more top-tab states (overflow menu, a tab's context menu, dragging)?"
-    }
-   ]
-  },
-  {
-   "id": "czyrv",
-   "on": "n82",
-   "board": "n7e",
-   "at": [138, 1],
+   "at": [13, 47],
    "thread": [
     {
      "by": "person",
-     "at": "2026-12-29T06:49:17Z",
-     "text": "the new tab tab should be at the top within a server group"
+     "at": "2026-12-29T14:11:25Z",
+     "text": "take a good look at the way the main branch renders the sidebar. i think your references from paper are a bit stale because you're repeating stale patterns"
     },
     {
      "by": "Kit",
-     "at": "2026-12-29T06:50:52Z",
-     "text": "Mac 2's sidebars are now grouped: New tab sits first under This Mac, above its sessions, with a folded ranger group after. The text and spec say a launcher's row is at the top of the group of the server it lists, and the spec lists this as a change from the shipped app (where New tab rows trail every group)."
+     "at": "2026-12-29T14:22:10Z",
+     "text": "Rebuilt every Mac sidebar from main's SessionSidebar: it sits on the window frame with no panel; borderless 26-pt toggle after the traffic lights and + at the top right (+ hidden when grouped); 30-pt rows with an 18-pt lane holding the family caret before the title, 13-pt titles, 3-pt hover/selected fill; plain spinner and ? (no badge); server headers with the server icon, name, caret, and + per server; the placement switch at the foot; a 2-pt drop line; a full-height peek with a hairline and shadow. The top tabs, the hidden-sidebar toggle with its dot, and the launcher's marks follow main too. Two places still differ from main by design: a header's + sits before the mark column, and Retry replaces + on an unreachable server. The spec lists both."
     }
    ],
    "addressed": true

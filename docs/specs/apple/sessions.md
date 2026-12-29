@@ -25,21 +25,31 @@ A session has one status at a time, and both apps mark it the same way:
 - The sidebar lists every session of every connected server, whether or not
   it's open in a tab. Listing a session never opens it; clicking its row
   does.
-- A row is the title and at most one mark, from the table above. A
-  finished turn leaves no mark on the Mac, in the sidebar or the top tabs.
+- The sidebar sits on the window frame, not in a panel of its own. Its
+  toggle sits just after the traffic lights; with one server, **+** sits at
+  its top right. Its foot holds the placement switch.
+- A row is 30 points tall: an 18-point lane, the title in 13-point text,
+  and at most one mark from the table above. The selected row, and a row
+  under the pointer, fill with the frame's hover colour at a 3-point
+  corner. A finished turn leaves no mark on the Mac, in the sidebar or the
+  top tabs.
 - Marks sit in one 18-point column at the sidebar's right edge, centred in
-  it, so spinners and badges line up from row to row. A folded server's
-  header puts its rows' most urgent mark in the same column, with **+**
-  just before it; a folded family's caret also sits just before it.
-- A fork, or a session another session started, is indented 12 points
-  under its parent, with no rail. A folded family shows its most urgent
-  hidden mark on the parent's row.
+  it, so spinners and **?** line up from row to row. While ⌘ is held, a
+  row's tab number follows its mark.
+- A family's caret sits in the lane before the parent's title, pointing
+  down while it's open and right while it's folded. Every row keeps the
+  lane, so titles line up. A fork, or a session another session started,
+  is indented 12 points under its parent, with no rail. A folded family
+  shows its most urgent hidden mark on the parent's row.
 - With one server the rows are a flat list. With more than one, rows group
-  under each server's name, without its kind of connection. The server's
-  head has **+** to start a session there and folds its rows. A server that
-  can't be reached shows a warning beside its name, and **Retry** takes the
-  place of **+**.
-- Dragging a row moves it and its family among its siblings. A drop line
+  under each server's header: a server icon in the lane, the name (This Mac
+  for the local one) without its kind of connection, and a caret after it
+  that folds the server. **+** starts a session there, just before the mark
+  column; a folded server puts its rows' most urgent mark in that column. A
+  server that can't be reached shows a warning after its caret, its rows
+  turn muted, and **Retry** takes the place of **+**.
+- Dragging a row moves it and its family among its siblings: the family
+  fades while it moves, and a 2-point accent line from the target's indent
   shows where it goes.
 - A row's context menu has **Rename…** and **Close Tab**, then **Delete…**
   apart. A row that isn't open has **Rename…** and **Delete…**. While the
@@ -48,9 +58,11 @@ A session has one status at a time, and both apps mark it the same way:
 
 ### Starting a session (Mac 2)
 
-- ⌘T, or **+** beside the sidebar toggle, opens a New tab: the launcher.
-  Its sidebar row sits at the top of its server's group (at the top of the
-  list with one server), and moves to the server its menu picks.
+- ⌘T, or the sidebar's **+**, opens a New session tab: the launcher. A
+  server header's **+** opens it on that server with the form showing. Its
+  sidebar row, "New session", sits at the top of its server's group (at
+  the top of the list with one server), and moves to the server its menu
+  picks.
 - The launcher lists one server's sessions: active ones first (working or
   waiting, with their status in words), then recent ones with their age. A
   temporary session says so after its title. A server menu beside **New
@@ -94,15 +106,20 @@ A session has one status at a time, and both apps mark it the same way:
 ### Hidden sidebar and top tabs (Mac 4)
 
 - ⌘S hides and shows the sidebar. While it's hidden the sidebar toggle and
-  **+** stay after the traffic lights.
-- While the sidebar is hidden and a session is waiting on you, a warning
-  dot sits on the toggle.
-- Resting the pointer on the toggle peeks the sidebar over the tiles. It
-  goes when the pointer leaves it.
+  **+** stay after the traffic lights, and the session's title follows
+  them.
+- While the sidebar is hidden and a session is waiting on you, a 6-point
+  dot in the warning colour sits on the toggle.
+- Resting the pointer on the toggle peeks the sidebar over the tiles, the
+  window's full height, with a hairline and a shadow at its edge. It goes
+  when the pointer leaves it.
 - The placement switch at the sidebar's foot, or Session ▸ Session Tabs ▸
-  On Top, puts session tabs on top instead. Top tabs are fixed-width, carry
-  the same marks, show the selected one filled, and end with a count of the
-  tabs that don't fit.
+  On Top, puts session tabs on top instead. Top tabs are 220 points wide
+  and start with the same marks. The selected one is raised on the tiles'
+  surface with a hairline and its close button; a waiting tab's title
+  stays at full strength, and other titles are muted. A hairline divides
+  two tabs unless one is selected. Tabs that don't fit fade out under a
+  count ("+2") that lists them, then **+** and the placement switch.
 - Top tabs are only the open sessions. The launcher still lists every one.
 
 ### Keyboard
@@ -198,12 +215,19 @@ A session has one status at a time, and both apps mark it the same way:
   composer's command search. Changes, Files and Notes are tabs in this
   design (see [workspace.md](workspace.md)), so the menu adds Rename… and
   Fork… beside Details and Delete…; both stay in the command search too.
-- **Mac finished marks.** The shipped Mac puts an accent dot on a row or
+- **Mac finished marks.** The shipped Mac puts a green check on a row or
   tab whose turn finished while you were elsewhere. This design drops it as
   more noise than help; only working and waiting are marked.
-- **Mac launcher row.** The shipped sidebar puts New tab rows after every
-  server's group, belonging to none. This design puts one at the top of the
-  group of the server it lists.
+- **Mac launcher row.** The shipped sidebar puts New session rows after
+  every server's group, belonging to none. This design puts one at the top
+  of the group of the server it lists.
+- **Mac server headers.** The shipped header puts the reason a server's
+  sessions aren't live after its caret in words ("· Reconnecting…"), keeps
+  **+** beside **Retry** while the server is reconnecting, and puts a
+  folded server's mark before **+**. This design shows a warning there,
+  with the reason in its tooltip, lets **Retry** take the place of **+**,
+  and puts **+** before the mark column so the header's mark lines up with
+  the rows'.
 - **Look.** The boards restyle both apps in Mica-forward. The behaviour
   above is otherwise the shipped apps'.
 
