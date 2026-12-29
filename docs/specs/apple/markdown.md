@@ -205,12 +205,14 @@ the viewer returns to the same place in the transcript.
 
 ## Streaming and fallback (09)
 
-1. An unfinished figure or Mermaid fence reserves a quiet placeholder.
+1. An unfinished figure or Mermaid fence shows the shared skeleton.
    Don't flash partial source or a parser error. Keep draft controls inert.
    Reduce Motion stops the pulse. Follow the [streaming rules](../../adrs/0100-stream-assistant-markdown-in-apple-transcripts.md).
-2. Lay out a closed diagram off the main thread. Show Mica's arc while
-   waiting for the first drawing. When resizing, keep the previous drawing
-   until the new one is ready. Preserve the reader's anchor.
+2. When the fence closes, keep the same skeleton, height, label and pulse
+   through layout. Don't switch to a spinner or restart the animation.
+   Prepare the drawing off the main thread and replace the skeleton directly
+   with the finished content or fallback. On resize, keep the previous
+   drawing until the new one is ready. Preserve the reader's anchor.
 3. If a recognised block is malformed, unsupported or over budget, keep its
    source in a copyable code card. Leave 6 pt to a muted italic explanation:
    **Figure not drawn:** or **Diagram not drawn:** and the actual reason,

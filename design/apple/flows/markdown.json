@@ -1975,6 +1975,36 @@
    ],
    "style": {"layout": "column", "align": "stretch", "gap": 12, "padding": [8, 14, 10, 14]},
    "variants": []
+  },
+  "MarkdownSkeleton": {
+   "name": "MarkdownSkeleton",
+   "children": [
+    {
+     "id": "n13p",
+     "name": "Mermaid",
+     "text": "Mermaid",
+     "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+    },
+    {
+     "id": "n13q",
+     "name": "Skeleton",
+     "children": [],
+     "style": {"layout": "row", "align": "center", "fill": "$color-text/9", "radius": 5, "width": "60%", "height": 8}
+    },
+    {
+     "id": "n13r",
+     "name": "Skeleton",
+     "children": [],
+     "style": {"layout": "row", "align": "center", "fill": "$color-text/9", "radius": 5, "width": "85%", "height": 8}
+    },
+    {
+     "id": "n13s",
+     "name": "Skeleton",
+     "children": [],
+     "style": {"layout": "row", "align": "center", "fill": "$color-text/9", "radius": 5, "width": "50%", "height": 8}
+    }
+   ],
+   "style": {"layout": "column", "align": "stretch", "padding": 16, "gap": 10, "radius": 12, "fill": "$color-text/4"}
   }
  },
  "boards": [
@@ -7659,8 +7689,8 @@
       },
       {
        "id": "n1sc",
-       "name": "Four separate states. Wait for t",
-       "text": "Four separate states. Wait for the closing fence before drawing. When a finished block cannot be drawn, keep its contents and explain why directly below it.",
+       "name": "Streaming through layout",
+       "text": "Keep the same skeleton while the fence streams and the drawing is prepared. Replace it directly with the content or its source and a reason.",
        "style": {
         "size": 15,
         "color": "$color-text-muted",
@@ -7697,86 +7727,14 @@
            "component": "MarkdownText",
            "props": {"text": "While the answer grows", "role": "h2"}
           },
-          {
-           "id": "n1si",
-           "name": "Placeholder",
-           "children": [
-            {
-             "id": "n13p",
-             "name": "Mermaid",
-             "text": "Mermaid",
-             "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
-            },
-            {
-             "id": "n13q",
-             "name": "Skeleton",
-             "children": [],
-             "style": {
-              "layout": "row",
-              "align": "center",
-              "fill": "$color-text/9",
-              "radius": 5,
-              "width": "60%",
-              "height": 8
-             }
-            },
-            {
-             "id": "n13r",
-             "name": "Skeleton",
-             "children": [],
-             "style": {
-              "layout": "row",
-              "align": "center",
-              "fill": "$color-text/9",
-              "radius": 5,
-              "width": "85%",
-              "height": 8
-             }
-            },
-            {
-             "id": "n13s",
-             "name": "Skeleton",
-             "children": [],
-             "style": {
-              "layout": "row",
-              "align": "center",
-              "fill": "$color-text/9",
-              "radius": 5,
-              "width": "50%",
-              "height": 8
-             }
-            }
-           ],
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "padding": 16,
-            "gap": 10,
-            "radius": 12,
-            "fill": "$color-text/4"
-           }
-          },
+          {"id": "n1si", "name": "Placeholder", "component": "MarkdownSkeleton"},
           {
            "id": "n1sn",
            "name": "MarkdownText",
            "component": "MarkdownText",
            "props": {"text": "Laying out the diagram", "role": "h2"}
           },
-          {
-           "id": "n1so",
-           "name": "Pending",
-           "children": [
-            {"id": "n16y", "name": "MacSpinner", "component": "MacSpinner", "props": {"size": "regular"}}
-           ],
-           "style": {
-            "layout": "row",
-            "align": "center",
-            "height": 70,
-            "justify": "center",
-            "fill": "$color-text/4",
-            "radius": 12
-           }
-          },
+          {"id": "n1so", "name": "Layout in progress", "component": "MarkdownSkeleton"},
           {
            "id": "n1sq",
            "name": "MarkdownText",
@@ -7988,86 +7946,14 @@
            "component": "MarkdownText",
            "props": {"text": "While the answer grows", "role": "h2"}
           },
-          {
-           "id": "n1ts",
-           "name": "Placeholder",
-           "children": [
-            {
-             "id": "n17o",
-             "name": "Mermaid",
-             "text": "Mermaid",
-             "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
-            },
-            {
-             "id": "n17p",
-             "name": "Skeleton",
-             "children": [],
-             "style": {
-              "layout": "row",
-              "align": "center",
-              "fill": "$color-text/9",
-              "radius": 5,
-              "width": "60%",
-              "height": 8
-             }
-            },
-            {
-             "id": "n17q",
-             "name": "Skeleton",
-             "children": [],
-             "style": {
-              "layout": "row",
-              "align": "center",
-              "fill": "$color-text/9",
-              "radius": 5,
-              "width": "85%",
-              "height": 8
-             }
-            },
-            {
-             "id": "n17r",
-             "name": "Skeleton",
-             "children": [],
-             "style": {
-              "layout": "row",
-              "align": "center",
-              "fill": "$color-text/9",
-              "radius": 5,
-              "width": "50%",
-              "height": 8
-             }
-            }
-           ],
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "padding": 16,
-            "gap": 10,
-            "radius": 12,
-            "fill": "$color-text/4"
-           }
-          },
+          {"id": "n1ts", "name": "Open fence", "component": "MarkdownSkeleton"},
           {
            "id": "n1tx",
            "name": "MarkdownText",
            "component": "MarkdownText",
            "props": {"text": "Laying out the diagram", "role": "h2"}
           },
-          {
-           "id": "n1ty",
-           "name": "Pending",
-           "children": [
-            {"id": "n182", "name": "MacSpinner", "component": "MacSpinner", "props": {"size": "regular"}}
-           ],
-           "style": {
-            "layout": "row",
-            "align": "center",
-            "height": 70,
-            "justify": "center",
-            "fill": "$color-text/4",
-            "radius": 12
-           }
-          },
+          {"id": "n1ty", "name": "Layout in progress", "component": "MarkdownSkeleton"},
           {
            "id": "n1u0",
            "name": "MarkdownText",
@@ -8319,8 +8205,8 @@
           },
           {
            "id": "n18s",
-           "name": "Use the Mica arc while the first",
-           "text": "Use the Mica arc while the first drawing is prepared. When resizing, keep the last drawing visible until its replacement is ready.",
+           "name": "Continuous skeleton",
+           "text": "Keep the card height, label and pulse unchanged when the fence closes. On resize, keep the last drawing visible until the new one is ready.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",

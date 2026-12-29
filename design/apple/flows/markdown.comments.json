@@ -1,17 +1,20 @@
 {
  "comments": [
   {
-   "id": "csefg",
-   "on": "nor",
-   "board": "noi",
-   "part": [0, 1, 0],
-   "at": [528, 24],
+   "id": "cnaa8",
+   "on": "n1so",
+   "board": "n1s8",
+   "at": [328, 18],
    "thread": [
-    {"by": "person", "at": "2026-12-29T17:06:36Z", "text": "these should appear on hover"},
+    {
+     "by": "person",
+     "at": "2026-12-29T17:21:34Z",
+     "text": "this should stay the skeleton for a smoother transition to showing the content. switching from skelton to spinner is a negative layout shift rather than progresive to the final content"
+    },
     {
      "by": "Kit",
-     "at": "2026-12-29T17:08:08Z",
-     "text": "Copy now appears on card hover or keyboard focus. Touch uses long-press. The first Mac figure shows hover; the others show rest. The title and chart stay put."
+     "at": "2026-12-29T17:22:28Z",
+     "text": "The same skeleton now stays in place from streaming through layout, then gives way directly to the drawing or fallback. The before and after designs match pixel for pixel at both widths in light and dark."
     }
    ],
    "addressed": true
