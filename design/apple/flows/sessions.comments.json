@@ -1,23 +1,36 @@
 {
  "comments": [
   {
-   "id": "cwszf",
-   "on": "n1kc",
-   "board": "n1i3",
-   "at": [7, 42],
+   "id": "ciit6",
+   "on": "n1b9",
+   "board": "nt9",
+   "at": [263, 10],
    "thread": [
     {
      "by": "person",
-     "at": "2026-12-29T15:14:58Z",
-     "text": "The spacing of this between the pills and the section below seems uneven."
+     "at": "2026-12-29T15:17:10Z",
+     "text": "I think I prefer an inline editing of this rather than a pop-up."
     },
     {
      "by": "Kit",
-     "at": "2026-12-29T15:15:55Z",
-     "text": "The banner had 4 pt above it and 19 pt below. I adjusted the spacing and verified that it now sits 12 pt from both the filter pills and the Needs you heading."
+     "at": "2026-12-29T15:19:21Z",
+     "text": "Replaced the sheet with inline editing. Mac 3 shows the title selected in the same row targeted by the menu on Mac 1, without switching sessions. Return saves and Esc cancels. Top tabs use the same interaction."
     }
    ],
    "addressed": true
+  },
+  {
+   "id": "c22a2",
+   "on": "nn2",
+   "board": "n1c2",
+   "at": [13, 26],
+   "thread": [
+    {
+     "by": "person",
+     "at": "2026-12-29T15:18:37Z",
+     "text": "The overflow count no longer needs to be shown. The overflow shadow is sufficient as a visual indicator."
+    }
+   ]
   }
  ]
 }

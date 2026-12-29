@@ -1539,7 +1539,7 @@
                "id": "n7a",
                "component": "MacMenuItem",
                "name": "Rename",
-               "props": {"glyph": "pencil-simple", "keyed": "no", "label": "Rename…"}
+               "props": {"glyph": "pencil-simple", "keyed": "no", "label": "Rename"}
               },
               {
                "id": "n7b",
@@ -3316,7 +3316,7 @@
        "id": "ntd",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "A row's or tab's menu has Rename… and Delete…; in the command palette (⌘P), /name renames and /fork forks the current session. Rename starts with the title selected. Fork makes a new session from this one's history as it is now, under it in the sidebar; with a first message it starts working at once. A toast says it's made and Open goes to it. Delete asks first, in the same words on every Kit client; a temporary session's alert says it's removed from the server's memory. Rename and Delete are off while the session's server can't be reached, and the menu says why."
+       "text": "Rename selects the title in the sidebar row or top tab without switching sessions. Return saves and Esc cancels. In the command palette (⌘P), /name edits the current title and /fork starts a new session from its history. The fork appears under its parent and starts working if you gave it a first message. Open in the toast takes you there. Delete asks first; a temporary session’s alert says it’s removed from the server’s memory. When a server can’t be reached, the menu disables Rename and Delete and says why."
       }
      ],
      "name": "Heading",
@@ -3334,7 +3334,7 @@
          "id": "ntg",
          "name": "Cap",
          "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 12},
-         "text": "1 · Rename"
+         "text": "1 · Rename in place · Return saves, Esc cancels"
         },
         {
          "id": "nth",
@@ -3348,6 +3348,7 @@
             {
              "id": "ntj",
              "name": "Sidebar",
+             "style": {"align": "stretch", "gap": 1, "layout": "column", "padding": [60, 8, 8, 8], "width": 264},
              "children": [
               {
                "id": "n6l",
@@ -3386,7 +3387,32 @@
                "name": "S2",
                "props": {"label": "Pick a refresh focus", "mark": "asking"}
               },
-              {"id": "n6q", "component": "SidebarRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+              {
+               "id": "n1b9",
+               "name": "Rename inline",
+               "style": {"align": "center", "height": 28, "layout": "row", "padding": [0, 10, 0, 16]},
+               "children": [
+                {
+                 "id": "n2u",
+                 "component": "MacField",
+                 "name": "Session title",
+                 "parts": {"Caret": {"hidden": true}, "Text": {"fill": "$color-accent/22", "grow": 0}},
+                 "props": {"state": "focused", "text": "Vet the theme package"},
+                 "style": {"height": 24, "padding": [0, 6]}
+                },
+                {
+                 "id": "n2v",
+                 "name": "Title selected",
+                 "style": {
+                  "fill": "$color-accent/22",
+                  "height": 18,
+                  "pin": {"left": 21, "top": 5},
+                  "radius": 2,
+                  "width": 151
+                 }
+                }
+               ]
+              },
               {"id": "n6r", "component": "SidebarRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
               {
                "id": "n6s",
@@ -3401,8 +3427,7 @@
                "name": "Placement",
                "style": {"pin": {"bottom": 13, "right": 12}}
               }
-             ],
-             "style": {"align": "stretch", "gap": 1, "layout": "column", "padding": [60, 8, 8, 8], "width": 264}
+             ]
             },
             {
              "id": "nu2",
@@ -3542,41 +3567,6 @@
            ],
            "name": "Body",
            "style": {"align": "stretch", "grow": 1, "layout": "row", "width": "full"}
-          },
-          {
-           "id": "n1b8",
-           "name": "Dim",
-           "style": {"fill": "#000000/45", "pin": {"bottom": 0, "left": 0, "right": 0, "top": 0}}
-          },
-          {
-           "id": "n1b9",
-           "children": [
-            {
-             "id": "n1ba",
-             "component": "MacField",
-             "name": "Name",
-             "parts": {"Text": {"grow": 0}},
-             "props": {"state": "focused", "text": "Document the OKLCH helper"}
-            },
-            {
-             "id": "n1bb",
-             "component": "MacButton",
-             "fills": "actions",
-             "name": "Cancel",
-             "props": {"label": "Cancel"}
-            },
-            {
-             "id": "n1bc",
-             "component": "MacButton",
-             "fills": "actions",
-             "name": "Rename",
-             "props": {"label": "Rename", "variant": "primary"}
-            }
-           ],
-           "component": "MacSheet",
-           "name": "Rename sheet",
-           "props": {"title": "Rename session"},
-           "style": {"pin": {"center_x": 0, "top": 120}, "width": 400}
           }
          ]
         }

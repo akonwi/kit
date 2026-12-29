@@ -52,8 +52,8 @@ A session has one status at a time, and both apps mark it the same way:
 - Dragging a row moves it and its family among its siblings: the family
   fades while it moves, and a 2-point accent line from the target's indent
   shows where it goes.
-- A row's context menu has **Rename…** and **Close Tab**, then **Delete…**
-  apart. A row that isn't open has **Rename…** and **Delete…**. While the
+- A row's context menu has **Rename** and **Close Tab**, then **Delete…**
+  apart. A row that isn't open has **Rename** and **Delete…**. While the
   server can't be reached, Rename and Delete are off and a disabled line
   says why ("Reconnecting…", "Session unavailable").
 
@@ -90,8 +90,17 @@ A session has one status at a time, and both apps mark it the same way:
 - Rename and Delete are in a row's and a tab's menu. In the command palette
   (⌘P), `/name` renames and `/fork` forks the current session; `/delete`
   disposes of a temporary one.
-- **Rename session** is a small sheet with the title selected. Rename waits
-  for the server.
+- **Rename** selects the title in place, without opening or switching
+  sessions. Replace only the title in the sidebar row or top tab. Keep the
+  status mark and indentation, pause dragging and hide the tab's close
+  button during editing. A sidebar peek stays open until editing ends.
+- `/name` edits the current session's visible title. If its row or tab
+  isn't visible, edit the title in the session bar. `/name New title`
+  submits the supplied name directly.
+- Return or clicking elsewhere saves a changed, nonblank title. Esc
+  restores the original. Wait for the server before updating other views.
+  On failure keep the draft and show the reason beside the field so the
+  user can retry. If the session disappears, end editing.
 - **Fork session** continues from this session's history as it is now, in a
   new session under it in the sidebar. Name and First message are optional;
   a first message starts the fork's first turn. A failed fork keeps the
@@ -224,6 +233,8 @@ A session has one status at a time, and both apps mark it the same way:
 - **Finished turns.** Both shipped apps mark unseen finished turns with a
   green check. This design removes the check on both platforms. On iPhone,
   unseen changes still affect title weight and list order.
+- **Mac rename.** The title becomes editable in place instead of opening
+  a sheet. The iPhone keeps its rename sheet.
 - **Mac launcher row.** The shipped sidebar puts New session rows after
   every server's group, belonging to none. This design puts one at the top
   of the group of the server it lists.
