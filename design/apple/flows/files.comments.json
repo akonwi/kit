@@ -1,0 +1,20 @@
+{
+ "comments": [
+  {
+   "id": "cu39f",
+   "on": "n1i7",
+   "board": "n1fq",
+   "at": [12, 8],
+   "thread": [
+    {"by": "person", "at": "2026-12-29T22:16:34Z", "text": "remove this stuff"},
+    {
+     "by": "Kit",
+     "at": "2026-12-29T22:17:18Z",
+     "text": "Removed “Swift · 38 lines” from the Mac footer and iPhone toolbars on the source and comment boards. Updated the Files spec to match."
+    }
+   ],
+   "was": [68, 768],
+   "addressed": true
+  }
+ ]
+}

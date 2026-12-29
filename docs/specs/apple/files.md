@@ -57,8 +57,8 @@ owns where a file opens, [Review](review.md) owns comments and
 
 - A tab or navigation title owns the filename. `FileTools` adds location,
   Find, Refresh and More. Use the navigation bar’s More when present rather
-  than showing two. Put the path in the subtitle if available. Preserve the
-  location label before optional language and line counts.
+  than showing two. Put the path in the subtitle if available. Omit the
+  language and total line count from the toolbar and footer.
 - `SourceLine` uses 14 pt monospaced type on a 24 pt line at standard size.
   Highlight syntax with the shared code palette. Unknown languages and
   tokenisation failures still show selectable plain text. Render visible

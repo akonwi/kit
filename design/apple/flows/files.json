@@ -1840,6 +1840,14 @@
           {
            "id": "n1fz",
            "name": "Surface",
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"width": 1, "color": "$color-accent"}
+           },
            "children": [
             {
              "id": "n1g0",
@@ -2300,29 +2308,8 @@
               }
              ],
              "style": {"layout": "column", "align": "stretch", "padding": [10, 0]}
-            },
-            {
-             "id": "n1i6",
-             "name": "Status",
-             "children": [
-              {
-               "id": "n1i7",
-               "name": "Swift  ·  38 lines",
-               "text": "Swift  ·  38 lines",
-               "style": {"size": 13, "color": "$color-text-muted", "weight": 400, "grow": 1, "basis": 0, "wrap": true}
-              }
-             ],
-             "style": {"layout": "row", "align": "center", "padding": [14, 16]}
             }
-           ],
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "fill": "$color-surface",
-            "radius": 12,
-            "clip": true,
-            "border": {"width": 1, "color": "$color-accent"}
-           }
+           ]
           }
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 12}
@@ -2480,7 +2467,7 @@
              "id": "n1iv",
              "name": "FileTools",
              "component": "FileTools",
-             "props": {"path": "Swift  ·  38 lines"},
+             "props": {"path": ""},
              "parts": {"dots-three": {"hidden": true}}
             },
             {
@@ -4679,7 +4666,7 @@
              "id": "n1tj",
              "name": "FileTools",
              "component": "FileTools",
-             "props": {"path": "Swift  ·  38 lines"},
+             "props": {"path": ""},
              "parts": {"dots-three": {"hidden": true}}
             },
             {
