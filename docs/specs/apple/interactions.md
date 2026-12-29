@@ -1,0 +1,193 @@
+# Interactions: Mac and iPhone
+
+How the apps show a request that waits on you: the agent's questions, a
+plugin's approval, and an MCP server's sign-in. The design is the Vellum page
+`Kit/apple/flows/interactions`, exported to
+[design/apple/flows/interactions.json](../../../design/apple/flows/interactions.json),
+and draws on the accepted Mica-forward design
+([ADR 0103](../../adrs/0103-draw-the-apple-apps-with-mica-components.md)).
+Each section names its board; the iPhone's are the numbered phones on the
+boards "iPhone 1 · Answering" and "iPhone 2 · Sign in and waiting marks".
+
+A request comes from the agent's ask tools, from a plugin, or from an MCP
+server through the agent
+([ADR 0012](../../adrs/0012-model-user-interactions.md),
+[ADR 0081](../../adrs/0081-let-mcp-servers-ask-the-person-through-droids-interactions.md)).
+The server keeps it, so every Mac and iPhone attached to the session shows
+the same requests, and the first answer from any of them settles it. A
+request is one of:
+
+- **Yes or no**: two buttons, labelled by the request ("Allow" and "Deny")
+  or Yes and No.
+- **Typed answer**: a field, with dictation.
+- **Single choice** or **multiple choice**: lettered options, each with an
+  optional line of detail.
+- **Guided**: several of the above, asked one at a time and sent together.
+- **Sign in**: an MCP server's authorization page and the address it
+  redirects to.
+
+The rules on both apps:
+
+- A request is answered only by you. Closing it, Esc, or sending a message
+  instead **declines** it, and the agent is told so. Nothing is ever chosen
+  for you.
+- Requests wait in the order they arrived. One shows at a time; "1 of 2"
+  says more wait behind it, and the next takes its place once it's settled.
+- After you answer, the request stays in its sending state for a moment, so
+  a plugin's follow-up replaces it without a flash. An answer the server
+  refuses stays up with the error under it, to try again.
+- While the server is unreachable, a request stays on screen, disabled, with
+  your partial answers kept (see [workspace.md](workspace.md), Server
+  unavailable).
+- A request the app can't answer, from a newer server, says why and offers
+  only Cancel.
+- Answered requests stay in the transcript as a row: **Ask**, **Confirm** or
+  **Ask questions**, the title, and the answer or "Cancelled". A guided
+  row opens to each question and its answer.
+
+## Mac
+
+### A question arrives (Mac 1)
+
+- The request is a card above the Agent tab's composer. The transcript stays
+  readable above it, and the composer stays usable below it. The card grows
+  to half the tile, then its body scrolls.
+- The header has a warning **?**, the title, who asks if it's a plugin, the
+  queue ("1 of 2"), and × to decline.
+- The card takes keyboard focus when it appears, unless another tile is
+  focused; then it waits until you come back. Tab moves between the card
+  and the composer.
+- A single choice answers at once: click an option, type its letter, or move
+  with ↑↓ and press Return or Space. It has no footer.
+- Esc declines. While you're dictating into a typed answer, Esc stops the
+  dictation first.
+- The composer's placeholder becomes **Or reply instead…**. Sending a
+  message declines the request and steers the turn with what you wrote.
+
+### Approve a tool (Mac 2)
+
+- A yes-or-no request has two buttons, each with its key: **Deny n** and
+  **Allow y**. The yes answer leads unless the request makes no the default;
+  then ←→ switch which one Return chooses.
+- A plugin's request names the plugin beside the title (`guard`).
+- The tool waiting on the answer shows in the transcript with "Needs
+  approval" until it's settled.
+
+### Several questions (Mac 3)
+
+- A guided request has its own title, then each question in turn, with a
+  trail of dots in the header: filled for answered, ringed in accent for the
+  current one, hollow for the rest. Past eight questions the trail is a
+  count ("3/12").
+- The footer has **‹ Back** on the left once past the first question, then
+  **Skip** for an optional question, then **Next**, or **Submit** on the
+  last.
+- Back and Page Up return to an earlier question with its answer kept. Page
+  Down and Return move on.
+- A multiple choice toggles options with clicks, letters or Space, and Return
+  moves on with what's checked. Nothing checked skips an optional question.
+- × declines the whole set; no answers are sent.
+
+### Sign in to a server (Mac 4)
+
+- The title is the server's ("Authorize the linear MCP server"). The card
+  shows the page's address, a line saying what to do, a field for the
+  address, and **Open** and **Submit**.
+- The page opens once by itself in a browser tab beside the conversation,
+  with that tab focused. Approve there and Kit catches the redirect and
+  answers for you; nothing needs pasting.
+- Signing in from another browser, paste the address it ends up at and
+  Submit. **Open** brings the page back if its tab was closed.
+- The call waiting on the sign-in shows in the transcript as "Signing in".
+
+### Asked while you look elsewhere (Mac 5)
+
+- A request shows only on its session's Agent tab, so elsewhere it is
+  marked.
+- The Agent tab adds a warning dot after its name while another tab is
+  selected, as other waiting tabs do ([workspace.md](workspace.md), Tab
+  states). Selecting it shows the card, which takes focus.
+- The sidebar shows a warning **?** beside every session waiting on you, in
+  place of its unread dot.
+- If Kit isn't the frontmost app, its Dock icon bounces once for a new
+  request, at most every two seconds.
+
+## iPhone
+
+### A question arrives (iPhone 1, phone 1)
+
+- The request opens as a sheet over the conversation, at half height; drag
+  it up for the full screen. The body scrolls; the buttons stay at the
+  bottom.
+- The header has a warning **?**, the title, who asks and the queue under
+  it, **⌄** to fold the sheet, and × to decline.
+- Options are radio buttons for one choice and checkboxes for several, with
+  their detail under the label. Tapping an option selects it; **Submit**
+  answers, so a stray tap never sends.
+
+### Folded to read the transcript (iPhone 1, phone 2)
+
+- Swiping the sheet down, or ⌄, folds it into a bar above the composer:
+  **?**, "Waiting for you", the title, and **Answer**. Tapping the bar or
+  Answer, or swiping it up, opens the sheet again.
+- A new request arrives open, even if the last one was folded.
+- The composer's placeholder becomes **Or reply instead…**. Sending a
+  message, typed or dictated, declines the request.
+
+### Approve a tool (iPhone 1, phone 3)
+
+- A yes-or-no request has two full-width buttons side by side, the leading
+  answer in black and the other in grey.
+
+### Several questions (iPhone 1, phone 4)
+
+- The header has the set's title, the trail of dots, and ⌄; there's no ×.
+  "QUESTION 2 OF 3" sits over each question.
+- The buttons are **Back** once past the first question, **Skip** for an
+  optional one, and **Next**, or **Submit** on the last. **Skip questions**
+  under them declines the set.
+
+### Sign in to a server (iPhone 2, phone 1)
+
+- The sheet shows the page's address, "Approve access in your browser, then
+  paste the address it ends up at.", a field for the address, and **Open**
+  and **Submit**.
+- Open takes the page to your browser. The field doesn't autocorrect or
+  dictate, and Submit sends nothing while it's empty.
+
+### Waiting marks (iPhone 2, phones 2 and 3)
+
+- While you read a subagent, the **Agent** chip has a warning dot.
+- In the Sessions list, a session waiting on you leads with a warning **?**.
+  Its preview says what it asks, in warning: "Question:", "Approve:" or
+  "Sign in:", then the title. A session last seen from a server that can't be
+  reached says "Was asking: …" in grey.
+
+## Changes from the shipped apps
+
+- **Mac sidebar.** The shipped sidebar doesn't mark a session that waits on
+  you. The design adds **?**, as the iPhone's Sessions list has.
+- **Mac Agent tab.** The shipped Agent tab has no mark when a request waits
+  behind another tab. The design adds the warning dot other waiting tabs
+  use.
+- **Composer placeholder.** Both apps keep "Ask Kit…" while a request waits.
+  The design says "Or reply instead…", since sending declines the request.
+- **Mac source.** The shipped card shows the plugin's name as plain grey
+  text; the design puts it in a pill.
+- **Mac sign-in hint.** The shipped line is "Approve access at this address
+  in Kit's browser, and Kit continues. In another browser, paste the address
+  it ends up at." The design says "Approve access in Kit's browser and Kit
+  continues. Signing in elsewhere? Paste the address that browser ends up
+  at."
+- **Mac transcript.** The shipped transcript shows the waiting tool as
+  running. The design says "Needs approval" or "Signing in" in its place.
+- **iPhone Agent chip.** The shipped chip is labelled "Main" and its mark is
+  an accent dot. The design says "Agent", as the Mac does, with a warning
+  dot, as every other waiting mark has.
+
+## Open questions
+
+- Whether the Mac should show a waiting request's title on the Agent tab's
+  hover, so you can tell what waits without switching.
+- Whether iPhone sign-in should open the page in an in-app browser that
+  catches the redirect, as the Mac does, instead of asking you to paste.
