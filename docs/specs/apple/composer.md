@@ -74,7 +74,11 @@ The rules on both apps:
 - The pill names the session's model and thinking level. Clicking the
   model opens the command palette on its model list, the one `/model`
   opens: searchable by name, id or provider, each row with its context
-  size and its provider, the current one marked and selected. Clicking the
+  size and its provider, the current one marked and selected. Each row
+  leads with its provider's mark: Phosphor's `open-ai-logo` for OpenAI and
+  OpenAI Codex and `google-logo` for Google, and drawn marks in Phosphor's
+  grid for Anthropic and OpenCode (Zen and Go). A provider without a mark,
+  such as SubQ, keeps the sparkle. Clicking the
   level opens the palette on the model's thinking levels, as `/thinking`
   does. Return or a click applies the choice and closes the palette; Esc
   closes it unchanged. A model without thinking levels shows only its name.

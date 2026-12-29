@@ -893,7 +893,7 @@
            "component": "MacMenuItem",
            "name": "M1",
            "props": {
-            "glyph": "sparkle",
+            "glyph": "open-ai-logo",
             "keyed": "yes",
             "label": "GPT-6 Luna — 400K context",
             "shortcut": "current",
@@ -904,14 +904,19 @@
            "id": "n1e",
            "component": "MacMenuItem",
            "name": "M2",
-           "props": {"glyph": "sparkle", "keyed": "yes", "label": "GPT-6 Mini — 400K context", "shortcut": "openai"}
+           "props": {
+            "glyph": "open-ai-logo",
+            "keyed": "yes",
+            "label": "GPT-6 Mini — 400K context",
+            "shortcut": "openai"
+           }
           },
           {
            "id": "n1f",
            "component": "MacMenuItem",
            "name": "M3",
            "props": {
-            "glyph": "sparkle",
+            "glyph": "anthropic-logo",
             "keyed": "yes",
             "label": "Claude Opus 5 — 1M context",
             "shortcut": "anthropic"
@@ -922,7 +927,7 @@
            "component": "MacMenuItem",
            "name": "M4",
            "props": {
-            "glyph": "sparkle",
+            "glyph": "anthropic-logo",
             "keyed": "yes",
             "label": "Claude Sonnet 5 — 1M context",
             "shortcut": "anthropic"
@@ -932,14 +937,19 @@
            "id": "n1h",
            "component": "MacMenuItem",
            "name": "M5",
-           "props": {"glyph": "sparkle", "keyed": "yes", "label": "Gemini 3 Pro — 1M context", "shortcut": "google"}
+           "props": {
+            "glyph": "google-logo",
+            "keyed": "yes",
+            "label": "Gemini 3 Pro — 1M context",
+            "shortcut": "google"
+           }
           },
           {
            "id": "n1i",
            "component": "MacMenuItem",
            "name": "M6",
            "props": {
-            "glyph": "sparkle",
+            "glyph": "google-logo",
             "keyed": "yes",
             "label": "Gemini 3 Flash — 1M context",
             "shortcut": "google"
@@ -949,20 +959,30 @@
            "id": "n1j",
            "component": "MacMenuItem",
            "name": "M7",
-           "props": {"glyph": "sparkle", "keyed": "yes", "label": "Kimi K3 — 256K context", "shortcut": "opencode"}
+           "props": {
+            "glyph": "opencode-logo",
+            "keyed": "yes",
+            "label": "Kimi K3 — 256K context",
+            "shortcut": "opencode"
+           }
           },
           {
            "id": "n1k",
            "component": "MacMenuItem",
            "name": "M8",
-           "props": {"glyph": "sparkle", "keyed": "yes", "label": "GLM 5 — 200K context", "shortcut": "opencode"}
+           "props": {
+            "glyph": "opencode-logo",
+            "keyed": "yes",
+            "label": "GLM 5 — 200K context",
+            "shortcut": "opencode"
+           }
           },
           {
            "id": "n1l",
            "component": "MacMenuItem",
            "name": "M9",
            "props": {
-            "glyph": "sparkle",
+            "glyph": "opencode-logo",
             "keyed": "yes",
             "label": "Qwen 4 Coder — 256K context",
             "shortcut": "opencode"

@@ -1,24 +1,48 @@
 {
  "comments": [
   {
-   "id": "ckjev",
-   "on": "n448",
+   "id": "cbux5",
+   "on": "n1d",
    "board": "n43y",
-   "at": [86, 9],
+   "part": [0, 0],
+   "at": [21, 12],
    "thread": [
     {
      "by": "person",
-     "at": "2026-12-29T03:42:34Z",
-     "text": "the model options is usually a large list. this won't be a good UX for that. i think this button should  just trigger the palette/picker UX so there's one consistent way to change model and thinking"
+     "at": "2026-12-29T03:44:54Z",
+     "text": "we should look into whether there are phosphor icons for the supported providers or making custom ones where necessary"
     },
     {
      "by": "Kit",
-     "at": "2026-12-29T03:44:32Z",
-     "text": "Done: the pill keeps the model and the level as two targets, but each now opens the command palette on the same list /model or /thinking opens: searchable by name, id or provider, with context size and provider on each row, the current one marked. No separate menu any more. While a turn runs the model list is dimmed; thinking can still change. The spec lists it as a change from the shipped popovers."
+     "at": "2026-12-29T03:48:53Z",
+     "text": "Looked into it. Phosphor 2.1 has open-ai-logo and google-logo, which cover OpenAI, OpenAI Codex and Google. It has nothing for Anthropic, OpenCode or SubQ. I drew Anthropic's A\\ and OpenCode's block mark on Phosphor's 256 grid at about its regular weight, added all four to icons-mica, and put them on the model rows. OpenCode's mark is two-tone, but icons here draw in one colour, so its lower half is solid. SubQ has no mark I could find, so it keeps the sparkle. The composer pill still shows the sparkle; it could show the current provider's mark too if you want."
     }
    ],
-   "was": [192, 475],
    "addressed": true
+  },
+  {
+   "id": "cw2tx",
+   "on": "n477",
+   "board": "n46w",
+   "at": [200, 3],
+   "thread": [
+    {"by": "person", "at": "2026-12-29T03:45:54Z", "text": "make the thinking slot a pill too. same on iphone"}
+   ]
+  },
+  {
+   "id": "c94y4",
+   "on": "n47q",
+   "board": "n46w",
+   "part": [0, 4],
+   "at": [475, 9],
+   "thread": [{"by": "person", "at": "2026-12-29T03:46:28Z", "text": "this button looks too big here"}]
+  },
+  {
+   "id": "cy5p6",
+   "on": "n48u",
+   "board": "n486",
+   "at": [296, 7],
+   "thread": [{"by": "person", "at": "2026-12-29T03:47:19Z", "text": "all these notices should be a pill"}]
   }
  ]
 }
