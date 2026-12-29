@@ -4607,21 +4607,21 @@
               {
                "id": "n1ta",
                "name": "Resolve",
+               "style": {"layout": "row", "align": "center", "gap": 8, "justify": "end"},
                "children": [
-                {
-                 "id": "n1tb",
-                 "name": "Choose New Lines",
-                 "component": "MacButton",
-                 "props": {"label": "Choose New Lines", "variant": "primary", "size": "regular"}
-                },
                 {
                  "id": "n1tc",
                  "name": "Delete",
                  "component": "MacButton",
                  "props": {"label": "Delete", "variant": "default", "size": "regular"}
+                },
+                {
+                 "id": "n1tb",
+                 "name": "Choose New Lines",
+                 "component": "MacButton",
+                 "props": {"label": "Choose New Lines", "variant": "primary", "size": "regular"}
                 }
-               ],
-               "style": {"layout": "row", "align": "center", "gap": 8}
+               ]
               }
              ],
              "style": {"layout": "column", "align": "stretch", "padding": [0, 16], "gap": 8}

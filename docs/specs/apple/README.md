@@ -15,6 +15,8 @@ platform name. A narrow Mac tile should reflow like an equally wide phone.
 Native navigation, system controls and gestures can differ where needed;
 document the reason rather than maintaining a second version of the content.
 
+In a row of action buttons, place the primary action on the right.
+
 ## Flows
 
 | Area | Spec |
