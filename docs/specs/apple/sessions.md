@@ -14,7 +14,7 @@ A session has one status at a time, and both apps mark it the same way:
 |---|---|
 | Waiting on you (a question, an approval, a sign-in) | **?** on the warning colour |
 | Working | Mac: small Mica spinner. iPhone: accent spinner |
-| A turn finished while you were elsewhere | Mac: no mark. iPhone: green check |
+| A turn finished while you were elsewhere | No mark. On iPhone the title stays semibold until seen. |
 | Last seen on a server that can't be reached (iPhone) | Hollow ring; title and preview muted |
 | Nothing new | No mark |
 
@@ -147,8 +147,10 @@ A session has one status at a time, and both apps mark it the same way:
 - If nothing needs you, show the rows without either heading. If every
   session needs you, omit **Other sessions**. Answering the last request
   leaves the selected server unchanged.
-- A row is a lane mark, the title (semibold while it has a mark), a one-line
-  preview, its age, and its server and folder in mono. The preview says what
+- Idle rows leave the mark column empty. An unseen reply or change keeps
+  the title semibold and the row ahead of working sessions until seen.
+- Each row shows the title, a one-line preview, its age, and its server
+  and folder in mono. The preview says what
   it's asking ("Approve: …", "Question: …", in the warning colour), what
   it's doing, or how its last reply began.
 - Pull to refresh. Tapping a row opens the session.
@@ -219,9 +221,9 @@ A session has one status at a time, and both apps mark it the same way:
   composer's command search. Changes, Files and Notes are tabs in this
   design (see [workspace.md](workspace.md)), so the menu adds Rename… and
   Fork… beside Details and Delete…; both stay in the command search too.
-- **Mac finished marks.** The shipped Mac puts a green check on a row or
-  tab whose turn finished while you were elsewhere. This design drops it as
-  more noise than help; only working and waiting are marked.
+- **Finished turns.** Both shipped apps mark unseen finished turns with a
+  green check. This design removes the check on both platforms. On iPhone,
+  unseen changes still affect title weight and list order.
 - **Mac launcher row.** The shipped sidebar puts New session rows after
   every server's group, belonging to none. This design puts one at the top
   of the group of the server it lists.

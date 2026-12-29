@@ -17,6 +17,8 @@
    "choices": {"lane": ["none", "asking", "working", "finished", "stale"], "stands": ["yes", "no"]},
    "children": [
     {
+     "name": "Lane",
+     "style": {"align": "center", "height": 22, "justify": "center", "layout": "row", "width": 20},
      "children": [
       {
        "children": [
@@ -34,7 +36,6 @@
        }
       },
       {"icon": "spinner-arc", "name": "Working", "style": {"color": "$color-accent", "size": 16}},
-      {"icon": "check", "name": "Finished", "style": {"color": "$color-success", "size": 14}},
       {
        "name": "Stale",
        "style": {
@@ -44,9 +45,7 @@
         "width": 10
        }
       }
-     ],
-     "name": "Lane",
-     "style": {"align": "center", "height": 22, "justify": "center", "layout": "row", "width": 20}
+     ]
     },
     {
      "children": [
@@ -90,33 +89,17 @@
    "style": {"align": "start", "gap": 12, "layout": "row", "padding": [11, 20, 0, 20], "width": "full"},
    "variants": [
     {
-     "parts": {
-      "Asking": {"hidden": true},
-      "Finished": {"hidden": true},
-      "Stale": {"hidden": true},
-      "Working": {"hidden": true}
-     },
+     "parts": {"Asking": {"hidden": true}, "Stale": {"hidden": true}, "Working": {"hidden": true}},
      "when": {"lane": "none"}
     },
-    {
-     "parts": {"Finished": {"hidden": true}, "Stale": {"hidden": true}, "Working": {"hidden": true}},
-     "when": {"lane": "asking"}
-    },
-    {
-     "parts": {"Asking": {"hidden": true}, "Finished": {"hidden": true}, "Stale": {"hidden": true}},
-     "when": {"lane": "working"}
-    },
+    {"parts": {"Stale": {"hidden": true}, "Working": {"hidden": true}}, "when": {"lane": "asking"}},
+    {"parts": {"Asking": {"hidden": true}, "Stale": {"hidden": true}}, "when": {"lane": "working"}},
     {
      "parts": {"Asking": {"hidden": true}, "Stale": {"hidden": true}, "Working": {"hidden": true}},
      "when": {"lane": "finished"}
     },
     {
-     "parts": {
-      "Asking": {"hidden": true},
-      "Finished": {"hidden": true},
-      "Title": {"color": "$color-text-muted"},
-      "Working": {"hidden": true}
-     },
+     "parts": {"Asking": {"hidden": true}, "Title": {"color": "$color-text-muted"}, "Working": {"hidden": true}},
      "when": {"lane": "stale"}
     },
     {"parts": {"Preview": {"color": "$color-warn-text"}}, "when": {"lane": "asking"}},

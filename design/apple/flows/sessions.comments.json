@@ -1,23 +1,37 @@
 {
  "comments": [
   {
-   "id": "c24hx",
-   "on": "n1ie",
+   "id": "ckvpw",
+   "on": "n1ik",
    "board": "n1i3",
-   "at": [81, 6],
+   "part": [0, 0],
+   "at": [29, 26],
    "thread": [
     {
      "by": "person",
-     "at": "2026-12-29T14:57:42Z",
-     "text": "The need you I say pill choice can go away. I think it's better to have the actual list sectioned so that the need you stuff is always the top, and then the rest listed separately. And if there are none to show waiting on the user, then that section shouldn't be shown."
+     "at": "2026-12-29T15:13:30Z",
+     "text": "I'm trying to move away from the check mark for idle states because it tends to be or seem kind of noisy"
     },
     {
      "by": "Kit",
-     "at": "2026-12-29T15:02:20Z",
-     "text": "Replaced the pill with a Needs you section at the top, followed by Other sessions. When nothing is waiting, both headings disappear and the list starts with the rows. The first two examples show these states side by side. Server filters apply to both sections."
+     "at": "2026-12-29T15:14:50Z",
+     "text": "Removed the green check from idle rows. Unseen replies still have semibold titles and sort above working sessions, without a replacement icon."
     }
    ],
    "addressed": true
+  },
+  {
+   "id": "cwszf",
+   "on": "n1kc",
+   "board": "n1i3",
+   "at": [7, 42],
+   "thread": [
+    {
+     "by": "person",
+     "at": "2026-12-29T15:14:58Z",
+     "text": "The spacing of this between the pills and the section below seems uneven."
+    }
+   ]
   }
  ]
 }
