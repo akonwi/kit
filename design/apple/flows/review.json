@@ -5634,7 +5634,6 @@
                      ],
                      "name": "Changed",
                      "style": {
-                      "border_bottom": {"color": "$color-warn-border", "width": 1},
                       "fill": "$color-warn-surface",
                       "gap": 8,
                       "layout": "column",

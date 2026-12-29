@@ -1,24 +1,18 @@
 {
  "comments": [
   {
-   "id": "cuazj",
-   "on": "n2m9",
-   "board": "n2iv",
-   "part": [0, 1],
-   "at": [198, 14],
+   "id": "cbk4r",
+   "on": "n2pr",
+   "board": "n2mf",
+   "at": [106, 128],
    "thread": [
-    {
-     "by": "person",
-     "at": "2026-12-29T01:17:51Z",
-     "text": "the user mesages should get treatment that look like user messages not just everything else in the transcript"
-    },
+    {"by": "person", "at": "2026-12-29T01:19:35Z", "text": "remove the bottom border accent"},
     {
      "by": "Kit",
-     "at": "2026-12-29T01:19:17Z",
-     "text": "Done on Mac 3 and iPhone 3: the comments now sit inside the message's bubble, after its text, under the count, each as a card on the bubble's wash. The spec says the comments are part of your message."
+     "at": "2026-12-29T01:19:57Z",
+     "text": "Removed: the banner is now just the warning fill, with no bottom border."
     }
    ],
-   "was": [526, 745],
    "addressed": true
   }
  ]
