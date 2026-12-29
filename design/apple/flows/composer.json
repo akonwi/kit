@@ -1,0 +1,3336 @@
+{
+ "vellum": 2,
+ "target": "web",
+ "uses": ["../mica-forward.json"],
+ "tokens": {},
+ "themes": {},
+ "components": {
+  "MacCell": {
+   "name": "MacCell",
+   "props": {"caption": "Empty", "mark": "none"},
+   "choices": {"mark": ["none", "running", "failed", "stopped", "timed-out", "waiting"]},
+   "children": [
+    {
+     "name": "Caption",
+     "slot": "caption",
+     "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 11, "tracking": 0.02},
+     "text": "Empty"
+    },
+    {
+     "children": [
+      {
+       "children": [
+        {
+         "component": "PaneTab",
+         "name": "Agent",
+         "props": {"glyph": "chat-circle", "label": "Agent", "mark": "{mark}", "state": "focused"}
+        },
+        {"component": "PaneTab", "name": "reviewer", "props": {"glyph": "robot", "label": "reviewer"}},
+        {
+         "children": [
+          {"icon": "plus", "name": "G", "style": {"color": "$color-text-muted", "size": 13}}
+         ],
+         "name": "Add",
+         "style": {"align": "center", "height": 28, "justify": "center", "layout": "row", "width": 28}
+        }
+       ],
+       "name": "Tabs",
+       "style": {"align": "center", "gap": 2, "height": 40, "layout": "row", "padding": [0, 10, 0, 12]}
+      },
+      {
+       "children": [],
+       "name": "Transcript",
+       "slot": "children",
+       "style": {
+        "align": "stretch",
+        "clip": true,
+        "gap": 16,
+        "grow": 1,
+        "layout": "column",
+        "padding": [12, 24, 0, 24]
+       }
+      },
+      {
+       "children": [],
+       "name": "Bottom",
+       "slot": "bottom",
+       "style": {"align": "stretch", "gap": 8, "layout": "column", "padding": [0, 16, 16, 16]}
+      },
+      {
+       "children": [],
+       "name": "Overlay",
+       "slot": "overlay",
+       "style": {"pin": {"bottom": 0, "left": 0, "right": 0, "top": 0}}
+      }
+     ],
+     "name": "Tile",
+     "style": {
+      "align": "stretch",
+      "border": {"color": "$color-accent", "width": 1},
+      "clip": true,
+      "continuous": true,
+      "fill": "$color-surface",
+      "height": 560,
+      "layout": "column",
+      "radius": "$radius-lg",
+      "width": "full"
+     }
+    }
+   ],
+   "style": {"gap": 10, "layout": "column", "width": 520}
+  },
+  "Thumb": {
+   "name": "Thumb",
+   "props": {"state": "ready"},
+   "choices": {"state": ["ready", "uploading"]},
+   "children": [
+    {"icon": "photo", "name": "Photo", "style": {"color": "$color-text/35", "size": 18}},
+    {
+     "children": [
+      {"icon": "xmark", "name": "XGlyph", "style": {"color": "$color-text", "size": 8}}
+     ],
+     "name": "Remove",
+     "style": {
+      "align": "center",
+      "fill": "$color-surface",
+      "height": 16,
+      "justify": "center",
+      "layout": "row",
+      "pin": {"right": -5, "top": -5},
+      "radius": "$radius-full",
+      "shadow": {"blur": 3, "color": "#00000033", "x": 0, "y": 1},
+      "width": 16
+     }
+    },
+    {
+     "component": "MacSpinner",
+     "name": "Spinner",
+     "props": {"size": "small"},
+     "style": {"hidden": true, "pin": {"center_x": 0, "center_y": 0}}
+    }
+   ],
+   "style": {
+    "align": "center",
+    "continuous": true,
+    "gradient": {"angle": 135, "space": "oklab", "stops": ["oklch(86% 0.06 250)", "oklch(78% 0.09 300)"]},
+    "height": 44,
+    "justify": "center",
+    "layout": "row",
+    "radius": "$radius-md",
+    "width": 44
+   },
+   "variants": [
+    {
+     "parts": {"Photo": {"hidden": true}, "Spinner": {"hidden": false}},
+     "style": {"opacity": 0.6},
+     "when": {"state": "uploading"}
+    }
+   ]
+  },
+  "AttachChip": {
+   "name": "AttachChip",
+   "props": {"glyph": "file", "label": "build.log", "state": "ready"},
+   "choices": {"state": ["ready", "failed"]},
+   "children": [
+    {"icon": "{glyph}", "name": "Glyph", "style": {"color": "$color-text-muted", "size": 12}},
+    {
+     "name": "Label",
+     "slot": "label",
+     "style": {
+      "color": "$color-text",
+      "font": "$font-mono",
+      "max_width": 170,
+      "size": "$text-2xs",
+      "truncate": "middle"
+     },
+     "text": "build.log"
+    },
+    {
+     "children": [
+      {"icon": "xmark", "name": "XGlyph", "style": {"color": "$color-text-muted", "size": 9}}
+     ],
+     "name": "Remove",
+     "style": {
+      "align": "center",
+      "height": 16,
+      "justify": "center",
+      "layout": "row",
+      "radius": "$radius-full",
+      "width": 16
+     }
+    }
+   ],
+   "style": {
+    "align": "center",
+    "fill": "$color-text/6",
+    "gap": 6,
+    "height": 24,
+    "layout": "row",
+    "padding": [0, 4, 0, 8],
+    "radius": "$radius-full"
+   },
+   "variants": [
+    {
+     "parts": {"Glyph": {"color": "$color-danger"}, "Label": {"color": "$color-danger-text"}},
+     "style": {"fill": "$color-danger-surface"},
+     "when": {"state": "failed"}
+    }
+   ]
+  },
+  "QueueRow": {
+   "name": "QueueRow",
+   "props": {"n": "1", "text": "Also run the iOS UI tests when that passes."},
+   "children": [
+    {
+     "name": "N",
+     "slot": "n",
+     "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 11, "width": 12},
+     "text": "1"
+    },
+    {
+     "name": "Text",
+     "slot": "text",
+     "style": {"color": "$color-text", "grow": 1, "shrink": 1, "size": "$text-sm", "truncate": "end"},
+     "text": "Also run the iOS UI tests when that passes."
+    }
+   ],
+   "style": {
+    "align": "center",
+    "border_top": {"color": "$color-border", "width": 1},
+    "gap": 10,
+    "height": 28,
+    "layout": "row",
+    "padding": [0, 12]
+   }
+  },
+  "QueueTray": {
+   "name": "QueueTray",
+   "props": {"held": "no", "problem": "Couldn’t start: the provider refused the request.", "title": "2 queued"},
+   "choices": {"held": ["no", "yes"]},
+   "children": [
+    {
+     "children": [
+      {"icon": "stack", "name": "G", "style": {"color": "$color-text-muted", "size": 13}},
+      {
+       "name": "Title",
+       "slot": "title",
+       "style": {"color": "$color-text-muted", "grow": 1, "size": "$text-sm"},
+       "text": "2 queued"
+      },
+      {"component": "MacButton", "name": "Edit", "props": {"label": "Edit", "size": "small", "variant": "plain"}},
+      {"component": "MacButton", "name": "Clear", "props": {"label": "Clear", "size": "small", "variant": "plain"}},
+      {"component": "MacButton", "name": "Send now", "props": {"label": "Send now", "size": "small"}}
+     ],
+     "name": "Header",
+     "style": {"align": "center", "gap": 4, "height": 32, "layout": "row", "padding": [0, 6, 0, 12]}
+    },
+    {
+     "name": "Problem",
+     "slot": "problem",
+     "style": {
+      "color": "$color-danger-text",
+      "hidden": true,
+      "line_height": 17,
+      "margin": [0, 12, 4, 12],
+      "size": "$text-sm",
+      "width": "full",
+      "wrap": true
+     },
+     "text": "Couldn’t start: the provider refused the request."
+    },
+    {
+     "children": [],
+     "name": "Rows",
+     "slot": "children",
+     "style": {"align": "stretch", "layout": "column", "padding": [0, 0, 6, 0]}
+    }
+   ],
+   "style": {
+    "align": "stretch",
+    "continuous": true,
+    "glass": {},
+    "layout": "column",
+    "radius": "$mac-menu-radius",
+    "shadow": {"blur": 24, "color": "#0000001A", "x": 0, "y": 8},
+    "width": "full"
+   },
+   "variants": [
+    {"parts": {"Problem": {"hidden": false}, "Send now": {"opacity": 0.4}}, "when": {"held": "yes"}}
+   ]
+  },
+  "Notice": {
+   "name": "Notice",
+   "props": {"glyph": "exclamation-circle", "text": "Kit can’t use the microphone.", "tone": "neutral"},
+   "choices": {"tone": ["neutral", "danger", "warn"]},
+   "children": [
+    {"icon": "{glyph}", "name": "Glyph", "style": {"color": "$color-text-muted", "size": 13}},
+    {
+     "name": "Text",
+     "slot": "text",
+     "style": {
+      "color": "$color-text-muted",
+      "grow": 1,
+      "line_height": 17,
+      "shrink": 1,
+      "size": "$text-sm",
+      "wrap": true
+     },
+     "text": "Kit can’t use the microphone."
+    },
+    {"children": [], "name": "Actions", "slot": "children", "style": {"align": "center", "gap": 2, "layout": "row"}}
+   ],
+   "style": {"align": "center", "gap": 8, "layout": "row", "min_height": 28, "padding": [0, 2, 0, 6]},
+   "variants": [
+    {
+     "parts": {"Glyph": {"color": "$color-danger"}, "Text": {"color": "$color-danger-text"}},
+     "when": {"tone": "danger"}
+    },
+    {"parts": {"Glyph": {"color": "$color-warn"}, "Text": {"color": "$color-warn-text"}}, "when": {"tone": "warn"}}
+   ]
+  },
+  "PhoneTabs": {
+   "name": "PhoneTabs",
+   "children": [
+    {
+     "children": [
+      {
+       "children": [
+        {
+         "children": [
+          {"icon": "chat-circle", "name": "I", "style": {"color": "$color-accent", "size": 24}}
+         ],
+         "fills": "icon",
+         "name": "Ic",
+         "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+        }
+       ],
+       "component": "IOSTab",
+       "name": "Chat",
+       "props": {"current": "yes", "label": "Chat"}
+      },
+      {
+       "children": [
+        {
+         "children": [
+          {"icon": "git-diff", "name": "I", "style": {"color": "$color-text", "size": 24}}
+         ],
+         "fills": "icon",
+         "name": "Ic",
+         "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+        }
+       ],
+       "component": "IOSTab",
+       "name": "Diff",
+       "props": {"label": "Diff"}
+      },
+      {
+       "children": [
+        {
+         "children": [
+          {"icon": "files", "name": "I", "style": {"color": "$color-text", "size": 24}}
+         ],
+         "fills": "icon",
+         "name": "Ic",
+         "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+        }
+       ],
+       "component": "IOSTab",
+       "name": "Files",
+       "props": {"label": "Files"}
+      },
+      {
+       "children": [
+        {
+         "children": [
+          {"icon": "note", "name": "I", "style": {"color": "$color-text", "size": 24}}
+         ],
+         "fills": "icon",
+         "name": "Ic",
+         "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+        }
+       ],
+       "component": "IOSTab",
+       "name": "Notes",
+       "props": {"label": "Notes"}
+      },
+      {
+       "children": [
+        {
+         "children": [
+          {"icon": "terminal-window", "name": "I", "style": {"color": "$color-text", "size": 24}}
+         ],
+         "fills": "icon",
+         "name": "Ic",
+         "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+        }
+       ],
+       "component": "IOSTab",
+       "name": "Shell",
+       "props": {"label": "Shell"}
+      }
+     ],
+     "component": "IOSTabBar",
+     "name": "Bar",
+     "style": {"width": "full"}
+    }
+   ],
+   "style": {"align": "stretch", "layout": "column", "width": "full"}
+  },
+  "CmdGlyph": {
+   "name": "CmdGlyph",
+   "props": {"active": "yes"},
+   "choices": {"active": ["no", "yes"]},
+   "children": [
+    {"name": "Slash", "style": {"color": "$color-text-muted", "size": 15, "weight": 700}, "text": "/"}
+   ],
+   "style": {
+    "align": "center",
+    "border": {"color": "$color-text-muted", "width": 1.5},
+    "continuous": true,
+    "height": 24,
+    "justify": "center",
+    "layout": "row",
+    "radius": 7,
+    "width": 24
+   },
+   "variants": [
+    {
+     "style": {"border": {"color": "$color-accent", "width": 1.5}, "fill": "$color-accent"},
+     "when": {"active": "yes"},
+     "parts": {"Slash": {"color": "#FFFFFF"}}
+    }
+   ]
+  },
+  "CmdRow": {
+   "name": "CmdRow",
+   "props": {
+    "checked": "no",
+    "detail": "Review recent changes in <scope>",
+    "glyph": "chat-centered-text",
+    "name": "review",
+    "state": "rest",
+    "value": "project"
+   },
+   "choices": {"checked": ["no", "yes"], "state": ["rest", "pressed"]},
+   "children": [
+    {
+     "children": [
+      {"icon": "{glyph}", "name": "Glyph", "style": {"color": "$color-text", "size": 18}}
+     ],
+     "name": "Lead",
+     "style": {"align": "center", "height": 28, "justify": "center", "layout": "row", "width": 28}
+    },
+    {
+     "children": [
+      {
+       "name": "Name",
+       "slot": "name",
+       "style": {"color": "$color-text", "size": 16, "truncate": "end", "weight": 500},
+       "text": "review"
+      },
+      {
+       "name": "Detail",
+       "slot": "detail",
+       "style": {"color": "$color-text-muted", "size": 14, "truncate": "end"},
+       "text": "Review recent changes in <scope>"
+      }
+     ],
+     "name": "Text",
+     "style": {"gap": 1, "grow": 1, "layout": "column", "shrink": 1}
+    },
+    {"name": "Value", "slot": "value", "style": {"color": "$color-text-muted", "size": 14}, "text": "project"},
+    {"icon": "check", "name": "Check", "style": {"color": "$color-accent", "hidden": true, "size": 16}}
+   ],
+   "style": {"align": "center", "gap": 12, "layout": "row", "min_height": 54, "padding": [6, 14], "radius": 16},
+   "variants": [
+    {"style": {"fill": "$color-text/6"}, "when": {"state": "pressed"}},
+    {"parts": {"Check": {"hidden": false}}, "when": {"checked": "yes"}}
+   ]
+  }
+ },
+ "boards": [
+  {
+   "id": "n42j",
+   "name": "Mac 1 · Writing a message",
+   "style": {
+    "layout": "column",
+    "width": 2232,
+    "fill": "$color-surface-raised",
+    "gap": 24,
+    "padding": [40, 40, 48, 40]
+   },
+   "children": [
+    {
+     "id": "n42k",
+     "children": [
+      {
+       "id": "n42l",
+       "name": "Eyebrow",
+       "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 11, "tracking": 0.08, "weight": 500},
+       "text": "COMPOSER · MAC 1 · WRITING A MESSAGE"
+      },
+      {
+       "id": "n42m",
+       "name": "Title",
+       "style": {"color": "$color-text", "size": 28, "weight": 700},
+       "text": "One field, and what it can carry"
+      },
+      {
+       "id": "n42n",
+       "name": "Body",
+       "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
+       "text": "The composer sits at the bottom of the Agent tab. Return sends; ⌘Return starts a new line. + opens what the field can do besides text, and each item names the character that does the same thing as you type: @ for a file, # for a session, / for commands, ! for a shell command. Files dropped or pasted onto the composer attach. Everything waiting to go with the message — comments, images, files — sits in one row above the text. ↑ in an empty composer brings back earlier messages."
+      }
+     ],
+     "name": "Heading",
+     "style": {"gap": 8, "layout": "column", "width": 1160}
+    },
+    {
+     "id": "n42o",
+     "name": "Cells",
+     "style": {"align": "start", "gap": 24, "layout": "row"},
+     "children": [
+      {
+       "id": "n42p",
+       "children": [
+        {
+         "id": "n42q",
+         "children": [
+          {
+           "id": "n42r",
+           "name": "T",
+           "style": {"color": "$color-text", "line_height": 20, "size": "$text-md", "width": "full", "wrap": true},
+           "text": "Add a concise doc comment to oklch(_:_:_:) and run the session tests."
+          }
+         ],
+         "fills": "children",
+         "name": "User turn",
+         "style": {
+          "continuous": true,
+          "fill": "$kit-user-turn",
+          "layout": "row",
+          "padding": [10, 14],
+          "radius": "$radius-lg"
+         }
+        },
+        {
+         "id": "n42s",
+         "fills": "children",
+         "name": "Prose",
+         "style": {"color": "$color-text", "line_height": 21, "size": "$text-md", "width": "full", "wrap": true},
+         "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+        },
+        {
+         "id": "n42t",
+         "component": "Composer",
+         "fills": "bottom",
+         "name": "Composer",
+         "parts": {"Add": {"fill": "$color-text/12"}, "Send": {"opacity": 0.3}}
+        },
+        {
+         "id": "n42u",
+         "children": [
+          {
+           "id": "n42v",
+           "component": "MacMenuItem",
+           "name": "Attach",
+           "props": {"glyph": "paperclip", "label": "Attach Files…", "state": "highlighted"}
+          },
+          {"id": "n42w", "component": "MacMenuRule", "name": "Rule"},
+          {
+           "id": "n42x",
+           "component": "MacMenuItem",
+           "name": "File",
+           "props": {"glyph": "file", "keyed": "yes", "label": "Mention a File", "shortcut": "@"}
+          },
+          {
+           "id": "n42y",
+           "component": "MacMenuItem",
+           "name": "Session",
+           "props": {"glyph": "chat-circle", "keyed": "yes", "label": "Mention a Session", "shortcut": "#"}
+          },
+          {
+           "id": "n42z",
+           "component": "MacMenuItem",
+           "name": "Commands",
+           "props": {"glyph": "list", "keyed": "yes", "label": "Commands", "shortcut": "/"}
+          },
+          {
+           "id": "n430",
+           "component": "MacMenuItem",
+           "name": "Shell",
+           "props": {"glyph": "terminal-window", "keyed": "yes", "label": "Shell Command", "shortcut": "!"}
+          }
+         ],
+         "component": "MacMenu",
+         "fills": "overlay",
+         "name": "Add menu",
+         "style": {"pin": {"bottom": 104, "left": 30}, "width": 236}
+        }
+       ],
+       "component": "MacCell",
+       "name": "Cell 1",
+       "props": {"caption": "+ · what the field can do"}
+      },
+      {
+       "id": "n431",
+       "children": [
+        {
+         "id": "n432",
+         "children": [
+          {
+           "id": "n433",
+           "name": "T",
+           "style": {"color": "$color-text", "line_height": 20, "size": "$text-md", "width": "full", "wrap": true},
+           "text": "Add a concise doc comment to oklch(_:_:_:) and run the session tests."
+          }
+         ],
+         "fills": "children",
+         "name": "User turn",
+         "style": {
+          "continuous": true,
+          "fill": "$kit-user-turn",
+          "layout": "row",
+          "padding": [10, 14],
+          "radius": "$radius-lg"
+         }
+        },
+        {
+         "id": "n434",
+         "fills": "children",
+         "name": "Prose",
+         "style": {"color": "$color-text", "line_height": 21, "size": "$text-md", "width": "full", "wrap": true},
+         "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+        },
+        {
+         "id": "n435",
+         "children": [
+          {
+           "id": "n436",
+           "fills": "draft",
+           "name": "Text",
+           "runs": [
+            {"text": "Say the same in the tokens file, "},
+            {"style": {"color": "$color-accent"}, "text": "@MicaTok"}
+           ],
+           "style": {"color": "$color-text", "line_height": 20, "size": "$text-md", "width": "full", "wrap": true},
+           "text": "Say the same in the tokens file, @MicaTok"
+          }
+         ],
+         "component": "Composer",
+         "fills": "bottom",
+         "name": "Composer",
+         "parts": {"Mic": {"hidden": true}}
+        },
+        {
+         "id": "n437",
+         "children": [
+          {
+           "id": "n438",
+           "component": "MacMenuItem",
+           "name": "M1",
+           "props": {
+            "glyph": "file",
+            "label": "apps/macos/Sources/Kit/Support/MicaTokens.swift",
+            "state": "highlighted"
+           }
+          },
+          {
+           "id": "n439",
+           "component": "MacMenuItem",
+           "name": "M2",
+           "props": {"glyph": "file", "label": "apps/ios/Kit/Theme/MicaTokens.swift"}
+          },
+          {
+           "id": "n43a",
+           "component": "MacMenuItem",
+           "name": "M3",
+           "props": {"glyph": "file", "label": "design/apple/mica-tokens.json"}
+          }
+         ],
+         "component": "MacMenu",
+         "fills": "overlay",
+         "name": "Mentions",
+         "style": {"pin": {"bottom": 104, "left": 120}, "width": 370}
+        }
+       ],
+       "component": "MacCell",
+       "name": "Cell 2",
+       "props": {"caption": "@ · a file in the session's folder"}
+      },
+      {
+       "id": "n43b",
+       "children": [
+        {
+         "id": "n43c",
+         "children": [
+          {
+           "id": "n43d",
+           "name": "T",
+           "style": {"color": "$color-text", "line_height": 20, "size": "$text-md", "width": "full", "wrap": true},
+           "text": "Why does the swatch render darker on the phone?"
+          }
+         ],
+         "fills": "children",
+         "name": "User turn",
+         "style": {
+          "continuous": true,
+          "fill": "$kit-user-turn",
+          "layout": "row",
+          "padding": [10, 14],
+          "radius": "$radius-lg"
+         }
+        },
+        {
+         "id": "n43e",
+         "fills": "children",
+         "name": "Prose",
+         "style": {"color": "$color-text", "line_height": 21, "size": "$text-md", "width": "full", "wrap": true},
+         "text": "It shouldn't. Both apps read the same tokens. A screenshot and the build log would help."
+        },
+        {
+         "id": "n43f",
+         "children": [
+          {
+           "id": "n43g",
+           "component": "AttachChip",
+           "fills": "chips",
+           "name": "Comment",
+           "props": {"glyph": "chat-centered-text", "label": "MicaTheme.swift:29"}
+          },
+          {"id": "n43h", "component": "Thumb", "fills": "chips", "name": "Shot"},
+          {"id": "n43i", "component": "Thumb", "fills": "chips", "name": "Shot 2", "props": {"state": "uploading"}},
+          {"id": "n43j", "component": "AttachChip", "fills": "chips", "name": "Log", "props": {"label": "build.log"}},
+          {
+           "id": "n43k",
+           "fills": "draft",
+           "name": "Text",
+           "style": {"color": "$color-text", "line_height": 20, "size": "$text-md", "width": "full", "wrap": true},
+           "text": "Here it is on the phone, and the log from the last build."
+          }
+         ],
+         "component": "Composer",
+         "fills": "bottom",
+         "name": "Composer",
+         "parts": {"Mic": {"hidden": true}}
+        }
+       ],
+       "component": "MacCell",
+       "name": "Cell 3",
+       "props": {"caption": "Comments, images and files go with the message"}
+      },
+      {
+       "id": "n43l",
+       "children": [
+        {
+         "id": "n43m",
+         "children": [
+          {
+           "id": "n43n",
+           "name": "T",
+           "style": {"color": "$color-text", "line_height": 20, "size": "$text-md", "width": "full", "wrap": true},
+           "text": "Add a concise doc comment to oklch(_:_:_:) and run the session tests."
+          }
+         ],
+         "fills": "children",
+         "name": "User turn",
+         "style": {
+          "continuous": true,
+          "fill": "$kit-user-turn",
+          "layout": "row",
+          "padding": [10, 14],
+          "radius": "$radius-lg"
+         }
+        },
+        {
+         "id": "n43o",
+         "fills": "children",
+         "name": "Prose",
+         "style": {"color": "$color-text", "line_height": 21, "size": "$text-md", "width": "full", "wrap": true},
+         "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+        },
+        {
+         "id": "n43p",
+         "component": "Composer",
+         "fills": "bottom",
+         "name": "Composer",
+         "parts": {"Send": {"opacity": 0.3}}
+        },
+        {
+         "id": "n43q",
+         "children": [
+          {"id": "n43r", "component": "MacMenuTitle", "name": "Title", "props": {"label": "Earlier messages"}},
+          {
+           "id": "n43s",
+           "component": "MacMenuItem",
+           "name": "H1",
+           "props": {
+            "label": "Add a concise doc comment to oklch(_:_:_:) and run the session tests.",
+            "lead": "none",
+            "state": "highlighted"
+           }
+          },
+          {
+           "id": "n43t",
+           "component": "MacMenuItem",
+           "name": "H2",
+           "props": {"label": "Open the PR checks in a browser tab", "lead": "none"}
+          },
+          {
+           "id": "n43u",
+           "component": "MacMenuItem",
+           "name": "H3",
+           "props": {"label": "/review apps/apple", "lead": "none"}
+          },
+          {
+           "id": "n43v",
+           "component": "MacMenuItem",
+           "name": "H4",
+           "props": {"label": "Why does the swatch render darker on the phone?", "lead": "none"}
+          },
+          {"id": "n43w", "component": "MacMenuRule", "name": "Rule"},
+          {
+           "id": "n43x",
+           "name": "Hint",
+           "style": {"color": "$color-text-muted", "margin": [2, 14, 4, 14], "size": "$text-xs"},
+           "text": "Type to filter · Return puts it in the composer"
+          }
+         ],
+         "component": "MacMenu",
+         "fills": "overlay",
+         "name": "History",
+         "style": {"pin": {"bottom": 104, "left": 30}, "width": 420}
+        }
+       ],
+       "component": "MacCell",
+       "name": "Cell 4",
+       "props": {"caption": "↑ in an empty composer · earlier messages"}
+      }
+     ]
+    }
+   ],
+   "at": [0, 0],
+   "theme": "light"
+  },
+  {
+   "id": "n43y",
+   "name": "Mac 2 · Model, commands and shell",
+   "style": {
+    "layout": "column",
+    "width": 2232,
+    "fill": "$color-surface-raised",
+    "gap": 24,
+    "padding": [40, 40, 48, 40]
+   },
+   "children": [
+    {
+     "id": "n43z",
+     "children": [
+      {
+       "id": "n440",
+       "name": "Eyebrow",
+       "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 11, "tracking": 0.08, "weight": 500},
+       "text": "COMPOSER · MAC 2 · MODEL, COMMANDS AND SHELL"
+      },
+      {
+       "id": "n441",
+       "name": "Title",
+       "style": {"color": "$color-text", "size": 28, "weight": 700},
+       "text": "Change the model, run a command, or run the shell"
+      },
+      {
+       "id": "n442",
+       "name": "Body",
+       "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
+       "text": "The pill under the text is the session's model and thinking level; one menu changes either. The model is fixed while a turn runs and says so; thinking can still change. / in an empty composer opens the command palette, where a prompt or plugin command takes its arguments after its name. ! at the start of an empty composer makes the draft a shell command that runs in the session's folder; !! runs it without the agent seeing the output. Esc, or deleting back past the start, makes it a message again."
+      }
+     ],
+     "name": "Heading",
+     "style": {"gap": 8, "layout": "column", "width": 1160}
+    },
+    {
+     "id": "n443",
+     "children": [
+      {
+       "id": "n444",
+       "children": [
+        {
+         "id": "n445",
+         "fills": "children",
+         "name": "Prose",
+         "style": {"color": "$color-text", "line_height": 21, "size": "$text-md", "width": "full", "wrap": true},
+         "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+        },
+        {
+         "id": "n446",
+         "component": "Composer",
+         "fills": "bottom",
+         "name": "Composer",
+         "parts": {"Model picker": {"fill": "$color-text/12"}, "Send": {"opacity": 0.3}}
+        },
+        {
+         "id": "n447",
+         "children": [
+          {"id": "n448", "component": "MacMenuTitle", "name": "Model", "props": {"label": "Model"}},
+          {
+           "id": "n449",
+           "component": "MacMenuItem",
+           "name": "M1",
+           "props": {"keyed": "yes", "label": "GPT-6 Luna", "lead": "check", "shortcut": "openai · 400K"}
+          },
+          {
+           "id": "n44a",
+           "component": "MacMenuItem",
+           "name": "M2",
+           "props": {
+            "keyed": "yes",
+            "label": "Claude Opus 5",
+            "lead": "space",
+            "shortcut": "anthropic · 1M",
+            "state": "highlighted"
+           }
+          },
+          {
+           "id": "n44b",
+           "component": "MacMenuItem",
+           "name": "M3",
+           "props": {"keyed": "yes", "label": "Gemini 3 Pro", "lead": "space", "shortcut": "google · 1M"}
+          },
+          {
+           "id": "n44c",
+           "component": "MacMenuItem",
+           "name": "M4",
+           "props": {"keyed": "yes", "label": "Kimi K3", "lead": "space", "shortcut": "opencode · 256K"}
+          },
+          {"id": "n44d", "component": "MacMenuRule", "name": "Rule"},
+          {"id": "n44e", "component": "MacMenuTitle", "name": "Thinking", "props": {"label": "Thinking"}},
+          {"id": "n44f", "component": "MacMenuItem", "name": "T1", "props": {"label": "low", "lead": "space"}},
+          {"id": "n44g", "component": "MacMenuItem", "name": "T2", "props": {"label": "medium", "lead": "check"}},
+          {"id": "n44h", "component": "MacMenuItem", "name": "T3", "props": {"label": "high", "lead": "space"}}
+         ],
+         "component": "MacMenu",
+         "fills": "overlay",
+         "name": "Model menu",
+         "style": {"pin": {"bottom": 104, "left": 66}, "width": 280}
+        }
+       ],
+       "component": "MacCell",
+       "name": "Cell 1",
+       "props": {"caption": "The model pill · model and thinking"}
+      },
+      {
+       "id": "n44i",
+       "children": [
+        {
+         "id": "n44j",
+         "fills": "children",
+         "name": "Prose",
+         "style": {"color": "$color-text", "line_height": 21, "size": "$text-md", "width": "full", "wrap": true},
+         "text": "Running the session tests again with the race detector."
+        },
+        {
+         "id": "n44k",
+         "component": "Composer",
+         "fills": "bottom",
+         "name": "Composer",
+         "parts": {"Model picker": {"fill": "$color-text/12"}},
+         "props": {"state": "running"}
+        },
+        {
+         "id": "n44l",
+         "children": [
+          {"id": "n44m", "component": "MacMenuTitle", "name": "Model", "props": {"label": "Model"}},
+          {
+           "id": "n44n",
+           "component": "MacMenuItem",
+           "name": "M1",
+           "props": {
+            "keyed": "yes",
+            "label": "GPT-6 Luna",
+            "lead": "check",
+            "shortcut": "openai · 400K",
+            "state": "disabled"
+           }
+          },
+          {
+           "id": "n44o",
+           "component": "MacMenuItem",
+           "name": "M2",
+           "props": {
+            "keyed": "yes",
+            "label": "Claude Opus 5",
+            "lead": "space",
+            "shortcut": "anthropic · 1M",
+            "state": "disabled"
+           }
+          },
+          {
+           "id": "n44p",
+           "component": "MacMenuItem",
+           "name": "M3",
+           "props": {
+            "keyed": "yes",
+            "label": "Gemini 3 Pro",
+            "lead": "space",
+            "shortcut": "google · 1M",
+            "state": "disabled"
+           }
+          },
+          {
+           "id": "n44q",
+           "name": "Locked",
+           "style": {"color": "$color-text-muted", "margin": [2, 14, 4, 14], "size": "$text-xs"},
+           "text": "Model can change when the turn ends"
+          },
+          {"id": "n44r", "component": "MacMenuRule", "name": "Rule"},
+          {"id": "n44s", "component": "MacMenuTitle", "name": "Thinking", "props": {"label": "Thinking"}},
+          {"id": "n44t", "component": "MacMenuItem", "name": "T1", "props": {"label": "low", "lead": "space"}},
+          {"id": "n44u", "component": "MacMenuItem", "name": "T2", "props": {"label": "medium", "lead": "check"}},
+          {
+           "id": "n44v",
+           "component": "MacMenuItem",
+           "name": "T3",
+           "props": {"label": "high", "lead": "space", "state": "highlighted"}
+          }
+         ],
+         "component": "MacMenu",
+         "fills": "overlay",
+         "name": "Model menu",
+         "style": {"pin": {"bottom": 104, "left": 66}, "width": 280}
+        }
+       ],
+       "component": "MacCell",
+       "name": "Cell 2",
+       "props": {"caption": "While a turn runs · the model waits", "mark": "running"}
+      },
+      {
+       "id": "n44w",
+       "children": [
+        {
+         "id": "n44x",
+         "fills": "children",
+         "name": "Prose",
+         "style": {"color": "$color-text", "line_height": 21, "size": "$text-md", "width": "full", "wrap": true},
+         "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+        },
+        {
+         "id": "n44y",
+         "component": "Composer",
+         "fills": "bottom",
+         "name": "Composer",
+         "parts": {"Send": {"opacity": 0.3}}
+        },
+        {
+         "id": "n44z",
+         "children": [
+          {
+           "id": "n450",
+           "children": [
+            {
+             "id": "n451",
+             "icon": "magnifying-glass",
+             "name": "G",
+             "style": {"color": "$color-text-muted", "size": 14}
+            },
+            {
+             "id": "n452",
+             "name": "Query",
+             "runs": [{"text": "review "}, {"style": {"color": "$color-text-muted"}, "text": "apps/apple"}],
+             "style": {"color": "$color-text", "size": "$text-md"},
+             "text": "review apps/apple"
+            },
+            {"id": "n453", "name": "Caret", "style": {"fill": "$color-accent", "height": 16, "width": 1.5}}
+           ],
+           "name": "Search",
+           "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
+          },
+          {"id": "n454", "component": "MacMenuRule", "name": "Rule"},
+          {"id": "n455", "component": "MacMenuTitle", "name": "Prompts", "props": {"label": "Prompts"}},
+          {
+           "id": "n456",
+           "component": "MacMenuItem",
+           "name": "P1",
+           "props": {
+            "glyph": "chat-centered-text",
+            "keyed": "yes",
+            "label": "review — Review recent changes in <scope>",
+            "shortcut": "project",
+            "state": "highlighted"
+           }
+          },
+          {
+           "id": "n457",
+           "component": "MacMenuItem",
+           "name": "P2",
+           "props": {
+            "glyph": "chat-centered-text",
+            "keyed": "yes",
+            "label": "review-pr — Review a pull request",
+            "shortcut": "claude"
+           }
+          },
+          {"id": "n458", "component": "MacMenuTitle", "name": "Commands", "props": {"label": "Commands"}},
+          {
+           "id": "n459",
+           "component": "MacMenuItem",
+           "name": "C1",
+           "props": {
+            "glyph": "git-diff",
+            "keyed": "yes",
+            "label": "Review the working tree",
+            "shortcut": "review-loop"
+           }
+          }
+         ],
+         "component": "MacMenu",
+         "fills": "overlay",
+         "name": "Palette",
+         "style": {"pin": {"left": 24, "right": 24, "top": 52}}
+        }
+       ],
+       "component": "MacCell",
+       "name": "Cell 3",
+       "props": {"caption": "/ · the palette, arguments after the name"}
+      },
+      {
+       "id": "n45a",
+       "component": "MacCell",
+       "name": "Cell 4",
+       "props": {"caption": "! · a shell command in the session's folder"},
+       "children": [
+        {
+         "id": "n45b",
+         "fills": "children",
+         "name": "Prose",
+         "style": {"color": "$color-text", "line_height": 21, "size": "$text-md", "width": "full", "wrap": true},
+         "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+        },
+        {
+         "id": "n45m",
+         "fills": "bottom",
+         "name": "Where",
+         "style": {"color": "$color-text-muted", "font": "$font-mono", "margin": [0, 4, -2, 4], "size": 11},
+         "text": "Runs in ~/kit · Esc makes it a message"
+        },
+        {
+         "id": "n45c",
+         "children": [
+          {
+           "id": "n45d",
+           "fills": "draft",
+           "name": "Text",
+           "style": {
+            "color": "$color-text",
+            "font": "$font-mono",
+            "line_height": 20,
+            "size": "$text-sm",
+            "width": "full",
+            "wrap": true
+           },
+           "text": "go test -race ./internal/session/..."
+          },
+          {
+           "id": "n45e",
+           "children": [
+            {
+             "id": "n45f",
+             "children": [
+              {"id": "n45g", "icon": "terminal-window", "name": "G", "style": {"color": "$color-text", "size": 12}},
+              {
+               "id": "n45h",
+               "name": "T",
+               "style": {"color": "$color-text", "size": "$text-sm", "weight": 500},
+               "text": "Shell"
+              },
+              {"id": "n45i", "icon": "xmark", "name": "X", "style": {"color": "$color-text-muted", "size": 9}}
+             ],
+             "name": "Shell chip",
+             "style": {
+              "align": "center",
+              "fill": "$color-text/6",
+              "gap": 6,
+              "height": 28,
+              "layout": "row",
+              "padding": [0, 10, 0, 10],
+              "radius": "$radius-full"
+             }
+            },
+            {
+             "id": "n45j",
+             "children": [
+              {"id": "n45k", "icon": "eye", "name": "G", "style": {"color": "$color-text-muted", "size": 13}},
+              {
+               "id": "n45l",
+               "name": "T",
+               "style": {"color": "$color-text-muted", "size": "$text-sm"},
+               "text": "Agent sees the output"
+              }
+             ],
+             "name": "Output",
+             "style": {"align": "center", "gap": 6, "height": 28, "layout": "row", "padding": [0, 8]}
+            }
+           ],
+           "fills": "config",
+           "name": "Shell",
+           "style": {"align": "center", "gap": 4, "layout": "row"}
+          }
+         ],
+         "component": "Composer",
+         "fills": "bottom",
+         "name": "Composer",
+         "parts": {"Mic": {"hidden": true}, "Add": {"opacity": 0.35}}
+        }
+       ]
+      }
+     ],
+     "name": "Cells",
+     "style": {"align": "start", "gap": 24, "layout": "row"}
+    }
+   ],
+   "at": [0, 943],
+   "theme": "light"
+  },
+  {
+   "id": "n46w",
+   "name": "Mac 3 · While a turn runs",
+   "style": {
+    "layout": "column",
+    "width": 2232,
+    "fill": "$color-surface-raised",
+    "gap": 24,
+    "padding": [40, 40, 48, 40]
+   },
+   "children": [
+    {
+     "id": "n46x",
+     "children": [
+      {
+       "id": "n46y",
+       "name": "Eyebrow",
+       "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 11, "tracking": 0.08, "weight": 500},
+       "text": "COMPOSER · MAC 3 · WHILE A TURN RUNS"
+      },
+      {
+       "id": "n46z",
+       "name": "Title",
+       "style": {"color": "$color-text", "size": 28, "weight": 700},
+       "text": "Stop it, queue behind it, or steer it"
+      },
+      {
+       "id": "n470",
+       "name": "Body",
+       "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
+       "text": "While the agent works, the button is Stop, and ⌘. stops from anywhere in the session. Typing turns it into Send: a message sent now waits in the queue and starts its own turn when this one ends. The queue shows above the composer. Send now steers the running turn with everything queued; Return in an empty composer does the same, and ↑ moves the queue back into the composer to edit. A queued message that couldn't start holds the queue until you edit or clear it."
+      }
+     ],
+     "name": "Heading",
+     "style": {"gap": 8, "layout": "column", "width": 1160}
+    },
+    {
+     "id": "n471",
+     "children": [
+      {
+       "id": "n472",
+       "children": [
+        {
+         "id": "n473",
+         "children": [
+          {
+           "id": "n474",
+           "name": "T",
+           "style": {"color": "$color-text", "line_height": 20, "size": "$text-md", "width": "full", "wrap": true},
+           "text": "Run the session tests with the race detector."
+          }
+         ],
+         "fills": "children",
+         "name": "User turn",
+         "style": {
+          "continuous": true,
+          "fill": "$kit-user-turn",
+          "layout": "row",
+          "padding": [10, 14],
+          "radius": "$radius-lg"
+         }
+        },
+        {
+         "id": "n475",
+         "children": [
+          {
+           "id": "n476",
+           "component": "ToolRow",
+           "name": "R1",
+           "props": {
+            "arg": "go test -race ./internal/session/...",
+            "edge": "last",
+            "glyph": "terminal-window",
+            "meta": "0:42",
+            "verb": "Run"
+           }
+          }
+         ],
+         "component": "ToolCard",
+         "fills": "children",
+         "name": "Tools",
+         "props": {"label": "1 tool call"}
+        },
+        {
+         "id": "n477",
+         "children": [
+          {"id": "n478", "component": "MacSpinner", "name": "Spin", "props": {"size": "small"}},
+          {
+           "id": "n479",
+           "name": "T",
+           "style": {"color": "$color-text-muted", "size": "$text-sm"},
+           "text": "Running go test · 0:42"
+          }
+         ],
+         "fills": "bottom",
+         "name": "Activity",
+         "style": {"align": "center", "gap": 8, "layout": "row", "padding": [0, 6]}
+        },
+        {"id": "n47a", "component": "Composer", "fills": "bottom", "name": "Composer", "props": {"state": "running"}}
+       ],
+       "component": "MacCell",
+       "name": "Cell 1",
+       "props": {"caption": "A turn runs · Stop, or ⌘.", "mark": "running"}
+      },
+      {
+       "id": "n47b",
+       "children": [
+        {
+         "id": "n47c",
+         "children": [
+          {
+           "id": "n47d",
+           "name": "T",
+           "style": {"color": "$color-text", "line_height": 20, "size": "$text-md", "width": "full", "wrap": true},
+           "text": "Run the session tests with the race detector."
+          }
+         ],
+         "fills": "children",
+         "name": "User turn",
+         "style": {
+          "continuous": true,
+          "fill": "$kit-user-turn",
+          "layout": "row",
+          "padding": [10, 14],
+          "radius": "$radius-lg"
+         }
+        },
+        {
+         "id": "n47e",
+         "children": [
+          {
+           "id": "n47f",
+           "component": "ToolRow",
+           "name": "R1",
+           "props": {
+            "arg": "go test -race ./internal/session/...",
+            "edge": "last",
+            "glyph": "terminal-window",
+            "meta": "0:48",
+            "verb": "Run"
+           }
+          }
+         ],
+         "component": "ToolCard",
+         "fills": "children",
+         "name": "Tools",
+         "props": {"label": "1 tool call"}
+        },
+        {
+         "id": "n47g",
+         "children": [
+          {"id": "n47h", "component": "MacSpinner", "name": "Spin", "props": {"size": "small"}},
+          {
+           "id": "n47i",
+           "name": "T",
+           "style": {"color": "$color-text-muted", "size": "$text-sm"},
+           "text": "Running go test · 0:48"
+          }
+         ],
+         "fills": "bottom",
+         "name": "Activity",
+         "style": {"align": "center", "gap": 8, "layout": "row", "padding": [0, 6]}
+        },
+        {
+         "id": "n47j",
+         "children": [
+          {
+           "id": "n47k",
+           "fills": "draft",
+           "name": "Text",
+           "style": {"color": "$color-text", "line_height": 20, "size": "$text-md", "width": "full", "wrap": true},
+           "text": "Then run the iOS UI tests for the composer."
+          }
+         ],
+         "component": "Composer",
+         "fills": "bottom",
+         "name": "Composer",
+         "parts": {"Mic": {"hidden": true}}
+        }
+       ],
+       "component": "MacCell",
+       "name": "Cell 2",
+       "props": {"caption": "Typing · Send queues it behind the turn", "mark": "running"}
+      },
+      {
+       "id": "n47l",
+       "component": "MacCell",
+       "name": "Cell 3",
+       "props": {"caption": "Queued · Send now steers the turn", "mark": "running"},
+       "children": [
+        {
+         "id": "n47m",
+         "children": [
+          {
+           "id": "n47n",
+           "name": "T",
+           "style": {"color": "$color-text", "line_height": 20, "size": "$text-md", "width": "full", "wrap": true},
+           "text": "Run the session tests with the race detector."
+          }
+         ],
+         "fills": "children",
+         "name": "User turn",
+         "style": {
+          "continuous": true,
+          "fill": "$kit-user-turn",
+          "layout": "row",
+          "padding": [10, 14],
+          "radius": "$radius-lg"
+         }
+        },
+        {
+         "id": "n47o",
+         "children": [
+          {
+           "id": "n47p",
+           "component": "ToolRow",
+           "name": "R1",
+           "props": {
+            "arg": "go test -race ./internal/session/...",
+            "edge": "last",
+            "glyph": "terminal-window",
+            "meta": "0:55",
+            "verb": "Run"
+           }
+          }
+         ],
+         "component": "ToolCard",
+         "fills": "children",
+         "name": "Tools",
+         "props": {"label": "1 tool call"}
+        },
+        {
+         "id": "n47t",
+         "children": [
+          {"id": "n47u", "component": "MacSpinner", "name": "Spin", "props": {"size": "small"}},
+          {
+           "id": "n47v",
+           "name": "T",
+           "style": {"color": "$color-text-muted", "size": "$text-sm"},
+           "text": "Running go test · 0:55"
+          }
+         ],
+         "fills": "bottom",
+         "name": "Activity",
+         "style": {"align": "center", "gap": 8, "layout": "row", "padding": [0, 6]}
+        },
+        {
+         "id": "n47q",
+         "children": [
+          {
+           "id": "n47r",
+           "component": "QueueRow",
+           "name": "Q1",
+           "props": {"n": "1", "text": "Then run the iOS UI tests for the composer."}
+          },
+          {
+           "id": "n47s",
+           "component": "QueueRow",
+           "name": "Q2",
+           "props": {"n": "2", "text": "Open a PR when both pass."}
+          }
+         ],
+         "component": "QueueTray",
+         "fills": "bottom",
+         "name": "Queue"
+        },
+        {"id": "n47w", "component": "Composer", "fills": "bottom", "name": "Composer", "props": {"state": "running"}}
+       ]
+      },
+      {
+       "id": "n47x",
+       "children": [
+        {
+         "id": "n47y",
+         "children": [
+          {
+           "id": "n47z",
+           "name": "T",
+           "style": {"color": "$color-text", "line_height": 20, "size": "$text-md", "width": "full", "wrap": true},
+           "text": "Run the session tests with the race detector."
+          }
+         ],
+         "fills": "children",
+         "name": "User turn",
+         "style": {
+          "continuous": true,
+          "fill": "$kit-user-turn",
+          "layout": "row",
+          "padding": [10, 14],
+          "radius": "$radius-lg"
+         }
+        },
+        {
+         "id": "n480",
+         "fills": "children",
+         "name": "Prose",
+         "style": {"color": "$color-text", "line_height": 21, "size": "$text-md", "width": "full", "wrap": true},
+         "text": "The race detector is clean and every session test passes."
+        },
+        {
+         "id": "n481",
+         "children": [
+          {
+           "id": "n482",
+           "component": "QueueRow",
+           "name": "Q1",
+           "props": {"n": "1", "text": "Then run the iOS UI tests for the composer."}
+          },
+          {
+           "id": "n483",
+           "component": "QueueRow",
+           "name": "Q2",
+           "props": {"n": "2", "text": "Open a PR when both pass."}
+          }
+         ],
+         "component": "QueueTray",
+         "fills": "bottom",
+         "name": "Queue",
+         "props": {
+          "held": "yes",
+          "problem": "Couldn’t start: the provider is over its rate limit. Try again in a minute.",
+          "title": "2 held"
+         }
+        },
+        {
+         "id": "n484",
+         "component": "Composer",
+         "fills": "bottom",
+         "name": "Composer",
+         "parts": {"Send": {"opacity": 0.3}}
+        }
+       ],
+       "component": "MacCell",
+       "name": "Cell 4",
+       "props": {"caption": "Held · edit or clear the queue to go on"}
+      }
+     ],
+     "name": "Cells",
+     "style": {"align": "start", "gap": 24, "layout": "row"}
+    }
+   ],
+   "at": [0, 1886],
+   "theme": "light"
+  },
+  {
+   "id": "n486",
+   "name": "Mac 4 · Dictation and sending",
+   "style": {
+    "layout": "column",
+    "width": 2776,
+    "fill": "$color-surface-raised",
+    "gap": 24,
+    "padding": [40, 40, 48, 40]
+   },
+   "children": [
+    {
+     "id": "n487",
+     "children": [
+      {
+       "id": "n488",
+       "name": "Eyebrow",
+       "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 11, "tracking": 0.08, "weight": 500},
+       "text": "COMPOSER · MAC 4 · DICTATION AND SENDING"
+      },
+      {
+       "id": "n489",
+       "name": "Title",
+       "style": {"color": "$color-text", "size": 28, "weight": 700},
+       "text": "Speak into the draft, and see what happened to a send"
+      },
+      {
+       "id": "n48a",
+       "name": "Body",
+       "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
+       "text": "The mic records in the composer's place. Return or ✓ stops and puts the words in the draft at the caret, to read and send; Esc or ✕ throws the recording away. A message on its way locks the draft and turns Send into a spinner until the server has it. If the server refuses it, the draft comes back as it was, with the reason above it. Problems that hold a send, like images a model can't read, say so above the composer."
+      }
+     ],
+     "name": "Heading",
+     "style": {"gap": 8, "layout": "column", "width": 1160}
+    },
+    {
+     "id": "n48b",
+     "children": [
+      {
+       "id": "n48c",
+       "children": [
+        {
+         "id": "n48d",
+         "fills": "children",
+         "name": "Prose",
+         "style": {"color": "$color-text", "line_height": 21, "size": "$text-md", "width": "full", "wrap": true},
+         "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+        },
+        {
+         "id": "n48e",
+         "children": [
+          {
+           "id": "n48f",
+           "children": [
+            {
+             "id": "n48g",
+             "children": [
+              {"id": "n48h", "icon": "xmark", "name": "G", "style": {"color": "$color-text-muted", "size": 10}}
+             ],
+             "name": "Discard",
+             "style": {
+              "align": "center",
+              "fill": "$color-text/6",
+              "height": 22,
+              "justify": "center",
+              "layout": "row",
+              "radius": "$radius-full",
+              "width": 22
+             }
+            },
+            {
+             "id": "n48i",
+             "name": "Dot",
+             "style": {"fill": "$color-danger", "height": 8, "radius": "$radius-full", "width": 8}
+            },
+            {
+             "id": "n48j",
+             "name": "Time",
+             "style": {"color": "$color-text", "font": "$font-mono", "size": "$text-sm", "tabular": true},
+             "text": "0:07"
+            },
+            {
+             "id": "n48k",
+             "children": [
+              {"id": "n48l", "name": "b1", "style": {"fill": "$color-text/70", "height": 6, "radius": 2, "width": 3}},
+              {"id": "n48m", "name": "b2", "style": {"fill": "$color-text/70", "height": 14, "radius": 2, "width": 3}},
+              {"id": "n48n", "name": "b3", "style": {"fill": "$color-text/70", "height": 9, "radius": 2, "width": 3}},
+              {"id": "n48o", "name": "b4", "style": {"fill": "$color-text/70", "height": 16, "radius": 2, "width": 3}},
+              {"id": "n48p", "name": "b5", "style": {"fill": "$color-text/70", "height": 7, "radius": 2, "width": 3}}
+             ],
+             "name": "Level",
+             "style": {"align": "center", "gap": 2, "height": 18, "layout": "row"}
+            },
+            {"id": "n48q", "name": "Spacer", "style": {"grow": 1, "height": 1}},
+            {
+             "id": "n48r",
+             "name": "Hint",
+             "style": {"color": "$color-text-muted", "size": "$text-sm"},
+             "text": "Return to finish · Esc to discard"
+            }
+           ],
+           "fills": "draft",
+           "name": "Strip",
+           "style": {"align": "center", "gap": 10, "height": 20, "layout": "row", "width": "full"}
+          }
+         ],
+         "component": "Composer",
+         "fills": "bottom",
+         "name": "Composer",
+         "props": {"state": "dictating"}
+        }
+       ],
+       "component": "MacCell",
+       "name": "Cell 1",
+       "props": {"caption": "Dictating · the words go in the draft"}
+      },
+      {
+       "id": "n48s",
+       "children": [
+        {
+         "id": "n48t",
+         "fills": "children",
+         "name": "Prose",
+         "style": {"color": "$color-text", "line_height": 21, "size": "$text-md", "width": "full", "wrap": true},
+         "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+        },
+        {
+         "id": "n48u",
+         "children": [
+          {
+           "id": "n48v",
+           "component": "MacButton",
+           "name": "Settings",
+           "props": {"label": "Open Settings", "size": "small"}
+          },
+          {
+           "id": "n48w",
+           "component": "MacButton",
+           "name": "Dismiss",
+           "props": {"label": "Dismiss", "size": "small", "variant": "plain"}
+          }
+         ],
+         "component": "Notice",
+         "fills": "bottom",
+         "name": "Mic refused",
+         "props": {"glyph": "mic", "text": "Kit can’t use the microphone."}
+        },
+        {
+         "id": "n48x",
+         "component": "Composer",
+         "fills": "bottom",
+         "name": "Composer",
+         "parts": {"Send": {"opacity": 0.3}}
+        }
+       ],
+       "component": "MacCell",
+       "name": "Cell 2",
+       "props": {"caption": "No microphone access"}
+      },
+      {
+       "id": "n48y",
+       "children": [
+        {
+         "id": "n48z",
+         "fills": "children",
+         "name": "Prose",
+         "style": {"color": "$color-text", "line_height": 21, "size": "$text-md", "width": "full", "wrap": true},
+         "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+        },
+        {
+         "id": "n490",
+         "children": [
+          {
+           "id": "n491",
+           "component": "AttachChip",
+           "fills": "chips",
+           "name": "Comment",
+           "props": {"glyph": "chat-centered-text", "label": "MicaTheme.swift:29"}
+          },
+          {
+           "id": "n492",
+           "fills": "draft",
+           "name": "Text",
+           "style": {
+            "color": "$color-text-muted",
+            "line_height": 20,
+            "size": "$text-md",
+            "width": "full",
+            "wrap": true
+           },
+           "text": "Say it clamps out-of-gamut values per channel."
+          }
+         ],
+         "component": "Composer",
+         "fills": "bottom",
+         "name": "Composer",
+         "props": {"state": "waiting"},
+         "parts": {"Mic": {"hidden": true}}
+        }
+       ],
+       "component": "MacCell",
+       "name": "Cell 3",
+       "props": {"caption": "Sending · the draft waits for the server"}
+      },
+      {
+       "id": "n493",
+       "children": [
+        {
+         "id": "n494",
+         "fills": "children",
+         "name": "Prose",
+         "style": {"color": "$color-text", "line_height": 21, "size": "$text-md", "width": "full", "wrap": true},
+         "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+        },
+        {
+         "id": "n495",
+         "children": [
+          {
+           "id": "n496",
+           "component": "MacButton",
+           "name": "Dismiss",
+           "props": {"label": "Dismiss", "size": "small", "variant": "plain"}
+          }
+         ],
+         "component": "Notice",
+         "fills": "bottom",
+         "name": "Refused",
+         "props": {
+          "glyph": "exclamation-circle",
+          "text": "Couldn’t send: a message’s attachments can add up to 20 MB.",
+          "tone": "danger"
+         }
+        },
+        {
+         "id": "n497",
+         "children": [
+          {
+           "id": "n498",
+           "component": "AttachChip",
+           "fills": "chips",
+           "name": "Comment",
+           "props": {"glyph": "file", "label": "swatch-recording.mov"}
+          },
+          {
+           "id": "n499",
+           "fills": "draft",
+           "name": "Text",
+           "style": {"color": "$color-text", "line_height": 20, "size": "$text-md", "width": "full", "wrap": true},
+           "text": "Here's the swatch flickering as the theme changes."
+          }
+         ],
+         "component": "Composer",
+         "fills": "bottom",
+         "name": "Composer",
+         "parts": {"Mic": {"hidden": true}}
+        }
+       ],
+       "component": "MacCell",
+       "name": "Cell 4",
+       "props": {"caption": "Refused · the draft comes back"}
+      },
+      {
+       "id": "n49a",
+       "children": [
+        {
+         "id": "n49b",
+         "fills": "children",
+         "name": "Prose",
+         "style": {"color": "$color-text", "line_height": 21, "size": "$text-md", "width": "full", "wrap": true},
+         "text": "It shouldn't. Both apps read the same tokens. A screenshot would help."
+        },
+        {
+         "id": "n49c",
+         "children": [
+          {
+           "id": "n49d",
+           "component": "MacButton",
+           "name": "Change",
+           "props": {"label": "Change Model", "size": "small"}
+          }
+         ],
+         "component": "Notice",
+         "fills": "bottom",
+         "name": "No images",
+         "props": {
+          "glyph": "warning",
+          "text": "GPT-6 Mini can’t read images. Remove them or change the model.",
+          "tone": "warn"
+         }
+        },
+        {
+         "id": "n49e",
+         "children": [
+          {
+           "id": "n49f",
+           "component": "Thumb",
+           "fills": "chips",
+           "name": "Shot",
+           "style": {"border": {"color": "$color-warn", "width": 2}}
+          },
+          {
+           "id": "n49g",
+           "fills": "draft",
+           "name": "Text",
+           "style": {"color": "$color-text", "line_height": 20, "size": "$text-md", "width": "full", "wrap": true},
+           "text": "Here it is on the phone."
+          }
+         ],
+         "component": "Composer",
+         "fills": "bottom",
+         "name": "Composer",
+         "parts": {"Send": {"opacity": 0.3}, "Mic": {"hidden": true}},
+         "props": {"model": "GPT-6 Mini"}
+        }
+       ],
+       "component": "MacCell",
+       "name": "Cell 5",
+       "props": {"caption": "Held · the model can't read images"}
+      }
+     ],
+     "name": "Cells",
+     "style": {"align": "start", "gap": 24, "layout": "row"}
+    }
+   ],
+   "at": [0, 2829],
+   "theme": "light"
+  },
+  {
+   "id": "n49h",
+   "name": "iPhone 1 · Writing",
+   "style": {
+    "layout": "column",
+    "width": 2290,
+    "fill": "$color-surface-raised",
+    "gap": 24,
+    "padding": [40, 40, 48, 40]
+   },
+   "children": [
+    {
+     "id": "n49i",
+     "children": [
+      {
+       "id": "n49j",
+       "name": "Eyebrow",
+       "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 11, "tracking": 0.08, "weight": 500},
+       "text": "COMPOSER · IPHONE 1 · WRITING"
+      },
+      {
+       "id": "n49k",
+       "name": "Title",
+       "style": {"color": "$color-text", "size": 28, "weight": 700},
+       "text": "The capsule above the tab bar"
+      },
+      {
+       "id": "n49l",
+       "name": "Body",
+       "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
+       "text": "On iPhone the composer rides above the tab bar, and the keyboard covers the bar while you type. + holds everything that isn't text: photos, the camera, files, the commands, and shell commands. The mic sits in the field while it's empty; once there are words, the field makes room and Send is the only button. Attachments wait above the capsule as tiles and chips. Commands open as a search over the composer, and a picked command waits as a chip before the field, with what to type after it."
+      }
+     ],
+     "name": "Heading",
+     "style": {"gap": 8, "layout": "column", "width": 1160}
+    },
+    {
+     "id": "n49m",
+     "name": "Phones",
+     "style": {"align": "start", "gap": 40, "layout": "row"},
+     "children": [
+      {
+       "id": "n49n",
+       "children": [
+        {
+         "id": "n49o",
+         "name": "Cap",
+         "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 11, "tracking": 0.02},
+         "text": "1 · + · what isn't text"
+        },
+        {
+         "id": "n49p",
+         "children": [
+          {
+           "id": "n49q",
+           "children": [
+            {
+             "id": "n49r",
+             "component": "Participant",
+             "name": "Agent",
+             "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+            },
+            {
+             "id": "n49s",
+             "component": "Participant",
+             "name": "reviewer",
+             "props": {"label": "reviewer", "status": "done"}
+            }
+           ],
+           "fills": "sub",
+           "name": "Participants",
+           "style": {"gap": 2, "layout": "row"}
+          },
+          {
+           "id": "n49t",
+           "children": [
+            {
+             "id": "n49u",
+             "name": "T",
+             "style": {"color": "$color-text", "line_height": 22, "size": 16, "width": "full", "wrap": true},
+             "text": "Why does the swatch render darker on the phone?"
+            }
+           ],
+           "name": "User turn",
+           "style": {"continuous": true, "fill": "$kit-user-turn", "layout": "row", "padding": [11, 14], "radius": 18}
+          },
+          {
+           "id": "n49v",
+           "name": "Prose",
+           "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+           "text": "It shouldn't. Both apps read the same tokens. A screenshot would help."
+          },
+          {
+           "id": "n49w",
+           "component": "PhoneComposer",
+           "fills": "bottom",
+           "name": "Composer",
+           "parts": {"Plus": {"fill": "$color-text/10"}, "Send": {"opacity": 0.3}}
+          },
+          {"id": "n49x", "component": "PhoneTabs", "fills": "bottom", "name": "Tabs"},
+          {
+           "id": "n49y",
+           "children": [
+            {
+             "id": "n49z",
+             "children": [
+              {
+               "id": "n4a0",
+               "component": "IOSMenuItem",
+               "name": "Photos",
+               "props": {"glyph": "photo", "label": "Photo Library"}
+              },
+              {
+               "id": "n4a1",
+               "component": "IOSMenuItem",
+               "name": "Camera",
+               "props": {"glyph": "camera", "label": "Take Photo"}
+              },
+              {
+               "id": "n4a2",
+               "component": "IOSMenuItem",
+               "name": "File",
+               "props": {"glyph": "folder", "label": "Choose File"}
+              },
+              {"id": "n4a3", "component": "IOSMenuRule", "name": "Rule"},
+              {
+               "id": "n4a4",
+               "component": "IOSMenuItem",
+               "name": "Commands",
+               "props": {"glyph": "list", "label": "Commands"}
+              },
+              {
+               "id": "n4a5",
+               "component": "IOSMenuItem",
+               "name": "Shell",
+               "props": {"glyph": "terminal-window", "label": "Shell Command"}
+              }
+             ],
+             "component": "IOSMenu",
+             "name": "Menu",
+             "style": {"width": 250}
+            }
+           ],
+           "fills": "overlay",
+           "name": "Menu wrap",
+           "style": {"align": "start", "layout": "column", "padding": [0, 16, 156, 16]}
+          }
+         ],
+         "component": "Phone",
+         "name": "Phone"
+        }
+       ],
+       "name": "P1",
+       "style": {"gap": 12, "layout": "column"}
+      },
+      {
+       "id": "n4a6",
+       "children": [
+        {
+         "id": "n4a7",
+         "name": "Cap",
+         "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 11, "tracking": 0.02},
+         "text": "2 · Typing, with attachments"
+        },
+        {
+         "id": "n4a8",
+         "children": [
+          {
+           "id": "n4a9",
+           "children": [
+            {
+             "id": "n4aa",
+             "component": "Participant",
+             "name": "Agent",
+             "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+            },
+            {
+             "id": "n4ab",
+             "component": "Participant",
+             "name": "reviewer",
+             "props": {"label": "reviewer", "status": "done"}
+            }
+           ],
+           "fills": "sub",
+           "name": "Participants",
+           "style": {"gap": 2, "layout": "row"}
+          },
+          {
+           "id": "n4ac",
+           "children": [
+            {
+             "id": "n4ad",
+             "name": "T",
+             "style": {"color": "$color-text", "line_height": 22, "size": 16, "width": "full", "wrap": true},
+             "text": "Why does the swatch render darker on the phone?"
+            }
+           ],
+           "name": "User turn",
+           "style": {"continuous": true, "fill": "$kit-user-turn", "layout": "row", "padding": [11, 14], "radius": 18}
+          },
+          {
+           "id": "n4ae",
+           "name": "Prose",
+           "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+           "text": "It shouldn't. Both apps read the same tokens. A screenshot would help."
+          },
+          {
+           "id": "n4af",
+           "children": [
+            {
+             "id": "n4ag",
+             "children": [
+              {
+               "id": "n4ah",
+               "children": [
+                {
+                 "id": "n4ai",
+                 "component": "Thumb",
+                 "name": "Shot",
+                 "style": {"height": 56, "radius": 14, "width": 56}
+                },
+                {
+                 "id": "n4aj",
+                 "component": "Thumb",
+                 "name": "Shot 2",
+                 "props": {"state": "uploading"},
+                 "style": {"height": 56, "radius": 14, "width": 56}
+                },
+                {
+                 "id": "n4ak",
+                 "component": "AttachChip",
+                 "name": "Log",
+                 "props": {"label": "build.log"},
+                 "style": {"glass": {}, "height": 32, "padding": [0, 6, 0, 12]}
+                }
+               ],
+               "name": "Attachments",
+               "style": {"align": "center", "gap": 10, "layout": "row", "padding": [6, 4, 0, 4]}
+              },
+              {
+               "id": "n4al",
+               "component": "PhoneComposer",
+               "name": "Composer",
+               "parts": {"Mic": {"hidden": true}},
+               "props": {"state": "typing", "text": "Here it is, and the build log."}
+              }
+             ],
+             "name": "Above keys",
+             "style": {"align": "stretch", "gap": 10, "layout": "column", "padding": [0, 16, 8, 16]}
+            },
+            {"id": "n4am", "component": "IOSKeyboard", "name": "Keyboard"}
+           ],
+           "fills": "overlay",
+           "name": "Typing",
+           "style": {"align": "stretch", "layout": "column"}
+          }
+         ],
+         "component": "Phone",
+         "name": "Phone",
+         "parts": {"Home": {"hidden": true}}
+        }
+       ],
+       "name": "P2",
+       "style": {"gap": 12, "layout": "column"}
+      },
+      {
+       "id": "n4an",
+       "children": [
+        {
+         "id": "n4ao",
+         "name": "Cap",
+         "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 11, "tracking": 0.02},
+         "text": "3 · Commands, searched over the composer"
+        },
+        {
+         "id": "n4ap",
+         "children": [
+          {
+           "id": "n4aq",
+           "children": [
+            {
+             "id": "n4ar",
+             "component": "Participant",
+             "name": "Agent",
+             "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+            },
+            {
+             "id": "n4as",
+             "component": "Participant",
+             "name": "reviewer",
+             "props": {"label": "reviewer", "status": "done"}
+            }
+           ],
+           "fills": "sub",
+           "name": "Participants",
+           "style": {"gap": 2, "layout": "row"}
+          },
+          {
+           "id": "n4at",
+           "name": "Prose",
+           "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+           "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+          },
+          {
+           "id": "n4au",
+           "children": [
+            {
+             "id": "n4av",
+             "children": [
+              {
+               "id": "n4aw",
+               "children": [
+                {
+                 "id": "n4ax",
+                 "name": "Head",
+                 "style": {"color": "$color-text-muted", "margin": [4, 14, 2, 14], "size": 13, "weight": 600},
+                 "text": "Commands"
+                },
+                {
+                 "id": "n4ay",
+                 "component": "CmdRow",
+                 "name": "C1",
+                 "props": {
+                  "detail": "Review recent changes in <scope>",
+                  "glyph": "chat-centered-text",
+                  "name": "review",
+                  "state": "pressed",
+                  "value": "project"
+                 }
+                },
+                {
+                 "id": "n4az",
+                 "component": "CmdRow",
+                 "name": "C2",
+                 "props": {
+                  "detail": "Review a pull request",
+                  "glyph": "chat-centered-text",
+                  "name": "review-pr",
+                  "value": "claude"
+                 }
+                },
+                {
+                 "id": "n4b0",
+                 "component": "CmdRow",
+                 "name": "C3",
+                 "props": {
+                  "detail": "Review working-tree changes",
+                  "glyph": "git-diff",
+                  "name": "diff",
+                  "value": "2 files"
+                 }
+                },
+                {
+                 "id": "n4b1",
+                 "component": "CmdRow",
+                 "name": "C4",
+                 "props": {
+                  "detail": "Review the working tree",
+                  "glyph": "puzzle-piece",
+                  "name": "review-loop",
+                  "value": "plugin"
+                 }
+                }
+               ],
+               "name": "Panel",
+               "style": {
+                "align": "stretch",
+                "continuous": true,
+                "glass": {},
+                "layout": "column",
+                "padding": 6,
+                "radius": 26
+               }
+              },
+              {
+               "id": "n4b2",
+               "children": [
+                {
+                 "id": "n4b3",
+                 "children": [
+                  {
+                   "id": "n4b4",
+                   "children": [
+                    {"id": "n4b5", "component": "CmdGlyph", "name": "Cmd"}
+                   ],
+                   "fills": "chip",
+                   "name": "Lead",
+                   "style": {"align": "center", "layout": "row"}
+                  }
+                 ],
+                 "component": "PhoneComposer",
+                 "name": "Composer",
+                 "parts": {"Mic": {"hidden": true}, "Send": {"hidden": true}},
+                 "props": {"lead": "none", "state": "typing", "text": "rev"},
+                 "style": {"grow": 1, "shrink": 1, "width": null}
+                },
+                {
+                 "id": "n4b6",
+                 "component": "IOSCircle",
+                 "name": "Close",
+                 "parts": {"Glyph": {"size": 18}},
+                 "props": {"glyph": "xmark", "kind": "glass"},
+                 "style": {"height": 48, "width": 48}
+                }
+               ],
+               "name": "Row",
+               "style": {"align": "center", "gap": 8, "layout": "row"}
+              }
+             ],
+             "name": "Above keys",
+             "style": {"align": "stretch", "gap": 10, "layout": "column", "padding": [0, 16, 8, 16]}
+            },
+            {"id": "n4b7", "component": "IOSKeyboard", "name": "Keyboard"}
+           ],
+           "fills": "overlay",
+           "name": "Typing",
+           "style": {"align": "stretch", "layout": "column"}
+          }
+         ],
+         "component": "Phone",
+         "name": "Phone",
+         "parts": {"Home": {"hidden": true}}
+        }
+       ],
+       "name": "P3",
+       "style": {"gap": 12, "layout": "column"}
+      },
+      {
+       "id": "n4b8",
+       "children": [
+        {
+         "id": "n4b9",
+         "name": "Cap",
+         "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 11, "tracking": 0.02},
+         "text": "4 · A picked command, waiting for its words"
+        },
+        {
+         "id": "n4ba",
+         "children": [
+          {
+           "id": "n4bb",
+           "children": [
+            {
+             "id": "n4bc",
+             "component": "Participant",
+             "name": "Agent",
+             "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+            },
+            {
+             "id": "n4bd",
+             "component": "Participant",
+             "name": "reviewer",
+             "props": {"label": "reviewer", "status": "done"}
+            }
+           ],
+           "fills": "sub",
+           "name": "Participants",
+           "style": {"gap": 2, "layout": "row"}
+          },
+          {
+           "id": "n4be",
+           "name": "Prose",
+           "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+           "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+          },
+          {
+           "id": "n4bf",
+           "children": [
+            {
+             "id": "n4bg",
+             "children": [
+              {
+               "id": "n4bh",
+               "children": [
+                {
+                 "id": "n4bi",
+                 "name": "D",
+                 "style": {"color": "$color-text", "size": 15},
+                 "text": "Review recent changes in <scope>"
+                },
+                {
+                 "id": "n4bj",
+                 "name": "U",
+                 "style": {"color": "$color-text-muted", "size": 13},
+                 "text": "Prompt · type <scope>"
+                }
+               ],
+               "name": "Hint",
+               "style": {
+                "align": "stretch",
+                "continuous": true,
+                "gap": 2,
+                "glass": {},
+                "layout": "column",
+                "padding": [10, 16],
+                "radius": 20
+               }
+              },
+              {
+               "id": "n4bk",
+               "children": [
+                {
+                 "id": "n4bl",
+                 "children": [
+                  {"id": "n4bm", "component": "CmdGlyph", "name": "Cmd"},
+                  {
+                   "id": "n4bn",
+                   "children": [
+                    {
+                     "id": "n4bo",
+                     "name": "T",
+                     "style": {"color": "$color-accent", "size": 16, "weight": 500},
+                     "text": "review"
+                    }
+                   ],
+                   "name": "Picked",
+                   "style": {
+                    "align": "center",
+                    "fill": "$color-accent/12",
+                    "height": 30,
+                    "layout": "row",
+                    "padding": [0, 10],
+                    "radius": "$radius-full"
+                   }
+                  }
+                 ],
+                 "fills": "chip",
+                 "name": "Lead",
+                 "style": {"align": "center", "gap": 6, "layout": "row"}
+                }
+               ],
+               "component": "PhoneComposer",
+               "name": "Composer",
+               "parts": {"Mic": {"hidden": true}},
+               "props": {"lead": "none", "state": "typing", "text": "apps/apple"}
+              }
+             ],
+             "name": "Above keys",
+             "style": {"align": "stretch", "gap": 10, "layout": "column", "padding": [0, 16, 8, 16]}
+            },
+            {"id": "n4bp", "component": "IOSKeyboard", "name": "Keyboard"}
+           ],
+           "fills": "overlay",
+           "name": "Typing",
+           "style": {"align": "stretch", "layout": "column"}
+          }
+         ],
+         "component": "Phone",
+         "name": "Phone",
+         "parts": {"Home": {"hidden": true}}
+        }
+       ],
+       "name": "P4",
+       "style": {"gap": 12, "layout": "column"}
+      },
+      {
+       "id": "n4bq",
+       "children": [
+        {
+         "id": "n4br",
+         "name": "Cap",
+         "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 11, "tracking": 0.02},
+         "text": "5 · Model, a page of the command search"
+        },
+        {
+         "id": "n4bs",
+         "children": [
+          {
+           "id": "n4bt",
+           "children": [
+            {
+             "id": "n4bu",
+             "component": "Participant",
+             "name": "Agent",
+             "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+            },
+            {
+             "id": "n4bv",
+             "component": "Participant",
+             "name": "reviewer",
+             "props": {"label": "reviewer", "status": "done"}
+            }
+           ],
+           "fills": "sub",
+           "name": "Participants",
+           "style": {"gap": 2, "layout": "row"}
+          },
+          {
+           "id": "n4bw",
+           "name": "Prose",
+           "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+           "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+          },
+          {
+           "id": "n4bx",
+           "children": [
+            {
+             "id": "n4by",
+             "children": [
+              {
+               "id": "n4bz",
+               "children": [
+                {
+                 "id": "n4c0",
+                 "children": [
+                  {
+                   "id": "n4c1",
+                   "icon": "chevron-left",
+                   "name": "Back",
+                   "style": {"color": "$color-accent", "size": 16}
+                  },
+                  {
+                   "id": "n4c2",
+                   "name": "T",
+                   "style": {"color": "$color-text", "size": 15, "weight": 600},
+                   "text": "Model"
+                  }
+                 ],
+                 "name": "Head",
+                 "style": {"align": "center", "gap": 6, "layout": "row", "padding": [8, 14, 4, 12]}
+                },
+                {
+                 "id": "n4c3",
+                 "component": "CmdRow",
+                 "name": "M1",
+                 "parts": {"Lead": {"hidden": true}},
+                 "props": {"checked": "yes", "detail": "openai · 400K context", "name": "GPT-6 Luna", "value": ""}
+                },
+                {
+                 "id": "n4c4",
+                 "component": "CmdRow",
+                 "name": "M2",
+                 "parts": {"Lead": {"hidden": true}},
+                 "props": {
+                  "detail": "anthropic · 1M context",
+                  "name": "Claude Opus 5",
+                  "state": "pressed",
+                  "value": ""
+                 }
+                },
+                {
+                 "id": "n4c5",
+                 "component": "CmdRow",
+                 "name": "M3",
+                 "parts": {"Lead": {"hidden": true}},
+                 "props": {"detail": "google · 1M context", "name": "Gemini 3 Pro", "value": ""}
+                },
+                {
+                 "id": "n4c6",
+                 "component": "CmdRow",
+                 "name": "M4",
+                 "parts": {"Lead": {"hidden": true}},
+                 "props": {"detail": "opencode · 256K context", "name": "Kimi K3", "value": ""}
+                }
+               ],
+               "name": "Panel",
+               "style": {
+                "align": "stretch",
+                "continuous": true,
+                "glass": {},
+                "layout": "column",
+                "padding": 6,
+                "radius": 26
+               }
+              },
+              {
+               "id": "n4c7",
+               "children": [
+                {
+                 "id": "n4c8",
+                 "children": [
+                  {
+                   "id": "n4c9",
+                   "children": [
+                    {"id": "n4ca", "component": "CmdGlyph", "name": "Cmd"}
+                   ],
+                   "fills": "chip",
+                   "name": "Lead",
+                   "style": {"align": "center", "layout": "row"}
+                  }
+                 ],
+                 "component": "PhoneComposer",
+                 "name": "Composer",
+                 "parts": {"Mic": {"hidden": true}, "Send": {"hidden": true}},
+                 "props": {"lead": "none", "text": "Search"},
+                 "style": {"grow": 1, "shrink": 1}
+                },
+                {
+                 "id": "n4cb",
+                 "component": "IOSCircle",
+                 "name": "Close",
+                 "parts": {"Glyph": {"size": 18}},
+                 "props": {"glyph": "xmark", "kind": "glass"},
+                 "style": {"height": 48, "width": 48}
+                }
+               ],
+               "name": "Row",
+               "style": {"align": "center", "gap": 8, "layout": "row"}
+              }
+             ],
+             "name": "Above keys",
+             "style": {"align": "stretch", "gap": 10, "layout": "column", "padding": [0, 16, 8, 16]}
+            },
+            {"id": "n4cc", "component": "IOSKeyboard", "name": "Keyboard"}
+           ],
+           "fills": "overlay",
+           "name": "Typing",
+           "style": {"align": "stretch", "layout": "column"}
+          }
+         ],
+         "component": "Phone",
+         "name": "Phone",
+         "parts": {"Home": {"hidden": true}}
+        }
+       ],
+       "name": "P5",
+       "style": {"gap": 12, "layout": "column"}
+      }
+     ]
+    }
+   ],
+   "at": [2400, 0],
+   "theme": "ios"
+  },
+  {
+   "id": "n4cd",
+   "name": "iPhone 2 · Shell, turns and dictation",
+   "style": {
+    "layout": "column",
+    "width": 2290,
+    "fill": "$color-surface-raised",
+    "gap": 24,
+    "padding": [40, 40, 48, 40]
+   },
+   "children": [
+    {
+     "id": "n4ce",
+     "children": [
+      {
+       "id": "n4cf",
+       "name": "Eyebrow",
+       "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 11, "tracking": 0.08, "weight": 500},
+       "text": "COMPOSER · IPHONE 2 · SHELL, TURNS AND DICTATION"
+      },
+      {
+       "id": "n4cg",
+       "name": "Title",
+       "style": {"color": "$color-text", "size": 28, "weight": 700},
+       "text": "Run the shell, queue behind a turn, or speak a message"
+      },
+      {
+       "id": "n4ch",
+       "name": "Body",
+       "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
+       "text": "! at the start of the field, or Shell Command in +, makes the draft a shell command with a Shell chip before it; tapping the chip makes it a message again. While a turn runs and the field is empty, the button is Stop. Words make it Send, which queues. The queue is a glass card above the capsule. Dictation sends: tap the mic, speak, and tap ↑; or hold the mic, speak, and let go. Slide left while holding to throw it away. A message the server refuses comes back to the field with the reason above it."
+      }
+     ],
+     "name": "Heading",
+     "style": {"gap": 8, "layout": "column", "width": 1160}
+    },
+    {
+     "id": "n4ci",
+     "children": [
+      {
+       "id": "n4cj",
+       "children": [
+        {
+         "id": "n4ck",
+         "name": "Cap",
+         "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 11, "tracking": 0.02},
+         "text": "1 · A shell command"
+        },
+        {
+         "id": "n4cl",
+         "children": [
+          {
+           "id": "n4cm",
+           "children": [
+            {
+             "id": "n4cn",
+             "component": "Participant",
+             "name": "Agent",
+             "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+            },
+            {
+             "id": "n4co",
+             "component": "Participant",
+             "name": "reviewer",
+             "props": {"label": "reviewer", "status": "done"}
+            }
+           ],
+           "fills": "sub",
+           "name": "Participants",
+           "style": {"gap": 2, "layout": "row"}
+          },
+          {
+           "id": "n4cp",
+           "name": "Prose",
+           "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+           "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+          },
+          {
+           "id": "n4cq",
+           "children": [
+            {
+             "id": "n4cr",
+             "children": [
+              {
+               "id": "n4cs",
+               "children": [
+                {
+                 "id": "n4ct",
+                 "children": [
+                  {"id": "n4cu", "name": "D", "style": {"color": "$color-text", "size": 15}, "text": "Runs in ~/kit"},
+                  {
+                   "id": "n4cv",
+                   "name": "U",
+                   "style": {"color": "$color-text-muted", "size": 13},
+                   "text": "The agent sees the output"
+                  }
+                 ],
+                 "name": "Words",
+                 "style": {"gap": 2, "grow": 1, "layout": "column"}
+                },
+                {
+                 "id": "n4cw",
+                 "component": "IOSPill",
+                 "name": "Hide",
+                 "props": {"kind": "ghost", "label": "Hide", "size": "small"}
+                }
+               ],
+               "name": "Hint",
+               "style": {
+                "align": "center",
+                "continuous": true,
+                "gap": 8,
+                "glass": {},
+                "layout": "row",
+                "padding": [10, 10, 10, 16],
+                "radius": 20
+               }
+              },
+              {
+               "id": "n4cx",
+               "children": [
+                {
+                 "id": "n4cy",
+                 "children": [
+                  {
+                   "id": "n4cz",
+                   "children": [
+                    {
+                     "id": "n4d0",
+                     "icon": "terminal-window",
+                     "name": "G",
+                     "style": {"color": "$color-text", "size": 14}
+                    },
+                    {
+                     "id": "n4d1",
+                     "name": "T",
+                     "style": {"color": "$color-text", "size": 15, "weight": 500},
+                     "text": "Shell"
+                    }
+                   ],
+                   "name": "Shell chip",
+                   "style": {
+                    "align": "center",
+                    "fill": "$color-text/8",
+                    "gap": 5,
+                    "height": 30,
+                    "layout": "row",
+                    "padding": [0, 10],
+                    "radius": "$radius-full"
+                   }
+                  }
+                 ],
+                 "fills": "chip",
+                 "name": "Lead",
+                 "style": {"align": "center", "layout": "row"}
+                }
+               ],
+               "component": "PhoneComposer",
+               "name": "Composer",
+               "parts": {"Mic": {"hidden": true}, "Text": {"font": "$font-mono", "size": 15}},
+               "props": {"lead": "none", "state": "typing", "text": "go test ./internal/session/..."}
+              }
+             ],
+             "name": "Above keys",
+             "style": {"align": "stretch", "gap": 10, "layout": "column", "padding": [0, 16, 8, 16]}
+            },
+            {"id": "n4d2", "component": "IOSKeyboard", "name": "Keyboard"}
+           ],
+           "fills": "overlay",
+           "name": "Typing",
+           "style": {"align": "stretch", "layout": "column"}
+          }
+         ],
+         "component": "Phone",
+         "name": "Phone",
+         "parts": {"Home": {"hidden": true}}
+        }
+       ],
+       "name": "P1",
+       "style": {"gap": 12, "layout": "column"}
+      },
+      {
+       "id": "n4d3",
+       "children": [
+        {
+         "id": "n4d4",
+         "name": "Cap",
+         "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 11, "tracking": 0.02},
+         "text": "2 · A turn runs · Stop"
+        },
+        {
+         "id": "n4d5",
+         "children": [
+          {
+           "id": "n4d6",
+           "children": [
+            {
+             "id": "n4d7",
+             "component": "Participant",
+             "name": "Agent",
+             "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected", "status": "running"}
+            },
+            {
+             "id": "n4d8",
+             "component": "Participant",
+             "name": "reviewer",
+             "props": {"label": "reviewer", "status": "done"}
+            }
+           ],
+           "fills": "sub",
+           "name": "Participants",
+           "style": {"gap": 2, "layout": "row"}
+          },
+          {
+           "id": "n4d9",
+           "children": [
+            {
+             "id": "n4da",
+             "name": "T",
+             "style": {"color": "$color-text", "line_height": 22, "size": 16, "width": "full", "wrap": true},
+             "text": "Run the session tests with the race detector."
+            }
+           ],
+           "name": "User turn",
+           "style": {"continuous": true, "fill": "$kit-user-turn", "layout": "row", "padding": [11, 14], "radius": 18}
+          },
+          {
+           "id": "n4db",
+           "children": [
+            {
+             "id": "n4dc",
+             "component": "ToolRow",
+             "name": "R1",
+             "props": {
+              "arg": "go test -race ./internal/...",
+              "edge": "last",
+              "glyph": "terminal-window",
+              "meta": "0:42",
+              "verb": "Run"
+             },
+             "style": {"height": 36}
+            }
+           ],
+           "component": "ToolCard",
+           "name": "Tools",
+           "props": {"label": "1 tool call"}
+          },
+          {
+           "id": "n4dd",
+           "children": [
+            {"id": "n4de", "component": "IOSSpinner", "name": "Spin"},
+            {
+             "id": "n4df",
+             "name": "T",
+             "style": {"color": "$color-text-muted", "size": 14},
+             "text": "Running go test · 0:42"
+            }
+           ],
+           "fills": "bottom",
+           "name": "Activity",
+           "style": {"align": "center", "gap": 8, "layout": "row", "padding": [0, 8]}
+          },
+          {
+           "id": "n4dg",
+           "component": "PhoneComposer",
+           "fills": "bottom",
+           "name": "Composer",
+           "props": {"action": "stop"}
+          },
+          {"id": "n4dh", "component": "PhoneTabs", "fills": "bottom", "name": "Tabs"}
+         ],
+         "component": "Phone",
+         "name": "Phone"
+        }
+       ],
+       "name": "P2",
+       "style": {"gap": 12, "layout": "column"}
+      },
+      {
+       "id": "n4di",
+       "children": [
+        {
+         "id": "n4dj",
+         "name": "Cap",
+         "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 11, "tracking": 0.02},
+         "text": "3 · Queued behind the turn"
+        },
+        {
+         "id": "n4dk",
+         "children": [
+          {
+           "id": "n4dl",
+           "children": [
+            {
+             "id": "n4dm",
+             "component": "Participant",
+             "name": "Agent",
+             "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected", "status": "running"}
+            },
+            {
+             "id": "n4dn",
+             "component": "Participant",
+             "name": "reviewer",
+             "props": {"label": "reviewer", "status": "done"}
+            }
+           ],
+           "fills": "sub",
+           "name": "Participants",
+           "style": {"gap": 2, "layout": "row"}
+          },
+          {
+           "id": "n4do",
+           "children": [
+            {
+             "id": "n4dp",
+             "name": "T",
+             "style": {"color": "$color-text", "line_height": 22, "size": 16, "width": "full", "wrap": true},
+             "text": "Run the session tests with the race detector."
+            }
+           ],
+           "name": "User turn",
+           "style": {"continuous": true, "fill": "$kit-user-turn", "layout": "row", "padding": [11, 14], "radius": 18}
+          },
+          {
+           "id": "n4dq",
+           "children": [
+            {
+             "id": "n4dr",
+             "component": "ToolRow",
+             "name": "R1",
+             "props": {
+              "arg": "go test -race ./internal/...",
+              "edge": "last",
+              "glyph": "terminal-window",
+              "meta": "0:55",
+              "verb": "Run"
+             },
+             "style": {"height": 36}
+            }
+           ],
+           "component": "ToolCard",
+           "name": "Tools",
+           "props": {"label": "1 tool call"}
+          },
+          {
+           "id": "n4ds",
+           "children": [
+            {
+             "id": "n4dt",
+             "children": [
+              {"id": "n4du", "icon": "stack", "name": "G", "style": {"color": "$color-text-muted", "size": 15}},
+              {
+               "id": "n4dv",
+               "name": "Title",
+               "style": {"color": "$color-text-muted", "grow": 1, "size": 15},
+               "text": "2 queued"
+              },
+              {
+               "id": "n4dw",
+               "component": "IOSPill",
+               "name": "Edit",
+               "props": {"kind": "ghost", "label": "Edit", "size": "small"}
+              },
+              {
+               "id": "n4dx",
+               "component": "IOSPill",
+               "name": "Clear",
+               "props": {"kind": "ghost", "label": "Clear", "size": "small"}
+              },
+              {
+               "id": "n4dy",
+               "component": "IOSPill",
+               "name": "Send now",
+               "props": {"label": "Send now", "size": "small"}
+              }
+             ],
+             "name": "Header",
+             "style": {"align": "center", "gap": 2, "layout": "row", "padding": [6, 6, 4, 16]}
+            },
+            {
+             "id": "n4dz",
+             "children": [
+              {
+               "id": "n4e0",
+               "name": "N",
+               "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 13, "width": 14},
+               "text": "1"
+              },
+              {
+               "id": "n4e1",
+               "name": "T",
+               "style": {"color": "$color-text", "grow": 1, "shrink": 1, "size": 15, "truncate": "end"},
+               "text": "Then run the iOS UI tests for the composer."
+              }
+             ],
+             "name": "Q1",
+             "style": {
+              "align": "center",
+              "border_top": {"color": "$color-border", "width": 1},
+              "gap": 10,
+              "height": 38,
+              "layout": "row",
+              "padding": [0, 16]
+             }
+            },
+            {
+             "id": "n4e2",
+             "children": [
+              {
+               "id": "n4e3",
+               "name": "N",
+               "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 13, "width": 14},
+               "text": "2"
+              },
+              {
+               "id": "n4e4",
+               "name": "T",
+               "style": {"color": "$color-text", "grow": 1, "shrink": 1, "size": 15, "truncate": "end"},
+               "text": "Open a PR when both pass."
+              }
+             ],
+             "name": "Q2",
+             "style": {
+              "align": "center",
+              "border_top": {"color": "$color-border", "width": 1},
+              "gap": 10,
+              "height": 38,
+              "layout": "row",
+              "padding": [0, 16]
+             }
+            }
+           ],
+           "fills": "bottom",
+           "name": "Queue",
+           "style": {
+            "align": "stretch",
+            "continuous": true,
+            "glass": {},
+            "layout": "column",
+            "padding": [0, 0, 4, 0],
+            "radius": 24
+           }
+          },
+          {
+           "id": "n4e5",
+           "component": "PhoneComposer",
+           "fills": "bottom",
+           "name": "Composer",
+           "props": {"action": "stop"}
+          },
+          {"id": "n4e6", "component": "PhoneTabs", "fills": "bottom", "name": "Tabs"}
+         ],
+         "component": "Phone",
+         "name": "Phone"
+        }
+       ],
+       "name": "P3",
+       "style": {"gap": 12, "layout": "column"}
+      },
+      {
+       "id": "n4e7",
+       "children": [
+        {
+         "id": "n4e8",
+         "name": "Cap",
+         "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 11, "tracking": 0.02},
+         "text": "4 · Holding the mic · let go to send"
+        },
+        {
+         "id": "n4e9",
+         "children": [
+          {
+           "id": "n4ea",
+           "children": [
+            {
+             "id": "n4eb",
+             "component": "Participant",
+             "name": "Agent",
+             "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+            },
+            {
+             "id": "n4ec",
+             "component": "Participant",
+             "name": "reviewer",
+             "props": {"label": "reviewer", "status": "done"}
+            }
+           ],
+           "fills": "sub",
+           "name": "Participants",
+           "style": {"gap": 2, "layout": "row"}
+          },
+          {
+           "id": "n4ed",
+           "name": "Prose",
+           "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+           "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+          },
+          {
+           "id": "n4ee",
+           "children": [
+            {
+             "id": "n4ef",
+             "fills": "chip",
+             "name": "Strip",
+             "style": {"align": "center", "gap": 10, "grow": 1, "layout": "row"},
+             "children": [
+              {
+               "id": "n4eg",
+               "children": [
+                {"id": "n4eh", "icon": "xmark", "name": "G", "style": {"color": "$color-text-muted", "size": 12}}
+               ],
+               "name": "Discard",
+               "style": {
+                "align": "center",
+                "fill": "$color-text/8",
+                "height": 26,
+                "justify": "center",
+                "layout": "row",
+                "radius": "$radius-full",
+                "width": 26
+               }
+              },
+              {
+               "id": "n4ei",
+               "name": "Dot",
+               "style": {"fill": "$color-danger", "height": 9, "radius": "$radius-full", "width": 9}
+              },
+              {
+               "id": "n4ej",
+               "name": "Time",
+               "style": {"color": "$color-text", "font": "$font-mono", "size": 15, "tabular": true},
+               "text": "0:05"
+              },
+              {
+               "id": "n4ek",
+               "children": [
+                {"id": "n4el", "name": "b1", "style": {"fill": "$color-text/70", "height": 8, "radius": 2, "width": 3}},
+                {
+                 "id": "n4em",
+                 "name": "b2",
+                 "style": {"fill": "$color-text/70", "height": 16, "radius": 2, "width": 3}
+                },
+                {
+                 "id": "n4en",
+                 "name": "b3",
+                 "style": {"fill": "$color-text/70", "height": 11, "radius": 2, "width": 3}
+                },
+                {
+                 "id": "n4eo",
+                 "name": "b4",
+                 "style": {"fill": "$color-text/70", "height": 18, "radius": 2, "width": 3}
+                },
+                {"id": "n4ep", "name": "b5", "style": {"fill": "$color-text/70", "height": 9, "radius": 2, "width": 3}}
+               ],
+               "name": "Level",
+               "style": {"align": "center", "gap": 2, "height": 20, "layout": "row"}
+              },
+              {
+               "id": "n4eq",
+               "name": "Hint",
+               "style": {
+                "color": "$color-text-muted",
+                "grow": 1,
+                "shrink": 1,
+                "size": 14,
+                "text_align": "right",
+                "truncate": "end"
+               },
+               "text": "‹ Slide to cancel"
+              },
+              {
+               "id": "n16",
+               "children": [
+                {"id": "n17", "icon": "microphone-fill", "name": "G", "style": {"color": "#FFFFFF", "size": 18}}
+               ],
+               "name": "Held mic",
+               "style": {
+                "align": "center",
+                "fill": "$color-accent",
+                "height": 36,
+                "justify": "center",
+                "layout": "row",
+                "radius": "$radius-full",
+                "width": 36
+               }
+              }
+             ]
+            }
+           ],
+           "component": "PhoneComposer",
+           "fills": "bottom",
+           "name": "Composer",
+           "parts": {
+            "Field": {"padding": [0, 6, 0, 10]},
+            "Mic": {"hidden": true},
+            "Send": {"fill": "$color-accent", "hidden": true},
+            "SendGlyph": {"hidden": true},
+            "Text": {"hidden": true},
+            "Chip": {"grow": 1, "margin": [0, 0, 0, -4]}
+           }
+          },
+          {
+           "id": "n4er",
+           "children": [
+            {
+             "id": "n4es",
+             "name": "T",
+             "style": {"color": "#FFFFFF", "size": 13, "weight": 600},
+             "text": "Let go to send"
+            }
+           ],
+           "fills": "bottom",
+           "name": "Tip",
+           "style": {
+            "align_self": "end",
+            "fill": "$color-text/80",
+            "margin": [-4, 0, 0, 0],
+            "padding": [5, 10],
+            "radius": "$radius-full"
+           }
+          },
+          {"id": "n4et", "component": "PhoneTabs", "fills": "bottom", "name": "Tabs"}
+         ],
+         "component": "Phone",
+         "name": "Phone"
+        }
+       ],
+       "name": "P4",
+       "style": {"gap": 12, "layout": "column"}
+      },
+      {
+       "id": "n4eu",
+       "children": [
+        {
+         "id": "n4ev",
+         "name": "Cap",
+         "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 11, "tracking": 0.02},
+         "text": "5 · Refused · the words come back"
+        },
+        {
+         "id": "n4ew",
+         "children": [
+          {
+           "id": "n4ex",
+           "children": [
+            {
+             "id": "n4ey",
+             "component": "Participant",
+             "name": "Agent",
+             "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+            },
+            {
+             "id": "n4ez",
+             "component": "Participant",
+             "name": "reviewer",
+             "props": {"label": "reviewer", "status": "done"}
+            }
+           ],
+           "fills": "sub",
+           "name": "Participants",
+           "style": {"gap": 2, "layout": "row"}
+          },
+          {
+           "id": "n4f0",
+           "name": "Prose",
+           "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+           "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+          },
+          {
+           "id": "n4f1",
+           "children": [
+            {"id": "n4f2", "icon": "exclamation-circle", "name": "G", "style": {"color": "$color-danger", "size": 15}},
+            {
+             "id": "n4f3",
+             "name": "T",
+             "style": {
+              "color": "$color-danger-text",
+              "grow": 1,
+              "line_height": 19,
+              "shrink": 1,
+              "size": 14,
+              "wrap": true
+             },
+             "text": "Couldn’t send: a message’s attachments can add up to 20 MB."
+            }
+           ],
+           "fills": "bottom",
+           "name": "Refused",
+           "style": {"align": "center", "gap": 8, "layout": "row", "padding": [0, 8]}
+          },
+          {
+           "id": "n4f4",
+           "children": [
+            {
+             "id": "n4f5",
+             "children": [
+              {"id": "n4f6", "icon": "file", "name": "G", "style": {"color": "$color-text-muted", "size": 13}},
+              {
+               "id": "n4f7",
+               "name": "T",
+               "style": {"color": "$color-text", "font": "$font-mono", "size": 13},
+               "text": "swatch-recording.mov"
+              },
+              {"id": "n4f8", "icon": "xmark", "name": "X", "style": {"color": "$color-text-muted", "size": 10}}
+             ],
+             "name": "Chip",
+             "style": {
+              "align": "center",
+              "gap": 6,
+              "glass": {},
+              "height": 32,
+              "layout": "row",
+              "padding": [0, 10, 0, 12],
+              "radius": "$radius-full"
+             }
+            }
+           ],
+           "fills": "bottom",
+           "name": "Attachments",
+           "style": {"align": "center", "gap": 10, "layout": "row", "padding": [0, 4]}
+          },
+          {
+           "id": "n4f9",
+           "component": "PhoneComposer",
+           "fills": "bottom",
+           "name": "Composer",
+           "parts": {"Mic": {"hidden": true}},
+           "props": {"state": "typing", "text": "Here's the swatch flickering."}
+          },
+          {"id": "n4fa", "component": "PhoneTabs", "fills": "bottom", "name": "Tabs"}
+         ],
+         "component": "Phone",
+         "name": "Phone"
+        }
+       ],
+       "name": "P5",
+       "style": {"gap": 12, "layout": "column"}
+      }
+     ],
+     "name": "Phones",
+     "style": {"align": "start", "gap": 40, "layout": "row"}
+    }
+   ],
+   "at": [2400, 1259],
+   "theme": "ios"
+  }
+ ]
+}

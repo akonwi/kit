@@ -1,0 +1,215 @@
+# Composer: Mac and iPhone
+
+How you write to the agent: the draft and what goes with it, the model and
+thinking level, commands, shell commands, dictation, and what the composer
+does while a turn runs. The design is the Vellum page
+`Kit/apple/flows/composer`, exported to
+[design/apple/flows/composer.json](../../../design/apple/flows/composer.json),
+and draws on the accepted Mica-forward design
+([ADR 0103](../../adrs/0103-draw-the-apple-apps-with-mica-components.md)),
+whose `Composer` and `PhoneComposer` components it uses. Each section names
+its board; the Mac boards show four or five Agent tabs side by side, and the
+iPhone boards five numbered phones.
+
+The rules on both apps:
+
+- The draft belongs to the session. It survives switching sessions, closing
+  the app, and losing the server.
+- A message can carry text, up to eight attachments, and comments on
+  changed lines, text and diagrams ([review.md](review.md)). Attachments-only
+  and comments-only messages are allowed; a video needs words with it.
+- A message is resolved when it's sent: its attachments are read and its
+  comments captured then ([Follow-ups](../../features/follow-ups.md)).
+- **Send** while a turn runs queues the message. It starts its own turn when
+  the running one ends, in the order sent. **Send now** steers the running
+  turn with everything queued instead.
+- While a send is unanswered, the draft is locked and the button is a
+  spinner. Once the server has it, the draft clears. If the server refuses
+  it, the draft comes back exactly as it was, with the reason above the
+  composer. If the answer is lost, the app asks the server whether it
+  arrived before deciding which.
+- A prompt command is a message that starts with `/name`. It runs the
+  command's template with what follows as its arguments, and takes no
+  attachments or comments
+  ([Prompt commands](../../features/prompt-commands.md)).
+- A shell command runs in the session's folder and shows in the transcript
+  for everyone attached ([ADR 0072](../../adrs/0072-share-shell-executions-with-every-attached-client.md)).
+  `!` lets the agent see its output; `!!` doesn't. One runs at a time, and
+  it takes no attachments, comments or command.
+- One field dictates at a time, across both apps' fields in a session.
+- While a request waits on you, the placeholder is "Or reply instead…", and
+  sending declines the request ([interactions.md](interactions.md)).
+
+## Mac
+
+### Writing a message (Mac 1)
+
+- The composer is a glass card at the bottom of the Agent tab: the row of
+  things going with the message, the text, then a row with **+**, the model
+  pill, the mic, and Send.
+- Return sends. ⌘Return starts a new line. The field grows to 240 points,
+  then scrolls.
+- **+** opens a menu: **Attach Files…**, then **Mention a File** (@),
+  **Mention a Session** (#), **Commands** (/) and **Shell Command** (!).
+  Each item shows the character that does the same as you type, so the menu
+  teaches the keys.
+- Files dropped or pasted onto the composer attach. Pasted images attach as
+  images; pasted text stays text.
+- `@` at the start of a word lists the session's files, best match first,
+  as you type after it. ↑↓ move, Return inserts `@path `, Esc closes.
+  `#` does the same for the server's other sessions, with what each is
+  doing, and inserts a link to the session.
+- Everything going with the message sits in one row above the text:
+  comments, images as thumbnails, and files as chips, each with ×. An image
+  still uploading shows a spinner; one that failed turns red and offers to
+  try again. Send waits until every upload is done.
+- **↑** in an empty composer lists your earlier messages in this session,
+  newest first. Typing filters them; Return puts one in the composer; Esc
+  closes. In a shell command, ↑ lists earlier shell commands instead.
+
+### Model, commands and shell (Mac 2)
+
+- The pill names the session's model and thinking level. Clicking it opens
+  one menu: the models, each with its provider and context size, the
+  current one checked; then the model's thinking levels. Picking either
+  applies it and closes the menu. A model without thinking levels shows
+  only its name, and the menu only the models.
+- Opening the menu re-reads the server's catalog, so newly offered models
+  appear.
+- While a turn runs, the models are dimmed with "Model can change when the
+  turn ends". The thinking level can still change.
+- `/` in an empty composer opens the command palette, with the session's
+  prompt commands and plugin commands as well as the app's. A command that
+  takes arguments takes them after its name in the palette's field; each
+  row says where it comes from (project, user, claude, or the plugin).
+  Typing `/name args` in the composer and sending works too.
+- `!` at the start of an empty composer makes the draft a shell command: the
+  text turns monospaced, a **Shell** chip replaces the model pill, and a line
+  above says where it runs. **Agent sees the output** beside the chip
+  toggles `!` and `!!`. Esc, the chip's ×, or deleting the `!` makes it a
+  message again. **+** is dimmed and the mic hidden.
+- While a shell command runs, Send is Stop, and stops the command.
+
+### While a turn runs (Mac 3)
+
+- The Agent tab shows its running mark and the line above the composer
+  says what the agent is doing. The button is **Stop**. ⌘. stops from
+  anywhere in the session's tile.
+- Stop asks the server to stop the turn, and shows a spinner until the turn
+  ends. If it fails, the line above says "Couldn't stop the turn:" and why,
+  with **Retry**.
+- Typing turns Stop into Send. Sent messages wait in the queue.
+- The queue sits above the composer: "2 queued", **Edit**, **Clear** and
+  **Send now**, then the first three messages and "N more". Edit moves the
+  queued messages back into the composer, joined, with their attachments.
+  Clear removes them. Send now steers the running turn with them.
+- Return in an empty composer does what Send now does. ↑ in an empty
+  composer does what Edit does, before the history list.
+- If a queued message can't start, the queue is **held**: "2 held", with
+  "Couldn't start:" and the reason in red. Nothing new can be sent until the
+  queue is edited or cleared.
+- The queue is the server's, so every app attached to the session shows the
+  same one.
+
+### Dictation and sending (Mac 4)
+
+- The mic shows while the draft has no words. Clicking it records in the
+  text's place: ✕, a red dot, the time, the microphone's level, and "Return
+  to finish · Esc to discard". Send becomes ✓.
+- Return or ✓ stops and puts the words in the draft at the caret, to read
+  and send. Esc or ✕ throws the recording away.
+- The first recording may wait for the system's speech model; the line
+  above the composer says so. If Kit can't use the microphone, the line
+  says so with **Open Settings**.
+- While a send is unanswered, the draft dims and Send is a spinner.
+- A refused send puts the draft back, attachments and comments included,
+  with the reason in red above the composer and **Dismiss**. Typing hides
+  the reason.
+- Some problems hold Send before anything goes, said in the same place:
+  images the model can't read (with **Change Model**, the images marked),
+  a comment on lines that changed, a comment still being written, or more
+  than eight attachments.
+
+## iPhone
+
+### Writing (iPhone 1)
+
+- The composer is a glass capsule above the tab bar, with **+** before it.
+  The keyboard covers the tab bar while you type. The field grows to six
+  lines.
+- The mic sits in the field while it has no words. Once there are words,
+  Send is the only button. With nothing to send or stop, Send is dimmed.
+- **+** opens a menu: **Photo Library**, **Take Photo** and **Choose File**,
+  then **Commands** and **Shell Command**. Picking a file attaches it and
+  starts its upload.
+- Attachments wait above the capsule: images as tiles, other files as glass
+  chips, each with ×. A row of more than four scrolls sideways. Photos are
+  scaled to what models take.
+- Files shared to Kit from another app join the draft of the session you
+  pick.
+- **Commands** opens the command search over the composer: the field
+  becomes its search, with the command mark before it and × after it. The
+  list grows up from the field, shrinking to stay above the keyboard.
+  Return picks the first row.
+- Picking a prompt or plugin command puts it in a chip before the field,
+  with a card above saying what it does and what to type after it. Send
+  runs it with the field's words. Tapping the chip removes the command;
+  tapping the command mark reopens the search.
+- **Model** and **Thinking** in the search open a page of choices with ‹
+  to go back. The model page dims its choices while a turn runs, as the Mac
+  does.
+
+### Shell, turns and dictation (iPhone 2)
+
+- `!` at the start of the field, or **Shell Command** in +, makes the draft
+  a shell command: a **Shell** chip before the field, monospaced text, and a
+  card above saying where it runs and whether the agent sees the output,
+  with **Hide** or **Show**. Tapping the chip makes the draft a message
+  again.
+- While a turn or shell command runs and the field is empty, the button is
+  **Stop**. Words make it Send, which queues.
+- The queue is a glass card above the capsule, with the same header, rows
+  and held state as the Mac. Send now is dimmed while the queue is held.
+- Dictation sends. Tap the mic, speak, and tap ↑: the words go as a
+  message, with any attachments and comments waiting. Or hold the mic,
+  speak, and let go. While holding, slide left past "‹ Slide to cancel" to
+  throw it away; the mic turns red when letting go would.
+- While recording, the strip takes the field's place: ✕, a red dot, the
+  time, the level, and the hint. The words stay in the strip until the
+  server has them, so they never flash in the field.
+- If the dictated message is refused, its words stay in the field to fix.
+- A refused message comes back to the field, attachments included, with the
+  reason above the capsule. Typing hides it.
+
+## Changes from the shipped apps
+
+- **Mac +.** The shipped Mac composer has no + and no way to pick files;
+  attachments come only by drop or paste. The design adds + with Attach
+  Files… and the mention, command and shell entries, each showing its key.
+- **Mac model pill.** The shipped chip is split in two halves, each with
+  its own popover. The design has one pill and one menu with the models
+  and the thinking levels.
+- **Mac ⌘.** The shipped app stops a turn only with the Stop button. The
+  design adds ⌘. while the session's tile is focused.
+- **Mac attachments row.** The shipped composer shows uploads in a separate
+  strip under the comments. The design keeps one row for comments, images
+  and files, as ADR 0070 asks.
+- **Mac Stop while typing.** The shipped Mac keeps Stop while a turn runs,
+  even with a draft, and Return queues. The design does as the iPhone does:
+  words make the button Send, and ⌘. still stops.
+- **Mac mic.** The shipped mic takes Send's place while there's nothing to
+  send. The design keeps it beside a dimmed Send, so Send never moves.
+- **iPhone +.** The shipped composer has one button at the end of the
+  capsule: a tap does the main action and a press and hold opens the rest,
+  or, by a setting, a chevron beside it. The design puts + before the
+  capsule and drops the setting.
+- **Shell chip, both apps.** The shipped Mac shows "Shell" and a text
+  button reading "Include in context" or "Excluded from context". The
+  design says **Agent sees the output** on the Mac and keeps the iPhone's
+  card.
+
+## Open questions
+
+- Whether a queued message should be editable one at a time, rather than
+  only all together through Edit.
+- Whether the iPhone should offer ↑-style message history, as the Mac does.

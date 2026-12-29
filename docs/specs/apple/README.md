@@ -11,3 +11,4 @@ follow is [ADR 0103](../../adrs/0103-draw-the-apple-apps-with-mica-components.md
 | Workspace: tiles, tabs, panes, losing the server | [workspace.md](workspace.md) |
 | Review: commenting on lines and text, sending comments, changed lines | [review.md](review.md) |
 | Interactions: questions, approvals and sign-ins that wait on you | [interactions.md](interactions.md) |
+| Composer: writing, attachments, model, commands, shell, queue, dictation | [composer.md](composer.md) |
