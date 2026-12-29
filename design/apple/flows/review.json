@@ -356,7 +356,7 @@
     {
      "children": [
       {"name": "Spacer", "style": {"grow": 1, "height": 1}},
-      {"component": "IOSPill", "name": "Delete", "props": {"label": "Delete", "size": "small"}},
+      {"component": "IOSPill", "name": "Delete", "props": {"kind": "ghost", "label": "Delete", "size": "small"}},
       {
        "component": "IOSPill",
        "name": "Move",
@@ -364,7 +364,7 @@
       }
      ],
      "name": "Fix",
-     "style": {"align": "center", "gap": 8, "hidden": true, "layout": "row", "width": "full"}
+     "style": {"align": "center", "gap": 4, "hidden": true, "layout": "row", "width": "full"}
     },
     {
      "children": [
@@ -373,7 +373,7 @@
        "style": {"color": "$color-text-muted", "grow": 1, "size": 14},
        "text": "Tap a line for its new place."
       },
-      {"component": "IOSPill", "name": "Stop", "props": {"label": "Cancel", "size": "small"}}
+      {"component": "IOSPill", "name": "Stop", "props": {"kind": "ghost", "label": "Cancel", "size": "small"}}
      ],
      "name": "Placing",
      "style": {"align": "center", "gap": 12, "hidden": true, "layout": "row", "width": "full"}
@@ -5625,7 +5625,7 @@
                          "id": "n2q0",
                          "component": "MacButton",
                          "name": "Delete",
-                         "props": {"label": "Delete", "size": "small"}
+                         "props": {"label": "Delete", "size": "small", "variant": "plain"}
                         },
                         {
                          "id": "n2q1",

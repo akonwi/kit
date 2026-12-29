@@ -1,20 +1,21 @@
 {
  "comments": [
   {
-   "id": "cdqjm",
+   "id": "cf72z",
    "on": "n2ux",
    "board": "n2az",
-   "at": [309, 23],
+   "part": [3, 1],
+   "at": [194, 96],
    "thread": [
     {
      "by": "person",
-     "at": "2026-12-29T01:22:20Z",
-     "text": "why does this look different than the desktop version? the buttons should be consistent"
+     "at": "2026-12-29T01:31:34Z",
+     "text": "this button looks hideous against the color of the banner. make it a plain button"
     },
     {
      "by": "Kit",
-     "at": "2026-12-29T01:23:21Z",
-     "text": "Made them match the Mac banner: Delete and Choose new lines sit on the right, Delete as the plain pill and Choose new lines as the primary one (the same pills as the phone's Cancel and Comment). The placing state's Cancel is a plain pill too. The spec says so."
+     "at": "2026-12-29T01:32:03Z",
+     "text": "Delete is a plain button now, on this card and on the Mac 4 banner, so the two still match. The Cancel shown while choosing new lines is plain too, since it sits on the same fill. Choose new lines stays the primary button."
     }
    ],
    "addressed": true
