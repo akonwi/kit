@@ -379,7 +379,7 @@
       {
        "name": "Hint",
        "style": {"color": "$color-text-muted", "grow": 1, "size": 14},
-       "text": "Tap a line number for its new place."
+       "text": "Tap a line for its new place."
       },
       {"name": "Stop", "style": {"color": "$color-text", "size": 15, "weight": 600}, "text": "Cancel"}
      ],
@@ -1408,7 +1408,7 @@
        "id": "n2b3",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "Comments work the same as on the Mac. In Diff, tap a line number to select that line, then drag the handle under it to select more. Write in the box underneath and tap Comment. The comment then waits under its lines and as a chip above the composer, and goes with your next message. Tapping a chip opens Diff at the comment. If the lines change before you send, the comment keeps its text, and you choose new lines for it or delete it before you can send."
+       "text": "Comments work the same as on the Mac. In Diff, tap anywhere on a line to select the whole line, then drag the handles at either end to select more. Write in the box underneath and tap Comment. The comment then waits under its lines and as a chip above the composer, and goes with your next message. Tapping a chip opens Diff at the comment. If the lines change before you send, the comment keeps its text, and you choose new lines for it or delete it before you can send."
       }
      ],
      "name": "Heading",
@@ -1426,7 +1426,7 @@
          "id": "n2qu",
          "name": "Cap",
          "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 12},
-         "text": "1 · Diff · tap a line number, drag the handle"
+         "text": "1 · Diff · tap a line, drag a handle"
         },
         {
          "id": "n2qv",
@@ -1527,8 +1527,8 @@
                 "code": "    /// Converts OKLCH lightness, chroma and hue to sRGB.",
                 "kind": "added",
                 "n": "29",
-                "selected": "no",
-                "pick": "yes"
+                "selected": "yes",
+                "pick": "no"
                }
               },
               {
@@ -1538,8 +1538,8 @@
                "props": {
                 "code": "    static func oklch(_ l: Double, _ c: Double, _ h: Double) -> Color {",
                 "n": "30",
-                "selected": "no",
-                "pick": "yes"
+                "selected": "yes",
+                "pick": "no"
                }
               },
               {
@@ -1627,16 +1627,30 @@
               },
               {"id": "n2re", "component": "DiffLine", "name": "L33", "props": {"code": "    }", "n": "33"}},
               {
-               "id": "n2tt",
-               "name": "Handle",
-               "style": {
-                "border": {"color": "$color-surface", "width": 2},
-                "fill": "$color-accent",
-                "height": 14,
-                "pin": {"left": 27, "top": 87},
-                "radius": "$radius-full",
-                "width": 14
-               }
+               "id": "n2xb",
+               "children": [
+                {
+                 "id": "n2xc",
+                 "name": "Dot",
+                 "style": {"fill": "$color-accent", "height": 12, "radius": "$radius-full", "width": 12}
+                },
+                {"id": "n2xd", "name": "Bar", "style": {"fill": "$color-accent", "height": 22, "width": 2}}
+               ],
+               "name": "Start handle",
+               "style": {"align": "center", "layout": "column", "pin": {"left": 6, "top": 38}, "width": 12}
+              },
+              {
+               "id": "n2xe",
+               "children": [
+                {"id": "n2xf", "name": "Bar", "style": {"fill": "$color-accent", "height": 22, "width": 2}},
+                {
+                 "id": "n2xg",
+                 "name": "Dot",
+                 "style": {"fill": "$color-accent", "height": 12, "radius": "$radius-full", "width": 12}
+                }
+               ],
+               "name": "End handle",
+               "style": {"align": "center", "layout": "column", "pin": {"right": 6, "top": 72}, "width": 12}
               }
              ]
             },

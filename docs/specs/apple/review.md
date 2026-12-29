@@ -109,10 +109,15 @@ in sent messages but doesn't make them.
 
 ### Comment on lines (iPhone 1)
 
-- In Diff or an open file, tapping a line number selects that line. Its
-  number fills with accent, and a handle hangs under it. Dragging the
-  handle extends the selection down, on the same side, within one hunk and
-  up to 200 lines. A removed line can only extend over removed lines.
+- In Diff or an open file, tapping anywhere on a line selects the whole
+  line, number and code, in an accent wash with its number in accent. A
+  tap is enough: there's no small target to hit, and a swipe still
+  scrolls.
+- The selection has a handle at each end, like selected text: one above
+  its first line on the left, one below its last line on the right.
+  Dragging either moves that end a line at a time, on the same side,
+  within one hunk and up to 200 lines. A removed line can only extend over
+  removed lines.
 - A line that can't take a comment says so in a note at the top of the
   file.
 - A box opens under the selection, focused with the keyboard up, titled
@@ -121,8 +126,9 @@ in sent messages but doesn't make them.
 - **Comment** saves it to the session; **Cancel** drops it. Comment waits
   until the field has text and dictated words have arrived. A failure to
   save shows in the box, with the text kept.
-- Tapping another line number while the box is open moves the box there,
-  keeping the text.
+- Tapping another line while the box is open moves the selection and the
+  box there, keeping the text. Tapping a selected line does nothing, so a
+  stray tap while reading doesn't lose it.
 
 ### Comments waiting (iPhone 2)
 
@@ -153,9 +159,9 @@ in sent messages but doesn't make them.
 
 - The card under the lines turns warning: "Lines 29–30 changed", the comment,
   what the first line was, **Choose new lines** and **Delete**.
-- Choose new lines asks for a line number ("Tap a line number for its new
-  place.", with Cancel). The tapped line opens the box with the comment's
-  text.
+- Choose new lines asks for a line ("Tap a line for its new place.", with
+  Cancel). The tapped line is selected, with its handles, and opens the box
+  with the comment's text.
 - If its lines are gone, the card leads the file. If its file has left the
   diff, tapping its chip asks to delete it ("MicaTheme.swift:29–30 isn't in
   these changes any more. Delete the comment to send without it.").
@@ -187,6 +193,9 @@ in sent messages but doesn't make them.
 - **iPhone sent comments.** The shipped iPhone shows line comment cards
   open in the message bubble, the comment before its quote. The design keeps
   them in the bubble but under a closed count, quote first, as on the Mac.
+- **iPhone line selection.** The shipped iPhone selects from the line
+  number only, with one handle under the selection. The design selects
+  the whole line from a tap anywhere on it, with handles at both ends.
 - **iPhone Edit.** The shipped box says Comment when editing; the design says
   Save, as on the Mac.
 

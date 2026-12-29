@@ -1,19 +1,37 @@
 {
  "comments": [
   {
-   "id": "cbk4r",
-   "on": "n2pr",
-   "board": "n2mf",
-   "at": [106, 128],
+   "id": "c3zru",
+   "on": "n2r9",
+   "board": "n2az",
+   "part": [0, 0],
+   "at": [29, 12],
    "thread": [
-    {"by": "person", "at": "2026-12-29T01:19:35Z", "text": "remove the bottom border accent"},
+    {
+     "by": "person",
+     "at": "2026-12-29T01:21:13Z",
+     "text": "this UX for choosing lines isn't ideal on a small screen. i want this to be full line selection/highlighting so it's easier and more intuitive"
+    },
     {
      "by": "Kit",
-     "at": "2026-12-29T01:19:57Z",
-     "text": "Removed: the banner is now just the warning fill, with no bottom border."
+     "at": "2026-12-29T01:22:31Z",
+     "text": "Changed iPhone 1 to whole-line selection: a tap anywhere on a line selects the whole row (number and code) in an accent wash, and the selection has text-style handles at both ends to drag. \"Choose new lines\" now says \"Tap a line for its new place.\" The spec describes it, and lists it as a change from the shipped app."
     }
    ],
    "addressed": true
+  },
+  {
+   "id": "cdqjm",
+   "on": "n2ux",
+   "board": "n2az",
+   "at": [309, 23],
+   "thread": [
+    {
+     "by": "person",
+     "at": "2026-12-29T01:22:20Z",
+     "text": "why does this look different than the desktop version? the buttons should be consistent"
+    }
+   ]
   }
  ]
 }
