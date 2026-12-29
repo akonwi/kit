@@ -1,19 +1,19 @@
 {
  "comments": [
   {
-   "id": "csfx9",
-   "on": "n3q5",
-   "board": "n39c",
-   "at": [22, 8],
+   "id": "cctsz",
+   "on": "n3r5",
+   "board": "n35c",
+   "part": [1, 0, 3, 0],
+   "at": [371, 42],
    "thread": [
-    {"by": "person", "at": "2026-12-29T02:09:56Z", "text": "there are progress dots in mica"},
+    {"by": "person", "at": "2026-12-29T02:59:30Z", "text": "the x button isn't needed"},
     {
      "by": "Kit",
-     "at": "2026-12-29T02:10:43Z",
-     "text": "Done: Mac 3 and iPhone phone 4 now use Mica's IOSPageDots (current question dark), sized down to fit the header. The spec and board text no longer describe the custom answered/current/remaining trail, and list the change from the shipped one."
+     "at": "2026-12-29T03:00:04Z",
+     "text": "Removed from every iPhone sheet (AskSheet's single kind now hides it, as guided already did). Declining on iPhone is now by sending a message instead, as the composer's \"Or reply instead…\" suggests; guided sets keep Skip questions. Board text and spec updated, including a line under changes from the shipped app. The Mac card keeps its ×, since Esc and × are its keyboard and mouse decline."
     }
    ],
-   "was": [778, 700],
    "addressed": true
   }
  ]

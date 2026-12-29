@@ -119,7 +119,8 @@ The rules on both apps:
   it up for the full screen. The body scrolls; the buttons stay at the
   bottom.
 - The header has a warning **?**, the title, who asks and the queue under
-  it, **⌄** to fold the sheet, and × to decline.
+  it, and **⌄** to fold the sheet. There's no ×: folding never declines,
+  and you decline by sending a message instead.
 - Options are radio buttons for one choice and checkboxes for several, with
   their detail under the label. Tapping an option selects it; **Submit**
   answers, so a stray tap never sends.
@@ -183,6 +184,8 @@ The rules on both apps:
   at."
 - **Mac transcript.** The shipped transcript shows the waiting tool as
   running. The design says "Needs approval" or "Signing in" in its place.
+- **iPhone ×.** The shipped sheet has × to decline beside ⌄. The design
+  drops it; sending a message declines, as on the Mac.
 - **iPhone Agent chip.** The shipped chip is labelled "Main" and its mark is
   an accent dot. The design says "Agent", as the Mac does, with a warning
   dot, as every other waiting mark has.
