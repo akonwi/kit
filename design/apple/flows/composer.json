@@ -3129,6 +3129,8 @@
         },
         {
          "id": "n4e9",
+         "component": "Phone",
+         "name": "Phone",
          "children": [
           {
            "id": "n4ea",
@@ -3155,6 +3157,26 @@
            "name": "Prose",
            "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
            "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+          },
+          {
+           "id": "n4er",
+           "children": [
+            {
+             "id": "n4es",
+             "name": "T",
+             "style": {"color": "#FFFFFF", "size": 13, "weight": 600},
+             "text": "Let go to send"
+            }
+           ],
+           "fills": "bottom",
+           "name": "Tip",
+           "style": {
+            "align_self": "end",
+            "fill": "$color-text/80",
+            "margin": [0, 0, 0, 0],
+            "padding": [5, 10],
+            "radius": "$radius-full"
+           }
           },
           {
            "id": "n4ee",
@@ -3260,30 +3282,8 @@
             "Chip": {"grow": 1, "margin": [0, 0, 0, -4]}
            }
           },
-          {
-           "id": "n4er",
-           "children": [
-            {
-             "id": "n4es",
-             "name": "T",
-             "style": {"color": "#FFFFFF", "size": 13, "weight": 600},
-             "text": "Let go to send"
-            }
-           ],
-           "fills": "bottom",
-           "name": "Tip",
-           "style": {
-            "align_self": "end",
-            "fill": "$color-text/80",
-            "margin": [-4, 0, 0, 0],
-            "padding": [5, 10],
-            "radius": "$radius-full"
-           }
-          },
           {"id": "n4et", "component": "PhoneTabs", "fills": "bottom", "name": "Tabs"}
-         ],
-         "component": "Phone",
-         "name": "Phone"
+         ]
         }
        ],
        "name": "P4",

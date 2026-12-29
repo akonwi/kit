@@ -71,14 +71,15 @@ The rules on both apps:
 
 ### Model, commands and shell (Mac 2)
 
-- The pill names the session's model and thinking level. Clicking the
+- The pill names the session's model and thinking level, led by the
+  model's provider mark. Clicking the
   model opens the command palette on its model list, the one `/model`
   opens: searchable by name, id or provider, each row with its context
   size and its provider, the current one marked and selected. Each row
   leads with its provider's mark: Phosphor's `open-ai-logo` for OpenAI and
   OpenAI Codex and `google-logo` for Google, and drawn marks in Phosphor's
   grid for Anthropic and OpenCode (Zen and Go). A provider without a mark,
-  such as SubQ, keeps the sparkle. Clicking the
+  such as SubQ, keeps the sparkle, in the list and in the pill. Clicking the
   level opens the palette on the model's thinking levels, as `/thinking`
   does. Return or a click applies the choice and closes the palette; Esc
   closes it unchanged. A model without thinking levels shows only its name.
@@ -185,7 +186,8 @@ The rules on both apps:
 - Dictation sends. Tap the mic, speak, and tap ↑: the words go as a
   message, with any attachments and comments waiting. Or hold the mic,
   speak, and let go. While holding, slide left past "‹ Slide to cancel" to
-  throw it away; the mic turns red when letting go would.
+  throw it away; the mic turns red when letting go would. A "Let go to
+  send" tip sits above the held mic, clear of the finger.
 - While recording, the strip takes the field's place: ✕, a red dot, the
   time, the level, and the hint. The words stay in the strip until the
   server has them, so they never flash in the field.

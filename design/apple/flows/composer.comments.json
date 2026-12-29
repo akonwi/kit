@@ -16,6 +16,12 @@
      "by": "Kit",
      "at": "2026-12-29T03:48:53Z",
      "text": "Looked into it. Phosphor 2.1 has open-ai-logo and google-logo, which cover OpenAI, OpenAI Codex and Google. It has nothing for Anthropic, OpenCode or SubQ. I drew Anthropic's A\\ and OpenCode's block mark on Phosphor's 256 grid at about its regular weight, added all four to icons-mica, and put them on the model rows. OpenCode's mark is two-tone, but icons here draw in one colour, so its lower half is solid. SubQ has no mark I could find, so it keeps the sparkle. The composer pill still shows the sparkle; it could show the current provider's mark too if you want."
+    },
+    {"by": "person", "at": "2026-12-29T03:52:35Z", "text": "yea show the current provider's mark in the composer pill"},
+    {
+     "by": "Kit",
+     "at": "2026-12-29T03:53:25Z",
+     "text": "Done: the Composer pill now leads with the current provider's mark (a mark prop on the shared component, OpenAI on every board since they all show GPT models). The spec says so; SubQ keeps the sparkle there too."
     }
    ],
    "addressed": true
@@ -87,15 +93,31 @@
    "on": "n4er",
    "board": "n4cd",
    "at": [51, 3],
-   "thread": [{"by": "person", "at": "2026-12-29T03:49:57Z", "text": "this should appear above"}]
+   "thread": [
+    {"by": "person", "at": "2026-12-29T03:49:57Z", "text": "this should appear above"},
+    {
+     "by": "Kit",
+     "at": "2026-12-29T03:53:25Z",
+     "text": "Done: \"Let go to send\" now sits above the capsule, over the held mic, so the finger doesn't cover it. The spec says where it goes."
+    }
+   ],
+   "addressed": true
   },
   {
    "id": "cu5g2",
    "on": "n4f3",
    "board": "n4cd",
    "at": [243, 17],
-   "thread": [{"by": "person", "at": "2026-12-29T03:50:14Z", "text": "pill"}],
-   "was": [2098, 870]
+   "thread": [
+    {"by": "person", "at": "2026-12-29T03:50:14Z", "text": "pill"},
+    {
+     "by": "Kit",
+     "at": "2026-12-29T03:53:26Z",
+     "text": "Done: the refused message's reason is now the red Notice pill (iOS size), as on the Mac. It changed with the notice pass a minute before this comment, which is why the comment shows the old text as gone."
+    }
+   ],
+   "was": [2098, 870],
+   "addressed": true
   }
  ]
 }

@@ -275,7 +275,13 @@
   },
   "Composer": {
    "name": "Composer",
-   "props": {"effort": "medium", "model": "GPT-6 Luna", "placeholder": "Ask Kit…", "state": "idle"},
+   "props": {
+    "effort": "medium",
+    "model": "GPT-6 Luna",
+    "placeholder": "Ask Kit…",
+    "state": "idle",
+    "mark": "open-ai-logo"
+   },
    "choices": {"state": ["idle", "running", "waiting", "dictating"]},
    "style": {
     "align": "stretch",
@@ -335,7 +341,7 @@
         {
          "id": "n42a",
          "children": [
-          {"id": "n42b", "icon": "sparkle", "name": "ModelGlyph", "style": {"color": "$color-text-muted", "size": 12}},
+          {"id": "n42b", "icon": "{mark}", "name": "ModelGlyph", "style": {"color": "$color-text-muted", "size": 12}},
           {
            "id": "n42c",
            "name": "Model",
