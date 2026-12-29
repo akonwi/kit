@@ -64,7 +64,9 @@ The rules on both apps:
   still uploading shows a spinner; one that failed turns red and offers to
   try again. Send waits until every upload is done.
 - **↑** in an empty composer lists your earlier messages in this session,
-  newest first. Typing filters them; Return puts one in the composer; Esc
+  oldest at the top and newest at the bottom, nearest the composer, with the
+  newest selected. ↑ moves to older messages, loading more past the top;
+  ↓ comes back. Typing filters them; Return puts one in the composer; Esc
   closes. In a shell command, ↑ lists earlier shell commands instead.
 
 ### Model, commands and shell (Mac 2)

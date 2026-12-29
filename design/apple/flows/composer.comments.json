@@ -1,0 +1,23 @@
+{
+ "comments": [
+  {
+   "id": "cni2k",
+   "on": "n43r",
+   "board": "n42j",
+   "at": [277, 9],
+   "thread": [
+    {
+     "by": "person",
+     "at": "2026-12-29T03:40:45Z",
+     "text": "show this list so the most recent are at the bottom and it starts with the newest focused at the bottom, so it's natural to go up through the past messages"
+    },
+    {
+     "by": "Kit",
+     "at": "2026-12-29T03:41:11Z",
+     "text": "Done: oldest at the top, newest at the bottom next to the composer and selected first; ↑ walks back through older ones (loading more past the top), ↓ comes back. The hint now leads with “↑ for older”. This matches what the shipped Mac already does, so it's in the spec as behaviour, not a change."
+    }
+   ],
+   "addressed": true
+  }
+ ]
+}

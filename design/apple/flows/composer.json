@@ -758,18 +758,12 @@
         },
         {
          "id": "n43q",
+         "component": "MacMenu",
+         "fills": "overlay",
+         "name": "History",
+         "style": {"pin": {"bottom": 104, "left": 30}, "width": 420},
          "children": [
           {"id": "n43r", "component": "MacMenuTitle", "name": "Title", "props": {"label": "Earlier messages"}},
-          {
-           "id": "n43s",
-           "component": "MacMenuItem",
-           "name": "H1",
-           "props": {
-            "label": "Add a concise doc comment to oklch(_:_:_:) and run the session tests.",
-            "lead": "none",
-            "state": "highlighted"
-           }
-          },
           {
            "id": "n43t",
            "component": "MacMenuItem",
@@ -788,18 +782,24 @@
            "name": "H4",
            "props": {"label": "Why does the swatch render darker on the phone?", "lead": "none"}
           },
+          {
+           "id": "n43s",
+           "component": "MacMenuItem",
+           "name": "H1",
+           "props": {
+            "label": "Add a concise doc comment to oklch(_:_:_:) and run the session tests.",
+            "lead": "none",
+            "state": "highlighted"
+           }
+          },
           {"id": "n43w", "component": "MacMenuRule", "name": "Rule"},
           {
            "id": "n43x",
            "name": "Hint",
            "style": {"color": "$color-text-muted", "margin": [2, 14, 4, 14], "size": "$text-xs"},
-           "text": "Type to filter · Return puts it in the composer"
+           "text": "↑ for older · type to filter · Return puts it in the composer"
           }
-         ],
-         "component": "MacMenu",
-         "fills": "overlay",
-         "name": "History",
-         "style": {"pin": {"bottom": 104, "left": 30}, "width": 420}
+         ]
         }
        ],
        "component": "MacCell",
