@@ -1,23 +1,37 @@
 {
  "comments": [
   {
-   "id": "camah",
-   "on": "n1ta",
-   "board": "n1qq",
-   "at": [569, 7],
+   "id": "ceene",
+   "on": "n2e9",
+   "board": "n24f",
+   "at": [301, 4],
    "thread": [
     {
      "by": "person",
-     "at": "2026-12-29T22:46:01Z",
-     "text": "swap the positions of these buttons. the primary action should always be on the right"
+     "at": "2026-12-29T23:02:43Z",
+     "text": "i think i'd prefer a skeleton state for a more progressive reveal rather than a big layout shift from just a line + spinner -> content"
     },
     {
      "by": "Kit",
-     "at": "2026-12-29T22:46:54Z",
-     "text": "Swapped the buttons: Delete on the left, Choose New Lines on the right. Added the primary-on-right rule to the shared Apple design guidance."
+     "at": "2026-12-29T23:04:09Z",
+     "text": "Replaced the spinner with a shared file skeleton. The Mac and iPhone examples show the first lines replacing placeholders in place, with progress and Cancel in the toolbar. Refresh keeps the last good copy visible."
     }
    ],
+   "was": [341, 195],
    "addressed": true
+  },
+  {
+   "id": "caeh2",
+   "on": "n1rr",
+   "board": "n1qq",
+   "at": [563, 12],
+   "thread": [
+    {
+     "by": "person",
+     "at": "2026-12-29T23:03:36Z",
+     "text": "on ios, will the composer double as the input for comments? i think that makes sense"
+    }
+   ]
   }
  ]
 }

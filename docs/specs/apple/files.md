@@ -179,9 +179,17 @@ owns where a file opens, [Review](review.md) owns comments and
 
 ## Refresh and recovery (09)
 
-- Use Mica’s arc on first read. Show transferred bytes and total when
-  known. Cancel stops the download and leaves Refresh available. Don’t
-  restart a cancelled download on the next automatic refresh.
+- On first open, show `FileSkeleton` in the file viewport. Match the source
+  gutter, indentation and scaled line height. Replace placeholders in place
+  with complete lines as they become available. Keep the reading position
+  steady. If the file is ready immediately, show it without a loading flash.
+- For rendered previews, reserve the content area through decoding and
+  layout. Reveal only ready content. Remove remaining placeholders on
+  completion, cancellation or error. Never put a skeleton over a refresh.
+- Keep Cancel and, when known, byte progress in the toolbar. VoiceOver
+  announces loading once and skips the placeholders. Cancel stops the
+  download and leaves Refresh available. Don’t restart a cancelled download
+  on the next automatic refresh.
 - Refresh rereads the open file, not the index. Recheck visible server
   files after session work; defer hidden files until shown. This isn't a
   disk watcher. Keep old content visible while loading. Only the latest

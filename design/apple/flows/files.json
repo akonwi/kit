@@ -324,6 +324,236 @@
    ],
    "style": {"layout": "column", "align": "center", "padding": [20, 0], "gap": 18},
    "variants": []
+  },
+  "FileSkeletonTail": {
+   "name": "FileSkeletonTail",
+   "children": [
+    {
+     "name": "Placeholder",
+     "children": [
+      {
+       "name": "Number",
+       "children": [
+        {
+         "name": "IOSSkeleton",
+         "component": "IOSSkeleton",
+         "props": {},
+         "style": {"width": 12, "height": 8, "fill": "$color-text/9", "radius": 5}
+        }
+       ],
+       "style": {"layout": "row", "align": "center", "width": 36, "justify": "end"}
+      },
+      {
+       "name": "Source",
+       "children": [
+        {
+         "name": "IOSSkeleton",
+         "component": "IOSSkeleton",
+         "props": {},
+         "style": {"width": "57%", "height": 8, "fill": "$color-text/9", "radius": 5}
+        }
+       ],
+       "style": {"layout": "row", "align": "center", "padding": [0, 0, 0, 34], "grow": 1, "basis": 0}
+      }
+     ],
+     "style": {"layout": "row", "align": "center", "gap": 16, "height": 24}
+    },
+    {
+     "name": "Placeholder",
+     "children": [
+      {
+       "name": "Number",
+       "children": [
+        {
+         "name": "IOSSkeleton",
+         "component": "IOSSkeleton",
+         "props": {},
+         "style": {"width": 12, "height": 8, "fill": "$color-text/9", "radius": 5}
+        }
+       ],
+       "style": {"layout": "row", "align": "center", "width": 36, "justify": "end"}
+      },
+      {
+       "name": "Source",
+       "children": [
+        {
+         "name": "IOSSkeleton",
+         "component": "IOSSkeleton",
+         "props": {},
+         "style": {"width": "68%", "height": 8, "fill": "$color-text/9", "radius": 5}
+        }
+       ],
+       "style": {"layout": "row", "align": "center", "padding": [0, 0, 0, 34], "grow": 1, "basis": 0}
+      }
+     ],
+     "style": {"layout": "row", "align": "center", "gap": 16, "height": 24}
+    },
+    {
+     "name": "Placeholder",
+     "children": [
+      {
+       "name": "Number",
+       "children": [
+        {
+         "name": "IOSSkeleton",
+         "component": "IOSSkeleton",
+         "props": {},
+         "style": {"width": 12, "height": 8, "fill": "$color-text/9", "radius": 5}
+        }
+       ],
+       "style": {"layout": "row", "align": "center", "width": 36, "justify": "end"}
+      },
+      {
+       "name": "Source",
+       "children": [
+        {
+         "name": "IOSSkeleton",
+         "component": "IOSSkeleton",
+         "props": {},
+         "style": {"width": "31%", "height": 8, "fill": "$color-text/9", "radius": 5}
+        }
+       ],
+       "style": {"layout": "row", "align": "center", "padding": [0, 0, 0, 34], "grow": 1, "basis": 0}
+      }
+     ],
+     "style": {"layout": "row", "align": "center", "gap": 16, "height": 24}
+    },
+    {
+     "name": "Placeholder",
+     "children": [
+      {
+       "name": "Number",
+       "children": [
+        {
+         "name": "IOSSkeleton",
+         "component": "IOSSkeleton",
+         "props": {},
+         "style": {"width": 12, "height": 8, "fill": "$color-text/9", "radius": 5}
+        }
+       ],
+       "style": {"layout": "row", "align": "center", "width": 36, "justify": "end"}
+      },
+      {
+       "name": "Source",
+       "children": [
+        {
+         "name": "IOSSkeleton",
+         "component": "IOSSkeleton",
+         "props": {},
+         "style": {"width": "14%", "height": 8, "fill": "$color-text/9", "radius": 5}
+        }
+       ],
+       "style": {"layout": "row", "align": "center", "padding": [0, 0, 0, 0], "grow": 1, "basis": 0}
+      }
+     ],
+     "style": {"layout": "row", "align": "center", "gap": 16, "height": 24}
+    }
+   ],
+   "style": {"layout": "column", "align": "stretch", "padding": 0}
+  },
+  "FileSkeleton": {
+   "name": "FileSkeleton",
+   "children": [
+    {
+     "name": "Placeholder lines",
+     "children": [
+      {
+       "name": "Placeholder",
+       "children": [
+        {
+         "name": "Number",
+         "children": [
+          {
+           "name": "IOSSkeleton",
+           "component": "IOSSkeleton",
+           "props": {},
+           "style": {"width": 12, "height": 8, "fill": "$color-text/9", "radius": 5}
+          }
+         ],
+         "style": {"layout": "row", "align": "center", "width": 36, "justify": "end"}
+        },
+        {
+         "name": "Source",
+         "children": [
+          {
+           "name": "IOSSkeleton",
+           "component": "IOSSkeleton",
+           "props": {},
+           "style": {"width": "43%", "height": 8, "fill": "$color-text/9", "radius": 5}
+          }
+         ],
+         "style": {"layout": "row", "align": "center", "padding": [0, 0, 0, 0], "grow": 1, "basis": 0}
+        }
+       ],
+       "style": {"layout": "row", "align": "center", "gap": 16, "height": 24}
+      },
+      {
+       "name": "Placeholder",
+       "children": [
+        {
+         "name": "Number",
+         "children": [
+          {
+           "name": "IOSSkeleton",
+           "component": "IOSSkeleton",
+           "props": {},
+           "style": {"width": 12, "height": 8, "fill": "$color-text/9", "radius": 5}
+          }
+         ],
+         "style": {"layout": "row", "align": "center", "width": 36, "justify": "end"}
+        },
+        {
+         "name": "Source",
+         "children": [
+          {
+           "name": "IOSSkeleton",
+           "component": "IOSSkeleton",
+           "props": {},
+           "style": {"width": "21%", "height": 8, "fill": "$color-text/9", "radius": 5}
+          }
+         ],
+         "style": {"layout": "row", "align": "center", "padding": [0, 0, 0, 0], "grow": 1, "basis": 0}
+        }
+       ],
+       "style": {"layout": "row", "align": "center", "gap": 16, "height": 24}
+      },
+      {
+       "name": "Placeholder",
+       "children": [
+        {
+         "name": "Number",
+         "children": [
+          {
+           "name": "IOSSkeleton",
+           "component": "IOSSkeleton",
+           "props": {},
+           "style": {"width": 12, "height": 8, "fill": "$color-text/9", "radius": 5}
+          }
+         ],
+         "style": {"layout": "row", "align": "center", "width": 36, "justify": "end"}
+        },
+        {
+         "name": "Source",
+         "children": [
+          {
+           "name": "IOSSkeleton",
+           "component": "IOSSkeleton",
+           "props": {},
+           "style": {"width": "37%", "height": 8, "fill": "$color-text/9", "radius": 5}
+          }
+         ],
+         "style": {"layout": "row", "align": "center", "padding": [0, 0, 0, 0], "grow": 1, "basis": 0}
+        }
+       ],
+       "style": {"layout": "row", "align": "center", "gap": 16, "height": 24}
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch"},
+     "slot": "children"
+    },
+    {"name": "FileSkeletonTail", "component": "FileSkeletonTail", "props": {}}
+   ],
+   "style": {"layout": "column", "align": "stretch", "padding": [10, 0]}
   }
  },
  "boards": [
@@ -7478,14 +7708,14 @@
       },
       {
        "id": "n2e3",
-       "name": "Keep the last good read",
-       "text": "Keep the last good read",
+       "name": "Reveal the file in place",
+       "text": "Reveal the file in place",
        "style": {"size": 28, "color": "$color-text", "weight": 700}
       },
       {
        "id": "n2e4",
-       "name": "On the first read, show progress",
-       "text": "On the first read, show progress in the file. On refresh, leave the file in place. A failed refresh labels the old copy and offers Retry.",
+       "name": "On first open, replace place",
+       "text": "On first open, replace placeholders with complete lines as they’re ready. On refresh, keep the previous version visible until the new one is ready.",
        "style": {
         "size": 15,
         "color": "$color-text-muted",
@@ -7518,31 +7748,42 @@
           },
           {
            "id": "n2e8",
-           "name": "Surface",
+           "name": "File read",
            "children": [
             {
-             "id": "n2e9",
-             "name": "Opening",
+             "id": "n1i6",
+             "name": "Toolbar",
              "children": [
-              {"id": "n2ea", "name": "MacSpinner", "component": "MacSpinner", "props": {}},
               {
-               "id": "n2eb",
-               "name": "Opening Draft.swift…",
-               "text": "Opening Draft.swift…",
-               "style": {"size": 15, "color": "$color-text-muted", "weight": 400}
+               "id": "n1i7",
+               "name": "Draft.swift",
+               "text": "Draft.swift",
+               "style": {"size": 15, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n22c",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n22d",
+               "name": "Cancel",
+               "component": "MacButton",
+               "props": {"label": "Cancel", "variant": "default", "size": "small"}
               }
              ],
-             "style": {"layout": "row", "align": "center", "gap": 10, "height": 98, "justify": "center"}
-            }
+             "style": {"layout": "row", "align": "center", "height": 44, "padding": [0, 12, 0, 16], "gap": 12}
+            },
+            {
+             "id": "n22e",
+             "name": "Divider",
+             "children": [],
+             "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+            },
+            {"id": "n22g", "name": "FileSkeleton", "component": "FileSkeleton", "props": {}}
            ],
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "fill": "$color-surface",
-            "radius": 12,
-            "clip": true,
-            "padding": [10, 0]
-           }
+           "style": {"layout": "column", "align": "stretch", "fill": "$color-surface", "radius": 12, "clip": true}
           }
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 12}
@@ -7553,49 +7794,108 @@
          "children": [
           {
            "id": "n2ed",
-           "name": "Downloading  /  known size",
-           "text": "Downloading  /  known size",
+           "name": "First lines ready",
+           "text": "First lines ready",
            "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
           },
           {
            "id": "n2ee",
-           "name": "Surface",
+           "name": "File read",
            "children": [
             {
-             "id": "n2ef",
-             "name": "Loading",
+             "id": "n22h",
+             "name": "Toolbar",
              "children": [
-              {"id": "n2eg", "name": "MacSpinner", "component": "MacSpinner", "props": {}},
               {
-               "id": "n2eh",
-               "name": "3 MiB of 6 MiB",
-               "text": "3 MiB of 6 MiB",
-               "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
+               "id": "n22i",
+               "name": "Draft.swift",
+               "text": "Draft.swift",
+               "style": {"size": 15, "color": "$color-text", "weight": 600}
               },
               {
-               "id": "n2ei",
+               "id": "n22j",
                "name": "Space",
                "children": [],
                "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
               },
               {
-               "id": "n2ej",
+               "id": "n22k",
+               "name": "3 MiB of 6 MiB",
+               "text": "3 MiB of 6 MiB",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+              },
+              {
+               "id": "n22l",
                "name": "Cancel",
                "component": "MacButton",
-               "props": {"label": "Cancel", "variant": "default", "size": "regular"}
+               "props": {"label": "Cancel", "variant": "default", "size": "small"}
               }
              ],
-             "style": {"layout": "row", "align": "center", "gap": 10, "padding": 16}
+             "style": {"layout": "row", "align": "center", "height": 44, "padding": [0, 12, 0, 16], "gap": 12}
+            },
+            {
+             "id": "n22m",
+             "name": "Divider",
+             "children": [],
+             "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+            },
+            {
+             "id": "n22n",
+             "name": "FileSkeleton",
+             "component": "FileSkeleton",
+             "props": {},
+             "children": [
+              {
+               "id": "n22o",
+               "name": "SourceLine",
+               "component": "SourceLine",
+               "props": {"number": "1"},
+               "children": [
+                {
+                 "id": "n22p",
+                 "name": "import ",
+                 "text": "import ",
+                 "style": {"size": 14, "color": "$color-accent", "weight": 400, "font": "$font-mono"}
+                },
+                {
+                 "id": "n22q",
+                 "name": "Foundation",
+                 "text": "Foundation",
+                 "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+                }
+               ]
+              },
+              {"id": "n22r", "name": "SourceLine", "component": "SourceLine", "props": {"number": "2"}},
+              {
+               "id": "n22s",
+               "name": "SourceLine",
+               "component": "SourceLine",
+               "props": {"number": "3"},
+               "children": [
+                {
+                 "id": "n22t",
+                 "name": "struct ",
+                 "text": "struct ",
+                 "style": {"size": 14, "color": "$color-accent", "weight": 400, "font": "$font-mono"}
+                },
+                {
+                 "id": "n22u",
+                 "name": "Draft",
+                 "text": "Draft",
+                 "style": {"size": 14, "color": "$color-success-text", "weight": 400, "font": "$font-mono"}
+                },
+                {
+                 "id": "n22v",
+                 "name": " {",
+                 "text": " {",
+                 "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+                }
+               ]
+              }
+             ]
             }
            ],
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "fill": "$color-surface",
-            "radius": 12,
-            "clip": true,
-            "padding": [10, 0]
-           }
+           "style": {"layout": "column", "align": "stretch", "fill": "$color-surface", "radius": 12, "clip": true}
           }
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 12}
@@ -7939,15 +8239,180 @@
       {
        "id": "n2rn",
        "name": "States",
+       "style": {"layout": "column", "align": "stretch", "gap": 26, "width": 402},
        "children": [
+        {
+         "id": "n22w",
+         "name": "Opening",
+         "children": [
+          {
+           "id": "n22x",
+           "name": "iPhone  /  opening",
+           "text": "iPhone  /  opening",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+          },
+          {
+           "id": "n22y",
+           "name": "File read",
+           "children": [
+            {
+             "id": "n22z",
+             "name": "Toolbar",
+             "children": [
+              {
+               "id": "n230",
+               "name": "Draft.swift",
+               "text": "Draft.swift",
+               "style": {"size": 15, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n231",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n232",
+               "name": "Cancel",
+               "component": "MacButton",
+               "props": {"label": "Cancel", "variant": "default", "size": "small"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "height": 44, "padding": [0, 12, 0, 16], "gap": 12}
+            },
+            {
+             "id": "n233",
+             "name": "Divider",
+             "children": [],
+             "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+            },
+            {"id": "n234", "name": "FileSkeleton", "component": "FileSkeleton", "props": {}}
+           ],
+           "style": {"layout": "column", "align": "stretch", "fill": "$color-surface", "radius": 12, "clip": true}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "n235",
+         "name": "First lines ready",
+         "children": [
+          {
+           "id": "n236",
+           "name": "First lines ready",
+           "text": "First lines ready",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+          },
+          {
+           "id": "n237",
+           "name": "File read",
+           "children": [
+            {
+             "id": "n238",
+             "name": "Toolbar",
+             "children": [
+              {
+               "id": "n239",
+               "name": "Draft.swift",
+               "text": "Draft.swift",
+               "style": {"size": 15, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n23a",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n23b",
+               "name": "3 MiB of 6 MiB",
+               "text": "3 MiB of 6 MiB",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+              },
+              {
+               "id": "n23c",
+               "name": "Cancel",
+               "component": "MacButton",
+               "props": {"label": "Cancel", "variant": "default", "size": "small"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "height": 44, "padding": [0, 12, 0, 16], "gap": 12}
+            },
+            {
+             "id": "n23d",
+             "name": "Divider",
+             "children": [],
+             "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+            },
+            {
+             "id": "n23e",
+             "name": "FileSkeleton",
+             "component": "FileSkeleton",
+             "props": {},
+             "children": [
+              {
+               "id": "n23f",
+               "name": "SourceLine",
+               "component": "SourceLine",
+               "props": {"number": "1"},
+               "children": [
+                {
+                 "id": "n23g",
+                 "name": "import ",
+                 "text": "import ",
+                 "style": {"size": 14, "color": "$color-accent", "weight": 400, "font": "$font-mono"}
+                },
+                {
+                 "id": "n23h",
+                 "name": "Foundation",
+                 "text": "Foundation",
+                 "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+                }
+               ]
+              },
+              {"id": "n23i", "name": "SourceLine", "component": "SourceLine", "props": {"number": "2"}},
+              {
+               "id": "n23j",
+               "name": "SourceLine",
+               "component": "SourceLine",
+               "props": {"number": "3"},
+               "children": [
+                {
+                 "id": "n23k",
+                 "name": "struct ",
+                 "text": "struct ",
+                 "style": {"size": 14, "color": "$color-accent", "weight": 400, "font": "$font-mono"}
+                },
+                {
+                 "id": "n23l",
+                 "name": "Draft",
+                 "text": "Draft",
+                 "style": {"size": 14, "color": "$color-success-text", "weight": 400, "font": "$font-mono"}
+                },
+                {
+                 "id": "n23m",
+                 "name": " {",
+                 "text": " {",
+                 "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+                }
+               ]
+              }
+             ]
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "fill": "$color-surface", "radius": 12, "clip": true}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
         {
          "id": "n2s7",
          "name": "iPhone  /  file changed during download",
          "children": [
           {
            "id": "n2s8",
-           "name": "iPhone  /  file changed during d",
-           "text": "iPhone  /  file changed during download",
+           "name": "File changed during download",
+           "text": "File changed during download",
            "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
           },
           {
@@ -8314,8 +8779,7 @@
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 12}
         }
-       ],
-       "style": {"layout": "column", "align": "stretch", "gap": 26, "width": 402}
+       ]
       },
       {
        "id": "n2vw",
@@ -8345,8 +8809,8 @@
           },
           {
            "id": "n2w1",
-           "name": "Use Mica’s arc and show bytes wh",
-           "text": "Use Mica’s arc and show bytes when the size is known. Cancel stops only this read. Refresh starts again.",
+           "name": "Match the gutter, indentatio",
+           "text": "Match the gutter, indentation and line height. Replace each batch in place without moving earlier lines. Keep Cancel and byte progress in the toolbar.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
