@@ -75,9 +75,10 @@ whether or not anything is typed. Nothing reaches the agent until you send.
 - A message can carry up to 64 line comments and 16 text comments.
 - A prompt command such as `/review`, and a picked command, can't carry
   comments. The composer says so, and the comments stay.
-- Your sent message shows its text, then its comments under a count ("3
-  comments"), closed. Opened, each card shows where it was written, the
-  lines or words as they were when sent, and the comment. Line cards quote
+- The comments are part of your message: inside its bubble, after its
+  text, under a count ("3 comments"), closed. Opened, each comment is a
+  card on the bubble's wash showing where it was written, the lines or
+  words as they were when sent, and the comment. Line cards quote
   up to three lines; removed lines are tinted as removed.
 - A card's ↗ opens its file, or Diff, at those lines. The quote is what was
   sent, even if the file has changed since.
@@ -140,7 +141,8 @@ in sent messages but doesn't make them.
 - Send works as on the Mac: every waiting comment goes with the message, the
   chips and cards clear, and the composer refuses while a comment is being
   written.
-- In Chat, your message shows its comments under a count, as on the Mac.
+- In Chat, the comments sit inside your message's bubble under a count, as
+  on the Mac.
   Each card shows its file and lines, up to three lines as they were sent,
   and the comment. Tapping a card opens Diff or the file at those lines.
 - Text comments that arrive with a message (made on the Mac) show under
@@ -180,11 +182,11 @@ in sent messages but doesn't make them.
   lines, with what the first line was.
 - **Mac sent cards.** The shipped Mac lists sent line comments in a
   disclosure with their full captured source. The design draws them as
-  cards, as on the iPhone, quoting up to three lines, with ↗ to open the
-  lines.
+  cards inside the message bubble, as on the iPhone, quoting up to three
+  lines, with ↗ to open the lines.
 - **iPhone sent comments.** The shipped iPhone shows line comment cards
-  open in the message bubble, the comment before its quote. The design puts
-  them under a closed count below the message, quote first, as on the Mac.
+  open in the message bubble, the comment before its quote. The design keeps
+  them in the bubble but under a closed count, quote first, as on the Mac.
 - **iPhone Edit.** The shipped box says Comment when editing; the design says
   Save, as on the Mac.
 

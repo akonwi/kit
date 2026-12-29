@@ -2151,206 +2151,204 @@
                "name": "Text",
                "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
                "text": "Tighten the doc comments before we merge."
+              },
+              {
+               "id": "n2wp",
+               "children": [
+                {
+                 "id": "n2wq",
+                 "children": [
+                  {
+                   "id": "n2wr",
+                   "icon": "chevron-down",
+                   "name": "Fold",
+                   "style": {"color": "$color-text-muted", "size": 11}
+                  },
+                  {
+                   "id": "n2ws",
+                   "icon": "chat-centered-text",
+                   "name": "G",
+                   "style": {"color": "$color-accent", "size": 13}
+                  },
+                  {"id": "n2wt", "name": "Count", "style": {"color": "$color-text", "size": 14}, "text": "2 comments"}
+                 ],
+                 "name": "Head",
+                 "style": {"align": "center", "gap": 6, "layout": "row"}
+                },
+                {
+                 "id": "n2wu",
+                 "children": [
+                  {
+                   "id": "n2wv",
+                   "children": [
+                    {
+                     "id": "n2ww",
+                     "icon": "chat-centered-text",
+                     "name": "G",
+                     "style": {"color": "$color-accent", "size": 12}
+                    },
+                    {
+                     "id": "n2wx",
+                     "name": "Where",
+                     "style": {
+                      "color": "$color-text-muted",
+                      "font": "$font-mono",
+                      "grow": 1,
+                      "shrink": 1,
+                      "size": 13,
+                      "truncate": "middle"
+                     },
+                     "text": "MicaTheme.swift:29–30"
+                    },
+                    {
+                     "id": "n2wy",
+                     "icon": "arrow-up-right",
+                     "name": "Open",
+                     "style": {"color": "$color-text-muted", "size": 13}
+                    }
+                   ],
+                   "name": "Head",
+                   "style": {"align": "center", "gap": 6, "layout": "row", "width": "full"}
+                  },
+                  {
+                   "id": "n2wz",
+                   "children": [
+                    {
+                     "id": "n2x0",
+                     "name": "L1",
+                     "style": {
+                      "color": "$color-text",
+                      "font": "$font-mono",
+                      "size": 13,
+                      "truncate": "end",
+                      "width": "full"
+                     },
+                     "text": "/// Converts OKLCH lightness, chroma and hue to sRGB."
+                    },
+                    {
+                     "id": "n2x1",
+                     "name": "L2",
+                     "style": {
+                      "color": "$color-text",
+                      "font": "$font-mono",
+                      "size": 13,
+                      "truncate": "end",
+                      "width": "full"
+                     },
+                     "text": "static func oklch(_ l: Double, _ c: Double, _ h: Double) -> Color {"
+                    }
+                   ],
+                   "name": "Quote",
+                   "style": {
+                    "border": {"color": "$color-text/10", "width": 0.5},
+                    "fill": "$color-surface-raised",
+                    "layout": "column",
+                    "padding": [6, 8],
+                    "radius": "$radius-sm",
+                    "width": "full"
+                   }
+                  },
+                  {
+                   "id": "n2x2",
+                   "name": "Body",
+                   "style": {"color": "$color-text", "line_height": 21, "size": 16, "width": "full", "wrap": true},
+                   "text": "Say it clamps out-of-gamut values per channel."
+                  }
+                 ],
+                 "name": "Sent 1",
+                 "style": {
+                  "continuous": true,
+                  "fill": "$color-surface",
+                  "gap": 8,
+                  "layout": "column",
+                  "padding": [10, 12],
+                  "radius": "$radius-md",
+                  "width": "full"
+                 }
+                },
+                {
+                 "id": "n2x3",
+                 "children": [
+                  {
+                   "id": "n2x4",
+                   "children": [
+                    {
+                     "id": "n2x5",
+                     "icon": "chat-centered-text",
+                     "name": "G",
+                     "style": {"color": "$color-accent", "size": 12}
+                    },
+                    {
+                     "id": "n2x6",
+                     "name": "Where",
+                     "style": {
+                      "color": "$color-text-muted",
+                      "font": "$font-mono",
+                      "grow": 1,
+                      "shrink": 1,
+                      "size": 13,
+                      "truncate": "middle"
+                     },
+                     "text": "SessionScreen.swift:212"
+                    },
+                    {
+                     "id": "n2x7",
+                     "icon": "arrow-up-right",
+                     "name": "Open",
+                     "style": {"color": "$color-text-muted", "size": 13}
+                    }
+                   ],
+                   "name": "Head",
+                   "style": {"align": "center", "gap": 6, "layout": "row", "width": "full"}
+                  },
+                  {
+                   "id": "n2x8",
+                   "children": [
+                    {
+                     "id": "n2x9",
+                     "name": "L1",
+                     "style": {
+                      "color": "$color-danger-text",
+                      "font": "$font-mono",
+                      "size": 13,
+                      "truncate": "end",
+                      "width": "full"
+                     },
+                     "text": "- .navigationTitle(feed.title)"
+                    }
+                   ],
+                   "name": "Quote",
+                   "style": {
+                    "fill": "$color-danger-surface",
+                    "layout": "column",
+                    "padding": [6, 8],
+                    "radius": "$radius-sm",
+                    "width": "full"
+                   }
+                  },
+                  {
+                   "id": "n2xa",
+                   "name": "Body",
+                   "style": {"color": "$color-text", "line_height": 21, "size": 16, "width": "full", "wrap": true},
+                   "text": "Keep the old title for the share sheet."
+                  }
+                 ],
+                 "name": "Sent 2",
+                 "style": {
+                  "continuous": true,
+                  "fill": "$color-surface",
+                  "gap": 8,
+                  "layout": "column",
+                  "padding": [10, 12],
+                  "radius": "$radius-md",
+                  "width": "full"
+                 }
+                }
+               ],
+               "name": "Comments",
+               "style": {"gap": 8, "layout": "column", "width": "full"}
               }
              ]
-            },
-            {
-             "id": "n2vv",
-             "children": [
-              {
-               "id": "n2vw",
-               "children": [
-                {
-                 "id": "n2vx",
-                 "icon": "chevron-down",
-                 "name": "Fold",
-                 "style": {"color": "$color-text-muted", "size": 11}
-                },
-                {
-                 "id": "n2vy",
-                 "icon": "chat-centered-text",
-                 "name": "G",
-                 "style": {"color": "$color-accent", "size": 13}
-                },
-                {"id": "n2vz", "name": "Count", "style": {"color": "$color-text", "size": 14}, "text": "2 comments"}
-               ],
-               "name": "Head",
-               "style": {"align": "center", "gap": 6, "layout": "row", "padding": [0, 4]}
-              },
-              {
-               "id": "n2w0",
-               "children": [
-                {
-                 "id": "n2w1",
-                 "children": [
-                  {
-                   "id": "n2w2",
-                   "icon": "chat-centered-text",
-                   "name": "G",
-                   "style": {"color": "$color-accent", "size": 12}
-                  },
-                  {
-                   "id": "n2w3",
-                   "name": "Where",
-                   "style": {
-                    "color": "$color-text-muted",
-                    "font": "$font-mono",
-                    "grow": 1,
-                    "shrink": 1,
-                    "size": 13,
-                    "truncate": "middle"
-                   },
-                   "text": "MicaTheme.swift:29–30"
-                  },
-                  {
-                   "id": "n2w4",
-                   "icon": "arrow-up-right",
-                   "name": "Open",
-                   "style": {"color": "$color-text-muted", "size": 13}
-                  }
-                 ],
-                 "name": "Head",
-                 "style": {"align": "center", "gap": 6, "layout": "row", "width": "full"}
-                },
-                {
-                 "id": "n2w5",
-                 "children": [
-                  {
-                   "id": "n2w6",
-                   "name": "L1",
-                   "style": {
-                    "color": "$color-text",
-                    "font": "$font-mono",
-                    "size": 13,
-                    "truncate": "end",
-                    "width": "full"
-                   },
-                   "text": "/// Converts OKLCH lightness, chroma and hue to sRGB."
-                  },
-                  {
-                   "id": "n2w7",
-                   "name": "L2",
-                   "style": {
-                    "color": "$color-text",
-                    "font": "$font-mono",
-                    "size": 13,
-                    "truncate": "end",
-                    "width": "full"
-                   },
-                   "text": "static func oklch(_ l: Double, _ c: Double, _ h: Double) -> Color {"
-                  }
-                 ],
-                 "name": "Quote",
-                 "style": {
-                  "border": {"color": "$color-text/10", "width": 0.5},
-                  "fill": "$color-surface",
-                  "layout": "column",
-                  "padding": [6, 8],
-                  "radius": "$radius-sm",
-                  "width": "full"
-                 }
-                },
-                {
-                 "id": "n2w8",
-                 "name": "Body",
-                 "style": {"color": "$color-text", "line_height": 21, "size": 16, "width": "full", "wrap": true},
-                 "text": "Say it clamps out-of-gamut values per channel."
-                }
-               ],
-               "name": "Sent 1",
-               "style": {
-                "border": {"color": "$color-text/10", "width": 0.5},
-                "continuous": true,
-                "fill": "$color-surface-raised",
-                "gap": 8,
-                "layout": "column",
-                "padding": [10, 12],
-                "radius": "$radius-md",
-                "width": "full"
-               }
-              },
-              {
-               "id": "n2w9",
-               "children": [
-                {
-                 "id": "n2wa",
-                 "children": [
-                  {
-                   "id": "n2wb",
-                   "icon": "chat-centered-text",
-                   "name": "G",
-                   "style": {"color": "$color-accent", "size": 12}
-                  },
-                  {
-                   "id": "n2wc",
-                   "name": "Where",
-                   "style": {
-                    "color": "$color-text-muted",
-                    "font": "$font-mono",
-                    "grow": 1,
-                    "shrink": 1,
-                    "size": 13,
-                    "truncate": "middle"
-                   },
-                   "text": "SessionScreen.swift:212"
-                  },
-                  {
-                   "id": "n2wd",
-                   "icon": "arrow-up-right",
-                   "name": "Open",
-                   "style": {"color": "$color-text-muted", "size": 13}
-                  }
-                 ],
-                 "name": "Head",
-                 "style": {"align": "center", "gap": 6, "layout": "row", "width": "full"}
-                },
-                {
-                 "id": "n2we",
-                 "children": [
-                  {
-                   "id": "n2wf",
-                   "name": "L1",
-                   "style": {
-                    "color": "$color-danger-text",
-                    "font": "$font-mono",
-                    "size": 13,
-                    "truncate": "end",
-                    "width": "full"
-                   },
-                   "text": "- .navigationTitle(feed.title)"
-                  }
-                 ],
-                 "name": "Quote",
-                 "style": {
-                  "fill": "$color-danger-surface",
-                  "layout": "column",
-                  "padding": [6, 8],
-                  "radius": "$radius-sm",
-                  "width": "full"
-                 }
-                },
-                {
-                 "id": "n2wg",
-                 "name": "Body",
-                 "style": {"color": "$color-text", "line_height": 21, "size": 16, "width": "full", "wrap": true},
-                 "text": "Keep the old title for the share sheet."
-                }
-               ],
-               "name": "Sent 2",
-               "style": {
-                "border": {"color": "$color-text/10", "width": 0.5},
-                "continuous": true,
-                "fill": "$color-surface-raised",
-                "gap": 8,
-                "layout": "column",
-                "padding": [10, 12],
-                "radius": "$radius-md",
-                "width": "full"
-               }
-              }
-             ],
-             "name": "Comments",
-             "style": {"gap": 8, "layout": "column", "width": "full"}
             },
             {
              "id": "n2ud",
@@ -3814,7 +3812,7 @@
        "id": "n2iz",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": 1000, "wrap": true},
-       "text": "Sending takes every waiting comment with the message, in the order they were made, and the chips and notes clear on every device. If a comment's lines have changed, nothing is sent and the composer says which (Mac 4). The sent message shows its comments under a count; open, each card shows where it was written, the lines or words as they were when sent, and the comment. Clicking a card opens its file or Diff at those lines. A prompt command such as /review can't carry comments: the composer says so and keeps them."
+       "text": "Sending takes every waiting comment with the message, in the order they were made, and the chips and notes clear on every device. If a comment's lines have changed, nothing is sent and the composer says which (Mac 4). The comments belong to your message: they sit inside its bubble, under a count, after its text. Open, each card shows where it was written, the lines or words as they were when sent, and the comment. Clicking a card opens its file or Diff at those lines. A prompt command such as /review can't carry comments: the composer says so and keeps them."
       }
      ],
      "name": "Heading",
@@ -4245,6 +4243,16 @@
                "children": [
                 {
                  "id": "n2km",
+                 "name": "User turn",
+                 "style": {
+                  "continuous": true,
+                  "fill": "$kit-user-turn",
+                  "layout": "column",
+                  "padding": [10, 14],
+                  "radius": "$radius-lg",
+                  "gap": 10,
+                  "width": "full"
+                 },
                  "children": [
                   {
                    "id": "n2kn",
@@ -4257,79 +4265,71 @@
                     "wrap": true
                    },
                    "text": "A few notes before you push."
-                  }
-                 ],
-                 "name": "User turn",
-                 "style": {
-                  "continuous": true,
-                  "fill": "$kit-user-turn",
-                  "layout": "row",
-                  "padding": [10, 14],
-                  "radius": "$radius-lg"
-                 }
-                },
-                {
-                 "id": "n2m4",
-                 "children": [
+                  },
                   {
-                   "id": "n2m5",
+                   "id": "n2wh",
                    "children": [
                     {
-                     "id": "n2m6",
-                     "icon": "caret-down",
-                     "name": "Caret",
-                     "style": {"color": "$color-text-muted", "size": 10}
+                     "id": "n2wi",
+                     "children": [
+                      {
+                       "id": "n2wj",
+                       "icon": "caret-down",
+                       "name": "Caret",
+                       "style": {"color": "$color-text-muted", "size": 10}
+                      },
+                      {
+                       "id": "n2wk",
+                       "icon": "chat-centered-text",
+                       "name": "G",
+                       "style": {"color": "$color-text-muted", "size": 12}
+                      },
+                      {
+                       "id": "n2wl",
+                       "name": "T",
+                       "style": {"color": "$color-text", "size": "$text-xs"},
+                       "text": "3 comments"
+                      }
+                     ],
+                     "name": "Count",
+                     "style": {"align": "center", "gap": 6, "height": 20, "layout": "row"}
                     },
                     {
-                     "id": "n2m7",
-                     "icon": "chat-centered-text",
-                     "name": "G",
-                     "style": {"color": "$color-text-muted", "size": 12}
+                     "id": "n2wm",
+                     "component": "SentComment",
+                     "name": "S1",
+                     "props": {
+                      "comment": "Say it clamps out-of-gamut values per channel, so callers know why a colour shifts.",
+                      "quote": "/// Converts OKLCH lightness, chroma and hue to sRGB.\nstatic func oklch(_ l: Double, _ c: Double, _ h: Double) -> Color {"
+                     }
                     },
                     {
-                     "id": "n2m8",
-                     "name": "T",
-                     "style": {"color": "$color-text", "size": "$text-xs"},
-                     "text": "3 comments"
+                     "id": "n2wn",
+                     "component": "SentComment",
+                     "name": "S2",
+                     "props": {
+                      "comment": "Keep the tab bar on iPad too; it shouldn't depend on size class.",
+                      "quote": "if horizontalSizeClass == .compact { tabBar }",
+                      "where": "SessionScreen.swift:212"
+                     }
+                    },
+                    {
+                     "id": "n2wo",
+                     "component": "SentComment",
+                     "name": "S3",
+                     "parts": {"Quote": {"font": "$font-body"}},
+                     "props": {
+                      "comment": "Name the helper here too.",
+                      "glyph": "quotes",
+                      "quote": "The reviewer subagent is reading the change now.",
+                      "where": "Reply · Agent"
+                     }
                     }
                    ],
-                   "name": "Count",
-                   "style": {"align": "center", "gap": 6, "height": 20, "layout": "row"}
-                  },
-                  {
-                   "id": "n2m9",
-                   "component": "SentComment",
-                   "name": "S1",
-                   "props": {
-                    "comment": "Say it clamps out-of-gamut values per channel, so callers know why a colour shifts.",
-                    "quote": "/// Converts OKLCH lightness, chroma and hue to sRGB.\nstatic func oklch(_ l: Double, _ c: Double, _ h: Double) -> Color {"
-                   }
-                  },
-                  {
-                   "id": "n2ma",
-                   "component": "SentComment",
-                   "name": "S2",
-                   "props": {
-                    "comment": "Keep the tab bar on iPad too; it shouldn't depend on size class.",
-                    "quote": "if horizontalSizeClass == .compact { tabBar }",
-                    "where": "SessionScreen.swift:212"
-                   }
-                  },
-                  {
-                   "id": "n2mb",
-                   "component": "SentComment",
-                   "name": "S3",
-                   "parts": {"Quote": {"font": "$font-body"}},
-                   "props": {
-                    "comment": "Name the helper here too.",
-                    "glyph": "quotes",
-                    "quote": "The reviewer subagent is reading the change now.",
-                    "where": "Reply · Agent"
-                   }
+                   "name": "Sent comments",
+                   "style": {"gap": 8, "layout": "column", "margin": [-6, 0, 0, 0], "width": "full"}
                   }
-                 ],
-                 "name": "Sent comments",
-                 "style": {"gap": 8, "layout": "column", "margin": [-6, 0, 0, 0], "width": "full"}
+                 ]
                 },
                 {
                  "id": "n2mc",
