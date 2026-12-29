@@ -5447,7 +5447,7 @@
             "fill": "$ios-cell",
             "gap": 10,
             "layout": "row",
-            "margin": [0, 16, 4, 16],
+            "margin": [8, 16, 0, 16],
             "padding": [10, 12],
             "radius": 10
            }
@@ -5455,7 +5455,7 @@
           {
            "id": "n1jq",
            "name": "Rows",
-           "style": {"align": "stretch", "layout": "column", "padding": [12, 0, 0, 0]},
+           "style": {"align": "stretch", "layout": "column", "padding": [9, 0, 0, 0]},
            "children": [
             {
              "id": "n2q",
