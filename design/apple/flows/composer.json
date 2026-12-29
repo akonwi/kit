@@ -319,7 +319,15 @@
      "when": {"tone": "danger"}
     },
     {"parts": {"Glyph": {"color": "$color-warn"}, "Text": {"color": "$color-warn-text"}}, "when": {"tone": "warn"}},
-    {"parts": {"Glyph": {"hidden": true}, "Spinner": {"hidden": false}}, "when": {"lead": "spinner"}},
+    {
+     "parts": {
+      "Glyph": {"hidden": true},
+      "Spinner": {"hidden": false},
+      "Text": {"grow": 1, "truncate": "end", "wrap": false}
+     },
+     "when": {"lead": "spinner"},
+     "style": {"align_self": "stretch"}
+    },
     {
      "parts": {"Glyph": {"size": 15}, "Text": {"line_height": 19, "size": 14}},
      "style": {"min_height": 36, "padding": [6, 14, 6, 12]},

@@ -102,7 +102,9 @@ The rules on both apps:
 ### While a turn runs (Mac 3)
 
 - The Agent tab shows its running mark and a pill above the composer, a
-  spinner and a few words, says what the agent is doing. The button is **Stop**. ⌘. stops from
+  spinner and a few words, says what the agent is doing. The pill is as
+  wide as the composer and one line tall, its words cut short at the end,
+  so it doesn't change size as activity streams in. The button is **Stop**. ⌘. stops from
   anywhere in the session's tile.
 - Stop asks the server to stop the turn, and shows a spinner until the turn
   ends. If it fails, the pill says "Couldn't stop the turn:" and why,
@@ -138,8 +140,9 @@ The rules on both apps:
   images the model can't read (with **Change Model**, the images marked),
   a comment on lines that changed, a comment still being written, or more
   than eight attachments.
-- Every such notice, and the line saying what the agent is doing, is a
-  glass pill sized to its words, its actions as small buttons at its end.
+- Every such notice is a glass pill sized to its words, its actions as
+  small buttons at its end. The pill saying what the agent is doing is the
+  composer's width instead.
   Red is for refusals and failures, amber for what holds Send.
 
 ## iPhone
@@ -180,7 +183,8 @@ The rules on both apps:
   with **Hide** or **Show**. Tapping the chip makes the draft a message
   again.
 - While a turn or shell command runs and the field is empty, the button is
-  **Stop**, and a pill above the capsule says what the agent is doing. Words make it Send, which queues.
+  **Stop**, and a pill above the capsule, as wide as the composer, says
+  what the agent is doing. Words make it Send, which queues.
 - The queue is a glass card above the capsule, with the same header, rows
   and held state as the Mac. Send now is dimmed while the queue is held.
 - Dictation sends. Tap the mic, speak, and tap ↑: the words go as a

@@ -1,32 +1,6 @@
 {
  "comments": [
   {
-   "id": "cbux5",
-   "on": "n1d",
-   "board": "n43y",
-   "part": [0, 0],
-   "at": [21, 12],
-   "thread": [
-    {
-     "by": "person",
-     "at": "2026-12-29T03:44:54Z",
-     "text": "we should look into whether there are phosphor icons for the supported providers or making custom ones where necessary"
-    },
-    {
-     "by": "Kit",
-     "at": "2026-12-29T03:48:53Z",
-     "text": "Looked into it. Phosphor 2.1 has open-ai-logo and google-logo, which cover OpenAI, OpenAI Codex and Google. It has nothing for Anthropic, OpenCode or SubQ. I drew Anthropic's A\\ and OpenCode's block mark on Phosphor's 256 grid at about its regular weight, added all four to icons-mica, and put them on the model rows. OpenCode's mark is two-tone, but icons here draw in one colour, so its lower half is solid. SubQ has no mark I could find, so it keeps the sparkle. The composer pill still shows the sparkle; it could show the current provider's mark too if you want."
-    },
-    {"by": "person", "at": "2026-12-29T03:52:35Z", "text": "yea show the current provider's mark in the composer pill"},
-    {
-     "by": "Kit",
-     "at": "2026-12-29T03:53:25Z",
-     "text": "Done: the Composer pill now leads with the current provider's mark (a mark prop on the shared component, OpenAI on every board since they all show GPT models). The spec says so; SubQ keeps the sparkle there too."
-    }
-   ],
-   "addressed": true
-  },
-  {
    "id": "cw2tx",
    "on": "n477",
    "board": "n46w",
@@ -37,22 +11,16 @@
      "by": "Kit",
      "at": "2026-12-29T03:51:43Z",
      "text": "Done, reading \"thinking slot\" as the line saying what the agent is doing. It's now a glass pill sized to its words, with a spinner, on the Mac (all three cells here) and on the iPhone (iPhone 2, cell 2). It uses the same Notice component as the problem pills, with a spinner lead and an iOS size."
-    }
-   ],
-   "addressed": true
-  },
-  {
-   "id": "c94y4",
-   "on": "n47q",
-   "board": "n46w",
-   "part": [0, 4],
-   "at": [475, 9],
-   "thread": [
-    {"by": "person", "at": "2026-12-29T03:46:28Z", "text": "this button looks too big here"},
+    },
+    {
+     "by": "person",
+     "at": "2026-12-29T03:54:33Z",
+     "text": "to avoid this pill growing and expanding as activity streams in, just make it the same width as the composer"
+    },
     {
      "by": "Kit",
-     "at": "2026-12-29T03:51:43Z",
-     "text": "Done: Edit, Clear and Send now in the queue header are 24 points tall now, down from the 32-point small Mac button, so they sit inside the header instead of filling it. The held queue gets the same."
+     "at": "2026-12-29T03:54:55Z",
+     "text": "Done: the activity pill is now as wide as the composer, on the Mac and the iPhone, and stays one line, cutting its words short at the end, so it never resizes as activity streams in. Problem notices stay sized to their words. Spec updated."
     }
    ],
    "addressed": true
