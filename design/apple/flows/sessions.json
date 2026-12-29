@@ -297,7 +297,7 @@
        "id": "n1a",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "The sidebar lists every session of every connected server, open or not; listing one never opens it. A row shows the title and one mark: a spinner while it works, a warning ? while it waits on you, an accent dot when a turn finished while you were elsewhere. A fork or a session another session started sits under it on a rail. A folded family shows its most urgent hidden mark. With more than one server the rows group under each server's name, with + for a new session there; a server's head folds its rows. Drag a row to reorder its family among its siblings."
+       "text": "The sidebar lists every session of every connected server, open or not; listing one never opens it. A row shows the title and at most one mark: a spinner while it works, a warning ? while it waits on you. A finished turn leaves no mark. A fork or a session another session started sits under it on a rail. A folded family shows its most urgent hidden mark. With more than one server the rows group under each server's name, with + for a new session there; a server's head folds its rows. Drag a row to reorder its family among its siblings."
       }
      ],
      "name": "Heading",
@@ -412,20 +412,7 @@
                "props": {"label": "Pick a refresh focus"}
               },
               {"id": "n1r", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
-              {
-               "id": "n1s",
-               "children": [
-                {
-                 "id": "n1t",
-                 "fills": "trailing",
-                 "name": "Unread",
-                 "style": {"fill": "$color-accent", "height": 8, "radius": "$radius-full", "width": 8}
-                }
-               ],
-               "component": "MacRow",
-               "name": "S4",
-               "props": {"label": "Session replica walkthrough"}
-              },
+              {"id": "n1s", "component": "MacRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
               {
                "id": "n1u",
                "children": [
@@ -1045,20 +1032,7 @@
                "props": {"label": "Pick a refresh focus"}
               },
               {"id": "n4m", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
-              {
-               "id": "n4n",
-               "children": [
-                {
-                 "id": "n4o",
-                 "fills": "trailing",
-                 "name": "Unread",
-                 "style": {"fill": "$color-accent", "height": 8, "radius": "$radius-full", "width": 8}
-                }
-               ],
-               "component": "MacRow",
-               "name": "S4",
-               "props": {"label": "Session replica walkthrough"}
-              },
+              {"id": "n4n", "component": "MacRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
               {
                "id": "n76",
                "children": [
@@ -1357,20 +1331,7 @@
                "props": {"label": "Vet the theme package"},
                "style": {"border": {"color": "$color-accent", "width": 2}}
               },
-              {
-               "id": "n2x",
-               "children": [
-                {
-                 "id": "n2y",
-                 "fills": "trailing",
-                 "name": "Unread",
-                 "style": {"fill": "$color-accent", "height": 8, "radius": "$radius-full", "width": 8}
-                }
-               ],
-               "component": "MacRow",
-               "name": "S4",
-               "props": {"label": "Session replica walkthrough"}
-              },
+              {"id": "n2x", "component": "MacRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
               {
                "id": "n2z",
                "children": [
@@ -3478,20 +3439,7 @@
                "props": {"label": "Pick a refresh focus"}
               },
               {"id": "ntu", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
-              {
-               "id": "ntv",
-               "children": [
-                {
-                 "id": "ntw",
-                 "fills": "trailing",
-                 "name": "Unread",
-                 "style": {"fill": "$color-accent", "height": 8, "radius": "$radius-full", "width": 8}
-                }
-               ],
-               "component": "MacRow",
-               "name": "S4",
-               "props": {"label": "Session replica walkthrough"}
-              },
+              {"id": "ntv", "component": "MacRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
               {
                "id": "ntx",
                "children": [
@@ -3805,20 +3753,7 @@
                "props": {"label": "Pick a refresh focus"}
               },
               {"id": "n1aj", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
-              {
-               "id": "n1ak",
-               "children": [
-                {
-                 "id": "n1al",
-                 "fills": "trailing",
-                 "name": "Unread",
-                 "style": {"fill": "$color-accent", "height": 8, "radius": "$radius-full", "width": 8}
-                }
-               ],
-               "component": "MacRow",
-               "name": "S4",
-               "props": {"label": "Session replica walkthrough"}
-              },
+              {"id": "n1ak", "component": "MacRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
               {
                "id": "n1am",
                "children": [
@@ -4197,20 +4132,7 @@
                "props": {"label": "Pick a refresh focus"}
               },
               {"id": "n19f", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
-              {
-               "id": "n19g",
-               "children": [
-                {
-                 "id": "n19h",
-                 "fills": "trailing",
-                 "name": "Unread",
-                 "style": {"fill": "$color-accent", "height": 8, "radius": "$radius-full", "width": 8}
-                }
-               ],
-               "component": "MacRow",
-               "name": "S4",
-               "props": {"label": "Session replica walkthrough"}
-              },
+              {"id": "n19g", "component": "MacRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
               {
                "id": "n19i",
                "children": [
@@ -4527,20 +4449,7 @@
                "props": {"label": "Pick a refresh focus"}
               },
               {"id": "n18b", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
-              {
-               "id": "n18c",
-               "children": [
-                {
-                 "id": "n18d",
-                 "fills": "trailing",
-                 "name": "Unread",
-                 "style": {"fill": "$color-accent", "height": 8, "radius": "$radius-full", "width": 8}
-                }
-               ],
-               "component": "MacRow",
-               "name": "S4",
-               "props": {"label": "Session replica walkthrough"}
-              },
+              {"id": "n18c", "component": "MacRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
               {
                "id": "n18e",
                "children": [
@@ -5417,25 +5326,6 @@
                   {"id": "n1hp", "name": "Divider", "style": {"fill": "$mac-separator", "height": 14, "width": 1}},
                   {
                    "id": "n1hq",
-                   "children": [
-                    {
-                     "id": "n1hr",
-                     "name": "Mark",
-                     "style": {
-                      "fill": "$color-accent",
-                      "height": 8,
-                      "margin": [0, 3],
-                      "radius": "$radius-full",
-                      "width": 8
-                     }
-                    },
-                    {
-                     "id": "n1hs",
-                     "name": "Label",
-                     "style": {"color": "$color-text", "size": "$text-sm", "truncate": "end"},
-                     "text": "Session replica walkthrough"
-                    }
-                   ],
                    "name": "Tab 3",
                    "style": {
                     "align": "center",
@@ -5444,7 +5334,15 @@
                     "layout": "row",
                     "padding": [0, 10],
                     "width": 180
-                   }
+                   },
+                   "children": [
+                    {
+                     "id": "n1hs",
+                     "name": "Label",
+                     "style": {"color": "$color-text", "size": "$text-sm", "truncate": "end"},
+                     "text": "Session replica walkthrough"
+                    }
+                   ]
                   },
                   {
                    "id": "n1ht",

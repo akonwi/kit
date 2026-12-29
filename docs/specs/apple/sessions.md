@@ -14,7 +14,7 @@ A session has one status at a time, and both apps mark it the same way:
 |---|---|
 | Waiting on you (a question, an approval, a sign-in) | **?** on the warning colour |
 | Working | Spinner in the accent colour |
-| A turn finished while you were elsewhere | Mac: accent dot. iPhone: green check |
+| A turn finished while you were elsewhere | Mac: no mark. iPhone: green check |
 | Last seen on a server that can't be reached (iPhone) | Hollow ring; title and preview muted |
 | Nothing new | No mark |
 
@@ -25,7 +25,8 @@ A session has one status at a time, and both apps mark it the same way:
 - The sidebar lists every session of every connected server, whether or not
   it's open in a tab. Listing a session never opens it; clicking its row
   does.
-- A row is the title and at most one mark, from the table above.
+- A row is the title and at most one mark, from the table above. A
+  finished turn leaves no mark on the Mac, in the sidebar or the top tabs.
 - A fork, or a session another session started, sits under its parent on a
   rail. A folded family shows its most urgent hidden mark on the parent's
   row.
@@ -190,8 +191,11 @@ A session has one status at a time, and both apps mark it the same way:
   composer's command search. Changes, Files and Notes are tabs in this
   design (see [workspace.md](workspace.md)), so the menu adds Rename… and
   Fork… beside Details and Delete…; both stay in the command search too.
+- **Mac finished marks.** The shipped Mac puts an accent dot on a row or
+  tab whose turn finished while you were elsewhere. This design drops it as
+  more noise than help; only working and waiting are marked.
 - **Look.** The boards restyle both apps in Mica-forward. The behaviour
-  above is the shipped apps'.
+  above is otherwise the shipped apps'.
 
 ## Open questions
 
