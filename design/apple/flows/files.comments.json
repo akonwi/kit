@@ -1,26 +1,6 @@
 {
  "comments": [
   {
-   "id": "ceene",
-   "on": "n2e9",
-   "board": "n24f",
-   "at": [301, 4],
-   "thread": [
-    {
-     "by": "person",
-     "at": "2026-12-29T23:02:43Z",
-     "text": "i think i'd prefer a skeleton state for a more progressive reveal rather than a big layout shift from just a line + spinner -> content"
-    },
-    {
-     "by": "Kit",
-     "at": "2026-12-29T23:04:09Z",
-     "text": "Replaced the spinner with a shared file skeleton. The Mac and iPhone examples show the first lines replacing placeholders in place, with progress and Cancel in the toolbar. Refresh keeps the last good copy visible."
-    }
-   ],
-   "was": [341, 195],
-   "addressed": true
-  },
-  {
    "id": "caeh2",
    "on": "n1rr",
    "board": "n1qq",
@@ -30,8 +10,14 @@
      "by": "person",
      "at": "2026-12-29T23:03:36Z",
      "text": "on ios, will the composer double as the input for comments? i think that makes sense"
+    },
+    {
+     "by": "Kit",
+     "at": "2026-12-29T23:15:16Z",
+     "text": "Yes. The iPhone composer now doubles as the line-comment input in the Files and Diff designs. Comment saves a note without sending. Saving or cancelling restores the message draft and attachments. Files 05 shows both states side by side."
     }
-   ]
+   ],
+   "addressed": true
   }
  ]
 }

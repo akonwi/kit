@@ -4400,6 +4400,8 @@
     "padding": [40, 40, 48, 40],
     "fill": "$color-surface-raised"
    },
+   "at": [1640, 1420],
+   "theme": "light",
    "children": [
     {
      "id": "n1qr",
@@ -4420,7 +4422,7 @@
       {
        "id": "n1qy",
        "name": "The file and Diff share the same",
-       "text": "The file and Diff share the same note and composer chip. Saving leaves the comment in the session. Send takes it with the next message.",
+       "text": "On iPhone, the composer switches to the selected lines. Comment saves the note and brings back your draft. On Mac, write directly under the lines. Neither action sends a message.",
        "style": {
         "size": 15,
         "color": "$color-text-muted",
@@ -4436,6 +4438,7 @@
     {
      "id": "n1qz",
      "name": "States",
+     "style": {"layout": "row", "align": "start", "gap": 36},
      "children": [
       {
        "id": "n1r0",
@@ -4870,7 +4873,289 @@
          "style": {"layout": "column", "align": "stretch", "gap": 12}
         }
        ],
-       "style": {"layout": "column", "align": "stretch", "gap": 26, "width": 676}
+       "style": {"layout": "column", "align": "stretch", "gap": 26, "width": 564}
+      },
+      {
+       "id": "n1vm",
+       "name": "Writing",
+       "children": [
+        {
+         "id": "n23n",
+         "name": "iPhone  /  comment mode",
+         "text": "iPhone  /  comment mode",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n23o",
+         "name": "Draft.swift",
+         "component": "Phone",
+         "props": {"title": "Draft.swift", "subtitle": "Sources/Chat"},
+         "children": [
+          {
+           "id": "n23p",
+           "name": "FileTools",
+           "component": "FileTools",
+           "props": {"path": ""},
+           "parts": {"dots-three": {"hidden": true}}
+          },
+          {
+           "id": "n23q",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n23r",
+           "name": "Swift",
+           "children": [
+            {
+             "id": "n23s",
+             "name": "SourceLine",
+             "component": "SourceLine",
+             "props": {"number": "7", "state": "normal"},
+             "children": [
+              {
+               "id": "n23t",
+               "name": "    ",
+               "text": "    ",
+               "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              },
+              {
+               "id": "n23u",
+               "name": "var ",
+               "text": "var ",
+               "style": {"size": 14, "color": "$color-accent", "weight": 400, "font": "$font-mono"}
+              },
+              {
+               "id": "n23v",
+               "name": "isEmpty: ",
+               "text": "isEmpty: ",
+               "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              },
+              {
+               "id": "n23w",
+               "name": "Bool",
+               "text": "Bool",
+               "style": {"size": 14, "color": "$color-success-text", "weight": 400, "font": "$font-mono"}
+              },
+              {
+               "id": "n23x",
+               "name": " {",
+               "text": " {",
+               "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ]
+            },
+            {
+             "id": "n23y",
+             "name": "SourceLine",
+             "component": "SourceLine",
+             "props": {"number": "8", "state": "normal"},
+             "children": [
+              {
+               "id": "n23z",
+               "name": "        ",
+               "text": "        ",
+               "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              },
+              {
+               "id": "n240",
+               "name": "text",
+               "text": "text",
+               "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              },
+              {
+               "id": "n241",
+               "name": ".isEmpty &&",
+               "text": ".isEmpty &&",
+               "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ]
+            },
+            {
+             "id": "n242",
+             "name": "SourceLine",
+             "component": "SourceLine",
+             "props": {"number": "", "state": "normal"},
+             "children": [
+              {
+               "id": "n243",
+               "name": "          files.isEmpty",
+               "text": "          files.isEmpty",
+               "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ]
+            },
+            {
+             "id": "n244",
+             "name": "SourceLine",
+             "component": "SourceLine",
+             "props": {"number": "9", "state": "normal"},
+             "children": [
+              {
+               "id": "n245",
+               "name": "    }",
+               "text": "    }",
+               "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ]
+            },
+            {
+             "id": "n246",
+             "name": "SourceLine",
+             "component": "SourceLine",
+             "props": {"number": "10", "state": "normal"}
+            },
+            {
+             "id": "n247",
+             "name": "SourceLine",
+             "component": "SourceLine",
+             "props": {"number": "11", "state": "normal"},
+             "children": [
+              {
+               "id": "n248",
+               "name": "    ",
+               "text": "    ",
+               "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              },
+              {
+               "id": "n249",
+               "name": "mutating func ",
+               "text": "mutating func ",
+               "style": {"size": 14, "color": "$color-accent", "weight": 400, "font": "$font-mono"}
+              },
+              {
+               "id": "n24a",
+               "name": "clear() {",
+               "text": "clear() {",
+               "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ]
+            },
+            {
+             "id": "n24b",
+             "name": "SourceLine",
+             "component": "SourceLine",
+             "props": {"number": "12", "state": "marked"},
+             "children": [
+              {
+               "id": "n24c",
+               "name": "        ",
+               "text": "        ",
+               "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              },
+              {
+               "id": "n24d",
+               "name": "text",
+               "text": "text",
+               "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              },
+              {
+               "id": "n24e",
+               "name": " = ",
+               "text": " = ",
+               "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              },
+              {
+               "id": "n24h",
+               "name": "\"\"",
+               "text": "\"\"",
+               "style": {"size": 14, "color": "$color-success-text", "weight": 400, "font": "$font-mono"}
+              }
+             ]
+            },
+            {
+             "id": "n24i",
+             "name": "SourceLine",
+             "component": "SourceLine",
+             "props": {"number": "13", "state": "marked"},
+             "children": [
+              {
+               "id": "n24j",
+               "name": "        files.removeAll()",
+               "text": "        files.removeAll()",
+               "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ]
+            },
+            {
+             "id": "n24l",
+             "name": "SourceLine",
+             "component": "SourceLine",
+             "props": {"number": "14", "state": "normal"},
+             "children": [
+              {
+               "id": "n24m",
+               "name": "    }",
+               "text": "    }",
+               "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ]
+            },
+            {
+             "id": "n24n",
+             "name": "SourceLine",
+             "component": "SourceLine",
+             "props": {"number": "15", "state": "normal"},
+             "children": [
+              {
+               "id": "n24o",
+               "name": "}",
+               "text": "}",
+               "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ]
+            },
+            {
+             "id": "n24p",
+             "children": [
+              {
+               "id": "n24q",
+               "name": "Dot",
+               "style": {"fill": "$color-accent", "height": 12, "radius": "$radius-full", "width": 12}
+              },
+              {"id": "n24r", "name": "Bar", "style": {"fill": "$color-accent", "height": 22, "width": 2}}
+             ],
+             "name": "Start handle",
+             "style": {"align": "center", "layout": "column", "pin": {"left": 6, "top": 142}, "width": 12}
+            },
+            {
+             "id": "n24s",
+             "children": [
+              {"id": "n24t", "name": "Bar", "style": {"fill": "$color-accent", "height": 22, "width": 2}},
+              {
+               "id": "n24u",
+               "name": "Dot",
+               "style": {"fill": "$color-accent", "height": 12, "radius": "$radius-full", "width": 12}
+              }
+             ],
+             "name": "End handle",
+             "style": {"align": "center", "layout": "column", "pin": {"right": 6, "top": 178}, "width": 12}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "padding": [10, 0]}
+          },
+          {
+           "id": "n24v",
+           "name": "Typing",
+           "children": [
+            {
+             "id": "n24w",
+             "name": "LineCommentComposer",
+             "component": "LineCommentComposer",
+             "props": {"lines": "Lines 12–13", "text": "Only clear the draft after the server accepts it."}
+            },
+            {"id": "n24x", "name": "IOSKeyboard", "component": "IOSKeyboard", "props": {}}
+           ],
+           "style": {"layout": "column", "align": "stretch", "width": "full"},
+           "fills": "overlay"
+          }
+         ],
+         "style": {"fill": "$color-surface"},
+         "parts": {"Content": {"padding": 0, "gap": 0}, "Sub": {"padding": 0}}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 12}
       },
       {
        "id": "n1tf",
@@ -4883,7 +5168,7 @@
           {
            "id": "n1th",
            "name": "iPhone  /  saved · same session",
-           "text": "iPhone  /  saved · same session",
+           "text": "iPhone  /  saved · message draft restored",
            "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
           },
           {
@@ -5195,7 +5480,13 @@
              "style": {"layout": "row", "align": "center"},
              "fills": "bottom"
             },
-            {"id": "n1v4", "name": "PhoneComposer", "component": "PhoneComposer", "props": {}, "fills": "bottom"},
+            {
+             "id": "n1v4",
+             "name": "PhoneComposer",
+             "component": "PhoneComposer",
+             "props": {"state": "typing", "text": "Please check the timeout too."},
+             "fills": "bottom"
+            },
             {
              "id": "n1v5",
              "name": "IOSTabBar",
@@ -5315,154 +5606,145 @@
         }
        ],
        "style": {"layout": "column", "align": "stretch", "gap": 26, "width": 402}
-      },
+      }
+     ]
+    },
+    {
+     "id": "n1vl",
+     "name": "Behaviour",
+     "style": {"layout": "row", "align": "start", "gap": 24, "width": 1440},
+     "children": [
       {
-       "id": "n1vl",
-       "name": "Behaviour",
+       "id": "n1vn",
+       "name": "Choose lines",
        "children": [
         {
-         "id": "n1vm",
-         "name": "Interaction notes",
-         "text": "Interaction notes",
-         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+         "id": "n1vo",
+         "name": "Rule",
+         "children": [],
+         "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
         },
         {
-         "id": "n1vn",
+         "id": "n1vp",
          "name": "Choose lines",
-         "children": [
-          {
-           "id": "n1vo",
-           "name": "Rule",
-           "children": [],
-           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
-          },
-          {
-           "id": "n1vp",
-           "name": "Choose lines",
-           "text": "Choose lines",
-           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
-          },
-          {
-           "id": "n1vq",
-           "name": "Choose lines",
-           "text": "Click a number or drag in the gutter. On touch, tap a line and adjust the handles. Keep the draft while changing the range.",
-           "style": {
-            "size": 14,
-            "color": "$color-text-muted",
-            "weight": 400,
-            "width": "full",
-            "wrap": true,
-            "line_height": 19
-           }
-          }
-         ],
-         "style": {"layout": "column", "align": "stretch", "gap": 7}
+         "text": "Choose lines",
+         "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
         },
         {
-         "id": "n1vr",
-         "name": "Before saving",
-         "children": [
-          {
-           "id": "n1vs",
-           "name": "Rule",
-           "children": [],
-           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
-          },
-          {
-           "id": "n1vt",
-           "name": "Before saving",
-           "text": "Before saving",
-           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
-          },
-          {
-           "id": "n1vu",
-           "name": "Wait for text and dictation. Can",
-           "text": "Wait for text and dictation. Cancel drops this edit only. A save error stays beside the field, with the text intact.",
-           "style": {
-            "size": 14,
-            "color": "$color-text-muted",
-            "weight": 400,
-            "width": "full",
-            "wrap": true,
-            "line_height": 19
-           }
-          }
-         ],
-         "style": {"layout": "column", "align": "stretch", "gap": 7}
-        },
-        {
-         "id": "n1vv",
-         "name": "After saving",
-         "children": [
-          {
-           "id": "n1vw",
-           "name": "Rule",
-           "children": [],
-           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
-          },
-          {
-           "id": "n1vx",
-           "name": "After saving",
-           "text": "After saving",
-           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
-          },
-          {
-           "id": "n1vy",
-           "name": "Reveal the lines from the chip i",
-           "text": "Reveal the lines from the chip in Chat, Diff or Files. Edit and Delete also live in the note’s touch menu.",
-           "style": {
-            "size": 14,
-            "color": "$color-text-muted",
-            "weight": 400,
-            "width": "full",
-            "wrap": true,
-            "line_height": 19
-           }
-          }
-         ],
-         "style": {"layout": "column", "align": "stretch", "gap": 7}
-        },
-        {
-         "id": "n1vz",
-         "name": "Changed lines",
-         "children": [
-          {
-           "id": "n1w0",
-           "name": "Rule",
-           "children": [],
-           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
-          },
-          {
-           "id": "n1w1",
-           "name": "Changed lines",
-           "text": "Changed lines",
-           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
-          },
-          {
-           "id": "n1yx",
-           "name": "Keep the old comment and block S",
-           "text": "Keep the old comment and block Send. Choose New Lines carries its text to a new range. Replace the anchor only after saving.",
-           "style": {
-            "size": 14,
-            "color": "$color-text-muted",
-            "weight": 400,
-            "width": "full",
-            "wrap": true,
-            "line_height": 19
-           }
-          }
-         ],
-         "style": {"layout": "column", "align": "stretch", "gap": 7}
+         "id": "n1vq",
+         "name": "Choose lines",
+         "text": "Click a number or drag in the gutter. On touch, tap a line and adjust the handles. Keep the draft while changing the range.",
+         "style": {
+          "size": 14,
+          "color": "$color-text-muted",
+          "weight": 400,
+          "width": "full",
+          "wrap": true,
+          "line_height": 19
+         }
         }
        ],
-       "style": {"layout": "column", "align": "stretch", "gap": 18, "width": 290}
+       "style": {"layout": "column", "align": "stretch", "gap": 7, "width": 342}
+      },
+      {
+       "id": "n1vr",
+       "name": "Before saving",
+       "children": [
+        {
+         "id": "n1vs",
+         "name": "Rule",
+         "children": [],
+         "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+        },
+        {
+         "id": "n1vt",
+         "name": "Before saving",
+         "text": "Before saving",
+         "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+        },
+        {
+         "id": "n1vu",
+         "name": "Wait for text and dictation. Can",
+         "text": "Wait for text and dictation. Cancel drops this edit only. A save error stays beside the field, with the text intact.",
+         "style": {
+          "size": 14,
+          "color": "$color-text-muted",
+          "weight": 400,
+          "width": "full",
+          "wrap": true,
+          "line_height": 19
+         }
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "gap": 7, "width": 342}
+      },
+      {
+       "id": "n1vv",
+       "name": "After saving",
+       "children": [
+        {
+         "id": "n1vw",
+         "name": "Rule",
+         "children": [],
+         "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+        },
+        {
+         "id": "n1vx",
+         "name": "After saving",
+         "text": "After saving",
+         "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+        },
+        {
+         "id": "n1vy",
+         "name": "Reveal the lines from the chip i",
+         "text": "Reveal the lines from the chip in Chat, Diff or Files. Edit and Delete also live in the note’s touch menu.",
+         "style": {
+          "size": 14,
+          "color": "$color-text-muted",
+          "weight": 400,
+          "width": "full",
+          "wrap": true,
+          "line_height": 19
+         }
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "gap": 7, "width": 342}
+      },
+      {
+       "id": "n1vz",
+       "name": "Changed lines",
+       "children": [
+        {
+         "id": "n1w0",
+         "name": "Rule",
+         "children": [],
+         "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+        },
+        {
+         "id": "n1w1",
+         "name": "Changed lines",
+         "text": "Changed lines",
+         "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+        },
+        {
+         "id": "n1yx",
+         "name": "Keep the old comment and block S",
+         "text": "Keep the old comment and block Send. Choose New Lines carries its text to a new range. Replace the anchor only after saving.",
+         "style": {
+          "size": 14,
+          "color": "$color-text-muted",
+          "weight": 400,
+          "width": "full",
+          "wrap": true,
+          "line_height": 19
+         }
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "gap": 7, "width": 342}
       }
-     ],
-     "style": {"layout": "row", "align": "start", "gap": 36}
+     ]
     }
-   ],
-   "at": [1640, 1420],
-   "theme": "light"
+   ]
   },
   {
    "id": "n1w2",

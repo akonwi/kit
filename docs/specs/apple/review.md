@@ -23,10 +23,10 @@ There are two kinds of comment
 Both kinds are drafts. They wait for the next message and go with it,
 whether or not anything is typed. Nothing reaches the agent until you send.
 
-Files and Diff share one `CommentBox` on Mac and iPhone. While writing
-or editing, the field, mic and actions sit on one glass surface with the
-[transcript composer’s](composer.md) corners, padding, shadow and opaque
-fallback. Keep the accent on the selected lines. Saved notes stay opaque.
+Files and Diff use the same glass editor as the [composer](composer.md).
+On Mac the `CommentBox` sits under the selected lines. On iPhone the
+bottom composer changes mode so the keyboard doesn't cover the selection.
+Keep the accent on the selected lines. Saved notes stay opaque.
 
 ## Mac
 
@@ -125,21 +125,26 @@ in sent messages but doesn't make them.
   removed lines.
 - A line that can't take a comment says so in a note at the top of the
   file.
-- A box opens under the selection, focused with the keyboard up, titled
-  with what it's on ("Comment on lines 29–30", "Comment on removed line
-  12"). The field has the mic for dictation.
-- **Comment** saves it to the session; **Cancel** drops it. Comment waits
-  until the field has text and dictated words have arrived. A failure to
-  save shows in the box, with the text kept.
-- Tapping another line while the box is open moves the selection and the
-  box there, keeping the text. Tapping a selected line does nothing, so a
-  stray tap while reading doesn't lose it.
+- Focus the bottom composer and bring up the keyboard. Above its field,
+  show the range (e.g. **Lines 29–30** or **Removed line 12**), **Cancel**
+  and **Comment**. Keep the selected lines in view. If space is tight,
+  move the range above the buttons rather than truncating it.
+- Tapping a different line or adjusting the handles changes the range,
+  not the text. Tapping a selected line does nothing. The composer stays
+  put as the code scrolls. Dismissing the keyboard doesn't cancel the edit.
+- **Comment** saves to the session; **Save** updates an existing note.
+  Wait for text and any pending dictation. On failure keep the range and
+  text, with the error beside the field. **Cancel** drops just this edit.
+  After success or cancellation restore the message draft and attachments.
+- Keep an unfinished comment with its file and range across tab switches.
+  Return to that selection to resume. Don't send the message or start a
+  second comment while one is unfinished.
 
 ### Comments waiting (iPhone 2)
 
 - A saved comment sits under its lines as a card: its lines, "goes with
   your next message", and the comment. The card's ⋯ menu has Edit, which
-  reopens the box with its text, and Delete.
+  loads its text into the composer, and Delete.
 - Each waiting comment is a chip above the composer on Chat, Diff and Files,
   in a row that scrolls sideways. Tapping a chip opens Diff, or the file, at
   the comment, switching the comparison and unfolding the file if needed.
@@ -166,8 +171,8 @@ in sent messages but doesn't make them.
   what the first line was, and **Delete** and **Choose new lines** on the
   right, the second as the primary button, as on the Mac.
 - Choose new lines asks for a line ("Tap a line for its new place.", with
-  Cancel). The tapped line is selected, with its handles, and opens the box
-  with the comment's text.
+  Cancel). Select the tapped line with its handles and load the comment
+  into the composer. Keep the original anchor until Save.
 - If its lines are gone, the card leads the file. If its file has left the
   diff, tapping its chip asks to delete it ("MicaTheme.swift:29–30 isn't in
   these changes any more. Delete the comment to send without it.").
@@ -187,8 +192,7 @@ in sent messages but doesn't make them.
   annotations"; the design says "N comments", as the iPhone and text
   comments already do.
 - **Mac comment box.** The shipped box has a Select new range button for
-  moving it. The design drops it: choosing other lines moves the box, as on
-  the iPhone.
+  moving it. The design drops it: choosing other lines moves the inline editor.
 - **Mac changed comment.** The shipped Mac shows a changed comment in a sheet
   with its captured source. The design puts it in a banner above the file's
   lines, with what the first line was.

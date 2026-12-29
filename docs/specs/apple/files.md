@@ -112,9 +112,11 @@ owns where a file opens, [Review](review.md) owns comments and
   Selecting text and choosing Comment
   uses the lines it covers. On touch, tap a line and drag the two handles.
   A swipe scrolls. Cap a range at 200 source lines.
-- Reuse Review’s `CommentBox`, `CommentNote` and `CommentChip`. Keep the
-  editor below the last selected line and visible above the keyboard.
-  Moving the range keeps the text. A save error leaves the editor intact.
+- Mac uses Review’s inline `CommentBox` below the last selected line.
+  On iPhone, switch the bottom [composer](composer.md) to comment mode.
+  If Find is open, close it and retain the query. Finish or cancel the
+  comment before reopening Find. Adjusting the range keeps the text.
+  A save error leaves the editor intact.
 - Saving shows the note at its anchor and the chip above the composer,
   not in the space needed for typing. Edit and Delete appear on hover,
   focus or the note’s touch menu. Revealing a chip returns to the anchor.

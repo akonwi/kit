@@ -188,6 +188,16 @@ The rules on both apps:
   to go back. The model page dims its choices while a turn runs, as the Mac
   does.
 
+### Line comments (Files 05, Review iPhone 1)
+
+- In Files and Diff, `LineCommentComposer` uses the existing `PhoneComposer`
+  with a separate comment draft. Set aside the message text, selection,
+  attachments and chips. Replace + and Send with the range, Cancel and
+  Comment (Save for edits) above the field. The mic inserts dictated text;
+  neither dictation nor Return sends a message. Return adds a line break.
+- Restore the message on save or cancellation. A saved note joins the chips
+  for the next message. See [Review](review.md) for selection and recovery.
+
 ### Shell, turns and dictation (iPhone 2)
 
 - `!` at the start of the field, or **Shell Command** in +, makes the draft
