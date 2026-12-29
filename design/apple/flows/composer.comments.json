@@ -26,8 +26,14 @@
    "board": "n46w",
    "at": [200, 3],
    "thread": [
-    {"by": "person", "at": "2026-12-29T03:45:54Z", "text": "make the thinking slot a pill too. same on iphone"}
-   ]
+    {"by": "person", "at": "2026-12-29T03:45:54Z", "text": "make the thinking slot a pill too. same on iphone"},
+    {
+     "by": "Kit",
+     "at": "2026-12-29T03:51:43Z",
+     "text": "Done, reading \"thinking slot\" as the line saying what the agent is doing. It's now a glass pill sized to its words, with a spinner, on the Mac (all three cells here) and on the iPhone (iPhone 2, cell 2). It uses the same Notice component as the problem pills, with a spinner lead and an iOS size."
+    }
+   ],
+   "addressed": true
   },
   {
    "id": "c94y4",
@@ -35,14 +41,61 @@
    "board": "n46w",
    "part": [0, 4],
    "at": [475, 9],
-   "thread": [{"by": "person", "at": "2026-12-29T03:46:28Z", "text": "this button looks too big here"}]
+   "thread": [
+    {"by": "person", "at": "2026-12-29T03:46:28Z", "text": "this button looks too big here"},
+    {
+     "by": "Kit",
+     "at": "2026-12-29T03:51:43Z",
+     "text": "Done: Edit, Clear and Send now in the queue header are 24 points tall now, down from the 32-point small Mac button, so they sit inside the header instead of filling it. The held queue gets the same."
+    }
+   ],
+   "addressed": true
   },
   {
    "id": "cy5p6",
    "on": "n48u",
    "board": "n486",
    "at": [296, 7],
-   "thread": [{"by": "person", "at": "2026-12-29T03:47:19Z", "text": "all these notices should be a pill"}]
+   "thread": [
+    {"by": "person", "at": "2026-12-29T03:47:19Z", "text": "all these notices should be a pill"},
+    {
+     "by": "Kit",
+     "at": "2026-12-29T03:51:43Z",
+     "text": "Done: Notice is now a glass pill sized to its words, with its buttons 24 points tall at its end. That covers no microphone, the refused send (red) and the model that can't read images (amber) here, and the refused message on iPhone 2. The spec says every notice above the composer is a pill and lists it as a change from the shipped card and lines."
+    }
+   ],
+   "addressed": true
+  },
+  {
+   "id": "ce62u",
+   "on": "n4cx",
+   "board": "n4cd",
+   "part": [0, 1],
+   "at": [192, 18],
+   "thread": [
+    {"by": "person", "at": "2026-12-29T03:49:06Z", "text": "this should wrap and grow rather than overflow the text"},
+    {
+     "by": "Kit",
+     "at": "2026-12-29T03:51:43Z",
+     "text": "Done: the iPhone field now wraps and the capsule grows with it. + and Send stay at the bottom, and a single line is still 48 points. The spec says it grows to six lines, then scrolls. This is the shared PhoneComposer, so every iPhone board gets it."
+    }
+   ],
+   "addressed": true
+  },
+  {
+   "id": "csee7",
+   "on": "n4er",
+   "board": "n4cd",
+   "at": [51, 3],
+   "thread": [{"by": "person", "at": "2026-12-29T03:49:57Z", "text": "this should appear above"}]
+  },
+  {
+   "id": "cu5g2",
+   "on": "n4f3",
+   "board": "n4cd",
+   "at": [243, 17],
+   "thread": [{"by": "person", "at": "2026-12-29T03:50:14Z", "text": "pill"}],
+   "was": [2098, 870]
   }
  ]
 }

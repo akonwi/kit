@@ -547,15 +547,15 @@
     {
      "name": "Field",
      "style": {
-      "align": "center",
+      "align": "end",
       "gap": 2,
       "glass": {},
       "grow": 1,
-      "height": 48,
       "layout": "row",
-      "padding": [0, 6, 0, 18],
+      "padding": [6, 6, 6, 18],
       "radius": "$radius-full",
-      "shrink": 1
+      "shrink": 1,
+      "min_height": 48
      },
      "children": [
       {
@@ -563,7 +563,7 @@
        "children": [],
        "name": "Chip",
        "slot": "chip",
-       "style": {"align": "center", "gap": 6, "layout": "row", "margin": [0, 4, 0, -10]}
+       "style": {"align": "center", "gap": 6, "layout": "row", "margin": [0, 4, 0, -10], "min_height": 36}
       },
       {
        "name": "Text",
@@ -574,7 +574,9 @@
         "grow": 1,
         "shrink": 1,
         "size": 17,
-        "truncate": "end"
+        "line_height": 22,
+        "margin": [7, 0, 7, 0],
+        "wrap": true
        },
        "text": "Ask Kit…"
       },

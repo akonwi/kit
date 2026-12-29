@@ -217,9 +217,24 @@
        "style": {"color": "$color-text-muted", "grow": 1, "size": "$text-sm"},
        "text": "2 queued"
       },
-      {"component": "MacButton", "name": "Edit", "props": {"label": "Edit", "size": "small", "variant": "plain"}},
-      {"component": "MacButton", "name": "Clear", "props": {"label": "Clear", "size": "small", "variant": "plain"}},
-      {"component": "MacButton", "name": "Send now", "props": {"label": "Send now", "size": "small"}}
+      {
+       "component": "MacButton",
+       "name": "Edit",
+       "props": {"label": "Edit", "size": "small", "variant": "plain"},
+       "style": {"height": 24}
+      },
+      {
+       "component": "MacButton",
+       "name": "Clear",
+       "props": {"label": "Clear", "size": "small", "variant": "plain"},
+       "style": {"height": 24}
+      },
+      {
+       "component": "MacButton",
+       "name": "Send now",
+       "props": {"label": "Send now", "size": "small"},
+       "style": {"height": 24, "padding": [0, 10]}
+      }
      ],
      "name": "Header",
      "style": {"align": "center", "gap": 4, "height": 32, "layout": "row", "padding": [0, 6, 0, 12]}
@@ -260,32 +275,60 @@
   },
   "Notice": {
    "name": "Notice",
-   "props": {"glyph": "exclamation-circle", "text": "Kit can’t use the microphone.", "tone": "neutral"},
-   "choices": {"tone": ["neutral", "danger", "warn"]},
+   "props": {
+    "glyph": "exclamation-circle",
+    "lead": "glyph",
+    "platform": "mac",
+    "text": "Kit can’t use the microphone.",
+    "tone": "neutral"
+   },
+   "choices": {"lead": ["glyph", "spinner"], "platform": ["mac", "ios"], "tone": ["neutral", "danger", "warn"]},
    "children": [
     {"icon": "{glyph}", "name": "Glyph", "style": {"color": "$color-text-muted", "size": 13}},
+    {"component": "MacSpinner", "name": "Spinner", "props": {"size": "small"}, "style": {"hidden": true}},
+    {"component": "IOSSpinner", "name": "PhoneSpinner", "style": {"height": 18, "hidden": true, "width": 18}},
     {
      "name": "Text",
      "slot": "text",
-     "style": {
-      "color": "$color-text-muted",
-      "grow": 1,
-      "line_height": 17,
-      "shrink": 1,
-      "size": "$text-sm",
-      "wrap": true
-     },
+     "style": {"color": "$color-text-muted", "line_height": 17, "shrink": 1, "size": "$text-sm", "wrap": true},
      "text": "Kit can’t use the microphone."
     },
-    {"children": [], "name": "Actions", "slot": "children", "style": {"align": "center", "gap": 2, "layout": "row"}}
+    {
+     "children": [],
+     "name": "Actions",
+     "slot": "children",
+     "style": {"align": "center", "gap": 2, "layout": "row", "margin": [0, -8, 0, 0]}
+    }
    ],
-   "style": {"align": "center", "gap": 8, "layout": "row", "min_height": 28, "padding": [0, 2, 0, 6]},
+   "style": {
+    "align": "center",
+    "align_self": "start",
+    "continuous": true,
+    "gap": 8,
+    "glass": {},
+    "layout": "row",
+    "min_height": 28,
+    "padding": [4, 12, 4, 10],
+    "radius": "$radius-full",
+    "shadow": {"blur": 16, "color": "#00000014", "x": 0, "y": 4},
+    "shrink": 1
+   },
    "variants": [
     {
      "parts": {"Glyph": {"color": "$color-danger"}, "Text": {"color": "$color-danger-text"}},
      "when": {"tone": "danger"}
     },
-    {"parts": {"Glyph": {"color": "$color-warn"}, "Text": {"color": "$color-warn-text"}}, "when": {"tone": "warn"}}
+    {"parts": {"Glyph": {"color": "$color-warn"}, "Text": {"color": "$color-warn-text"}}, "when": {"tone": "warn"}},
+    {"parts": {"Glyph": {"hidden": true}, "Spinner": {"hidden": false}}, "when": {"lead": "spinner"}},
+    {
+     "parts": {"Glyph": {"size": 15}, "Text": {"line_height": 19, "size": 14}},
+     "style": {"min_height": 36, "padding": [6, 14, 6, 12]},
+     "when": {"platform": "ios"}
+    },
+    {
+     "parts": {"PhoneSpinner": {"hidden": false}, "Spinner": {"hidden": true}},
+     "when": {"lead": "spinner", "platform": "ios"}
+    }
    ]
   },
   "PhoneTabs": {
@@ -1333,18 +1376,10 @@
         },
         {
          "id": "n477",
-         "children": [
-          {"id": "n478", "component": "MacSpinner", "name": "Spin", "props": {"size": "small"}},
-          {
-           "id": "n479",
-           "name": "T",
-           "style": {"color": "$color-text-muted", "size": "$text-sm"},
-           "text": "Running go test · 0:42"
-          }
-         ],
-         "fills": "bottom",
          "name": "Activity",
-         "style": {"align": "center", "gap": 8, "layout": "row", "padding": [0, 6]}
+         "component": "Notice",
+         "fills": "bottom",
+         "props": {"lead": "spinner", "text": "Running go test · 0:42"}
         },
         {"id": "n47a", "component": "Composer", "fills": "bottom", "name": "Composer", "props": {"state": "running"}}
        ],
@@ -1398,18 +1433,10 @@
         },
         {
          "id": "n47g",
-         "children": [
-          {"id": "n47h", "component": "MacSpinner", "name": "Spin", "props": {"size": "small"}},
-          {
-           "id": "n47i",
-           "name": "T",
-           "style": {"color": "$color-text-muted", "size": "$text-sm"},
-           "text": "Running go test · 0:48"
-          }
-         ],
-         "fills": "bottom",
          "name": "Activity",
-         "style": {"align": "center", "gap": 8, "layout": "row", "padding": [0, 6]}
+         "component": "Notice",
+         "fills": "bottom",
+         "props": {"lead": "spinner", "text": "Running go test · 0:48"}
         },
         {
          "id": "n47j",
@@ -1481,18 +1508,10 @@
         },
         {
          "id": "n47t",
-         "children": [
-          {"id": "n47u", "component": "MacSpinner", "name": "Spin", "props": {"size": "small"}},
-          {
-           "id": "n47v",
-           "name": "T",
-           "style": {"color": "$color-text-muted", "size": "$text-sm"},
-           "text": "Running go test · 0:55"
-          }
-         ],
-         "fills": "bottom",
          "name": "Activity",
-         "style": {"align": "center", "gap": 8, "layout": "row", "padding": [0, 6]}
+         "component": "Notice",
+         "fills": "bottom",
+         "props": {"lead": "spinner", "text": "Running go test · 0:55"}
         },
         {
          "id": "n47q",
@@ -1726,13 +1745,15 @@
            "id": "n48v",
            "component": "MacButton",
            "name": "Settings",
-           "props": {"label": "Open Settings", "size": "small"}
+           "props": {"label": "Open Settings", "size": "small"},
+           "style": {"height": 24}
           },
           {
            "id": "n48w",
            "component": "MacButton",
            "name": "Dismiss",
-           "props": {"label": "Dismiss", "size": "small", "variant": "plain"}
+           "props": {"label": "Dismiss", "size": "small", "variant": "plain"},
+           "style": {"height": 24}
           }
          ],
          "component": "Notice",
@@ -1814,7 +1835,8 @@
            "id": "n496",
            "component": "MacButton",
            "name": "Dismiss",
-           "props": {"label": "Dismiss", "size": "small", "variant": "plain"}
+           "props": {"label": "Dismiss", "size": "small", "variant": "plain"},
+           "style": {"height": 24}
           }
          ],
          "component": "Notice",
@@ -1871,7 +1893,8 @@
            "id": "n49d",
            "component": "MacButton",
            "name": "Change",
-           "props": {"label": "Change Model", "size": "small"}
+           "props": {"label": "Change Model", "size": "small"},
+           "style": {"height": 24}
           }
          ],
          "component": "Notice",
@@ -2893,18 +2916,10 @@
           },
           {
            "id": "n4dd",
-           "children": [
-            {"id": "n4de", "component": "IOSSpinner", "name": "Spin"},
-            {
-             "id": "n4df",
-             "name": "T",
-             "style": {"color": "$color-text-muted", "size": 14},
-             "text": "Running go test · 0:42"
-            }
-           ],
-           "fills": "bottom",
            "name": "Activity",
-           "style": {"align": "center", "gap": 8, "layout": "row", "padding": [0, 8]}
+           "component": "Notice",
+           "fills": "bottom",
+           "props": {"lead": "spinner", "platform": "ios", "text": "Running go test · 0:42"}
           },
           {
            "id": "n4dg",
@@ -3314,25 +3329,15 @@
           },
           {
            "id": "n4f1",
-           "children": [
-            {"id": "n4f2", "icon": "exclamation-circle", "name": "G", "style": {"color": "$color-danger", "size": 15}},
-            {
-             "id": "n4f3",
-             "name": "T",
-             "style": {
-              "color": "$color-danger-text",
-              "grow": 1,
-              "line_height": 19,
-              "shrink": 1,
-              "size": 14,
-              "wrap": true
-             },
-             "text": "Couldn’t send: a message’s attachments can add up to 20 MB."
-            }
-           ],
-           "fills": "bottom",
            "name": "Refused",
-           "style": {"align": "center", "gap": 8, "layout": "row", "padding": [0, 8]}
+           "component": "Notice",
+           "fills": "bottom",
+           "props": {
+            "glyph": "exclamation-circle",
+            "platform": "ios",
+            "text": "Couldn’t send: a message’s attachments can add up to 20 MB.",
+            "tone": "danger"
+           }
           },
           {
            "id": "n4f4",
