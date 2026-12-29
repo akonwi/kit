@@ -157,10 +157,15 @@ The rules on both apps:
 
 ### Writing (iPhone 1)
 
-- The composer is a glass capsule above the tab bar, with **+** before it.
-  The keyboard covers the tab bar while you type. Long text wraps and the
-  capsule grows, up to six lines, then scrolls; + and Send stay at the
-  bottom.
+- The composer is a glass field above the tab bar, with **+** before it.
+  The keyboard covers the tab bar while you type. The field is 48 points
+  tall with 24-point corners, so one line is a capsule. Long text wraps
+  and the field grows upward, up to six lines, then scrolls; its corners
+  stay 24 points, and + and Send stay at the bottom, level with the last
+  line. Every line starts at the same left edge; nothing sits beside the
+  text but the mic and Send.
+- Send is a 32-point circle 8 points in from the field's bottom and
+  trailing edges. The mic sits just before it, their centers 44 apart.
 - The mic sits in the field while it has no words. Once there are words,
   Send is the only button. With nothing to send or stop, Send is dimmed.
 - **+** opens a menu: **Photo Library**, **Take Photo** and **Choose File**,
@@ -175,10 +180,10 @@ The rules on both apps:
   becomes its search, with the command mark before it and × after it. The
   list grows up from the field, shrinking to stay above the keyboard.
   Return picks the first row.
-- Picking a prompt or plugin command puts it in a chip before the field,
-  with a card above saying what it does and what to type after it. Send
-  runs it with the field's words. Tapping the chip removes the command;
-  tapping the command mark reopens the search.
+- Picking a prompt or plugin command puts the command mark at the start
+  of the field and a card above it: the command's chip, what it does and
+  what to type after it. Send runs it with the field's words. Tapping the
+  chip removes the command; tapping the command mark reopens the search.
 - **Model** and **Thinking** in the search open a page of choices with ‹
   to go back. The model page dims its choices while a turn runs, as the Mac
   does.
@@ -186,10 +191,11 @@ The rules on both apps:
 ### Shell, turns and dictation (iPhone 2)
 
 - `!` at the start of the field, or **Shell Command** in +, makes the draft
-  a shell command: a **Shell** chip before the field, monospaced text, and a
-  card above saying where it runs and whether the agent sees the output,
-  with **Hide** or **Show**. Tapping the chip makes the draft a message
-  again.
+  a shell command: monospaced text, and a card above the field with a
+  **Shell** chip, where it runs and whether the agent sees the output, and
+  **Hide** or **Show**. The chip is in the card from the start, so the
+  text keeps the field's whole width. Tapping the chip makes the draft a
+  message again.
 - While a turn or shell command runs and the field is empty, the button is
   **Stop**, and a pill above the capsule, as wide as the composer, says
   what the agent is doing. Words make it Send, which queues.
@@ -242,6 +248,10 @@ The rules on both apps:
   button reading "Include in context" or "Excluded from context". The
   design says **Agent sees the output** on the Mac and keeps the iPhone's
   card.
+- **iPhone mode chips.** The shipped iPhone puts the Shell chip, and a
+  picked command's chip, in the field before the text. The design moves
+  them into the card above, leaves the field to the text, and gives the
+  field 24-point corners so it stays tidy when it grows.
 
 ## Open questions
 

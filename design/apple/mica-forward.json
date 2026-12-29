@@ -537,8 +537,8 @@
   },
   "PhoneComposer": {
    "name": "PhoneComposer",
-   "props": {"lead": "plus", "state": "idle", "text": "Ask Kit…", "action": "send"},
-   "choices": {"lead": ["plus", "tab", "none"], "state": ["idle", "typing"], "action": ["send", "stop", "waiting"]},
+   "props": {"action": "send", "lead": "plus", "state": "idle", "text": "Ask Kit…"},
+   "choices": {"action": ["send", "stop", "waiting"], "lead": ["plus", "tab", "none"], "state": ["idle", "typing"]},
    "children": [
     {
      "component": "IOSCircle",
@@ -563,25 +563,13 @@
      }
     },
     {
-     "name": "Field",
-     "style": {
-      "align": "end",
-      "gap": 2,
-      "glass": {},
-      "grow": 1,
-      "layout": "row",
-      "padding": [6, 6, 6, 18],
-      "radius": "$radius-full",
-      "shrink": 1,
-      "min_height": 48
-     },
      "children": [
       {
-       "id": "n42i",
        "children": [],
+       "id": "n42i",
        "name": "Chip",
        "slot": "chip",
-       "style": {"align": "center", "gap": 6, "layout": "row", "margin": [0, 4, 0, -10], "min_height": 36}
+       "style": {"align": "center", "gap": 6, "layout": "row", "margin": [0, 0, 0, -6], "min_height": 32}
       },
       {
        "name": "Text",
@@ -590,56 +578,69 @@
         "color": "$color-text-muted",
         "font": "$font-body",
         "grow": 1,
+        "line_height": 22,
+        "margin": [5, 0, 5, 0],
         "shrink": 1,
         "size": 17,
-        "line_height": 22,
-        "margin": [7, 0, 7, 0],
         "wrap": true
        },
        "text": "Ask Kit…"
       },
       {
        "children": [
-        {"icon": "mic", "name": "MicGlyph", "style": {"color": "$color-text-muted", "size": 20}}
+        {"icon": "mic", "name": "MicGlyph", "style": {"color": "$color-text-muted", "size": 18}}
        ],
        "name": "Mic",
-       "style": {"align": "center", "height": 36, "justify": "center", "layout": "row", "width": 36}
+       "style": {"align": "center", "height": 32, "justify": "center", "layout": "row", "width": 40}
       },
       {
+       "children": [
+        {"icon": "arrow-up", "name": "SendGlyph", "style": {"color": "$color-on-primary", "size": 16}},
+        {
+         "id": "n42g",
+         "name": "StopGlyph",
+         "style": {"fill": "$color-on-primary", "height": 11, "hidden": true, "radius": 2, "width": 11}
+        },
+        {"component": "IOSSpinner", "id": "n42h", "name": "Spinner", "style": {"hidden": true}}
+       ],
        "name": "Send",
        "style": {
         "align": "center",
         "fill": "$color-primary",
-        "height": 36,
+        "height": 32,
         "justify": "center",
         "layout": "row",
         "radius": "$radius-full",
-        "width": 36
-       },
-       "children": [
-        {"icon": "arrow-up", "name": "SendGlyph", "style": {"color": "$color-on-primary", "size": 18}},
-        {
-         "id": "n42g",
-         "name": "StopGlyph",
-         "style": {"fill": "$color-on-primary", "height": 12, "hidden": true, "radius": 2, "width": 12}
-        },
-        {"id": "n42h", "component": "IOSSpinner", "name": "Spinner", "style": {"hidden": true}}
-       ]
+        "width": 32
+       }
       }
-     ]
+     ],
+     "name": "Field",
+     "style": {
+      "align": "end",
+      "continuous": true,
+      "gap": 8,
+      "glass": {},
+      "grow": 1,
+      "layout": "row",
+      "min_height": 48,
+      "padding": [8, 8, 8, 16],
+      "radius": 24,
+      "shrink": 1
+     }
     }
    ],
-   "style": {"align": "center", "gap": 8, "layout": "row", "width": "full"},
+   "style": {"align": "end", "gap": 8, "layout": "row", "width": "full"},
    "variants": [
     {"parts": {"Tab": {"hidden": true}}, "when": {"lead": "plus"}},
     {"parts": {"Plus": {"hidden": true}}, "when": {"lead": "tab"}},
     {"parts": {"Plus": {"hidden": true}, "Tab": {"hidden": true}}, "when": {"lead": "none"}},
     {"parts": {"Text": {"color": "$color-text"}}, "when": {"state": "typing"}},
     {
-     "when": {"action": "waiting"},
-     "parts": {"Send": {"fill": "$color-text/8"}, "SendGlyph": {"hidden": true}, "Spinner": {"hidden": false}}
+     "parts": {"Send": {"fill": "$color-text/8"}, "SendGlyph": {"hidden": true}, "Spinner": {"hidden": false}},
+     "when": {"action": "waiting"}
     },
-    {"when": {"action": "stop"}, "parts": {"SendGlyph": {"hidden": true}, "StopGlyph": {"hidden": false}}}
+    {"parts": {"SendGlyph": {"hidden": true}, "StopGlyph": {"hidden": false}}, "when": {"action": "stop"}}
    ]
   },
   "Participant": {

@@ -1,83 +1,22 @@
 {
  "comments": [
   {
-   "id": "cy5p6",
-   "on": "n48u",
-   "board": "n486",
-   "at": [296, 7],
-   "thread": [
-    {"by": "person", "at": "2026-12-29T03:47:19Z", "text": "all these notices should be a pill"},
-    {
-     "by": "Kit",
-     "at": "2026-12-29T03:51:43Z",
-     "text": "Done: Notice is now a glass pill sized to its words, with its buttons 24 points tall at its end. That covers no microphone, the refused send (red) and the model that can't read images (amber) here, and the refused message on iPhone 2. The spec says every notice above the composer is a pill and lists it as a change from the shipped card and lines."
-    }
-   ],
-   "addressed": true
-  },
-  {
-   "id": "ce62u",
+   "id": "ch4uh",
    "on": "n4cx",
    "board": "n4cd",
-   "part": [0, 1],
-   "at": [192, 18],
+   "part": [0],
+   "at": [33, 11],
    "thread": [
-    {"by": "person", "at": "2026-12-29T03:49:06Z", "text": "this should wrap and grow rather than overflow the text"},
-    {
-     "by": "Kit",
-     "at": "2026-12-29T03:51:43Z",
-     "text": "Done: the iPhone field now wraps and the capsule grows with it. + and Send stay at the bottom, and a single line is still 48 points. The spec says it grows to six lines, then scrolls. This is the shared PhoneComposer, so every iPhone board gets it."
-    }
-   ],
-   "addressed": true
-  },
-  {
-   "id": "csee7",
-   "on": "n4er",
-   "board": "n4cd",
-   "at": [51, 3],
-   "thread": [
-    {"by": "person", "at": "2026-12-29T03:49:57Z", "text": "this should appear above"},
-    {
-     "by": "Kit",
-     "at": "2026-12-29T03:53:25Z",
-     "text": "Done: \"Let go to send\" now sits above the capsule, over the held mic, so the finger doesn't cover it. The spec says where it goes."
-    }
-   ],
-   "addressed": true
-  },
-  {
-   "id": "cu5g2",
-   "on": "n4f3",
-   "board": "n4cd",
-   "at": [243, 17],
-   "thread": [
-    {"by": "person", "at": "2026-12-29T03:50:14Z", "text": "pill"},
-    {
-     "by": "Kit",
-     "at": "2026-12-29T03:53:26Z",
-     "text": "Done: the refused message's reason is now the red Notice pill (iOS size), as on the Mac. It changed with the notice pass a minute before this comment, which is why the comment shows the old text as gone."
-    }
-   ],
-   "was": [2098, 870],
-   "addressed": true
-  },
-  {
-   "id": "cz2vm",
-   "on": "n47a",
-   "board": "n46w",
-   "part": [1, 3],
-   "at": [438, 63],
-   "thread": [
+    {"by": "person", "at": "2026-12-29T04:05:14Z", "text": "this looks ugly. consult the designer"},
     {
      "by": "person",
-     "at": "2026-12-29T04:02:37Z",
-     "text": "perhaps the mic and attachment buttons should be grouped together"
+     "at": "2026-12-29T04:05:52Z",
+     "text": "the wrapping that is. this multiline styling of the composer is hideous"
     },
     {
      "by": "Kit",
-     "at": "2026-12-29T04:03:27Z",
-     "text": "Done: + and the mic now share one pill beside Send. When the mic is hidden (typing, dictating, refused) the pill holds + alone, so it looks like it did. It's the shared Composer, so every Mac board gets it; the + menu on Mac 1 still lines up with +. The spec says so."
+     "at": "2026-12-29T04:09:59Z",
+     "text": "Asked the designer and took their advice. The field now has 24-point corners, so one line is still a capsule but a taller field gets straight sides instead of a lozenge. The Shell chip moved into the card above, beside \"Runs in ~/kit\", so every line of the command starts at the same edge and gets the whole width. Send is 32 points, level with the last line, and the mic sits 44 points from it. I lengthened the command here to show it wrapping. iPhone 1's picked command does the same: its chip is in the card and only the / mark stays in the field. It's the shared PhoneComposer, and the spec lists the chip move as a change from the shipped app."
     }
    ],
    "addressed": true

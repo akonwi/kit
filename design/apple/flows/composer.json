@@ -1987,7 +1987,7 @@
        "id": "n49l",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "On iPhone the composer rides above the tab bar, and the keyboard covers the bar while you type. + holds everything that isn't text: photos, the camera, files, the commands, and shell commands. The mic sits in the field while it's empty; once there are words, the field makes room and Send is the only button. Attachments wait above the capsule as tiles and chips. Commands open as a search over the composer, and a picked command waits as a chip before the field, with what to type after it."
+       "text": "On iPhone the composer rides above the tab bar, and the keyboard covers the bar while you type. + holds everything that isn't text: photos, the camera, files, the commands, and shell commands. The mic sits in the field while it's empty; once there are words, the field makes room and Send is the only button. Attachments wait above the capsule as tiles and chips. Commands open as a search over the composer, and a picked command waits as a chip in the card above the field, with what to type after it."
       }
      ],
      "name": "Heading",
@@ -2432,26 +2432,53 @@
                "id": "n4bh",
                "children": [
                 {
-                 "id": "n4bi",
-                 "name": "D",
-                 "style": {"color": "$color-text", "size": 15},
-                 "text": "Review recent changes in <scope>"
+                 "id": "n2j",
+                 "children": [
+                  {
+                   "id": "n2k",
+                   "name": "T",
+                   "style": {"color": "$color-accent", "size": 13, "weight": 500},
+                   "text": "review"
+                  }
+                 ],
+                 "name": "Picked",
+                 "style": {
+                  "align": "center",
+                  "fill": "$color-accent/12",
+                  "height": 26,
+                  "layout": "row",
+                  "padding": [0, 8],
+                  "radius": "$radius-full"
+                 }
                 },
                 {
-                 "id": "n4bj",
-                 "name": "U",
-                 "style": {"color": "$color-text-muted", "size": 13},
-                 "text": "Prompt · type <scope>"
+                 "id": "n2l",
+                 "children": [
+                  {
+                   "id": "n2m",
+                   "name": "D",
+                   "style": {"color": "$color-text", "size": 15},
+                   "text": "Review recent changes in <scope>"
+                  },
+                  {
+                   "id": "n2n",
+                   "name": "U",
+                   "style": {"color": "$color-text-muted", "size": 13},
+                   "text": "Prompt · type <scope>"
+                  }
+                 ],
+                 "name": "Words",
+                 "style": {"gap": 2, "grow": 1, "layout": "column"}
                 }
                ],
                "name": "Hint",
                "style": {
-                "align": "stretch",
+                "align": "center",
                 "continuous": true,
-                "gap": 2,
+                "gap": 10,
                 "glass": {},
-                "layout": "column",
-                "padding": [10, 16],
+                "layout": "row",
+                "padding": [10, 16, 10, 10],
                 "radius": 20
                }
               },
@@ -2461,27 +2488,7 @@
                 {
                  "id": "n4bl",
                  "children": [
-                  {"id": "n4bm", "component": "CmdGlyph", "name": "Cmd"},
-                  {
-                   "id": "n4bn",
-                   "children": [
-                    {
-                     "id": "n4bo",
-                     "name": "T",
-                     "style": {"color": "$color-accent", "size": 16, "weight": 500},
-                     "text": "review"
-                    }
-                   ],
-                   "name": "Picked",
-                   "style": {
-                    "align": "center",
-                    "fill": "$color-accent/12",
-                    "height": 30,
-                    "layout": "row",
-                    "padding": [0, 10],
-                    "radius": "$radius-full"
-                   }
-                  }
+                  {"id": "n2o", "component": "CmdGlyph", "name": "Cmd"}
                  ],
                  "fills": "chip",
                  "name": "Lead",
@@ -2495,7 +2502,7 @@
               }
              ],
              "name": "Above keys",
-             "style": {"align": "stretch", "gap": 10, "layout": "column", "padding": [0, 16, 8, 16]}
+             "style": {"align": "stretch", "gap": 8, "layout": "column", "padding": [0, 16, 8, 16]}
             },
             {"id": "n4bp", "component": "IOSKeyboard", "name": "Keyboard"}
            ],
@@ -2711,7 +2718,7 @@
        "id": "n4ch",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "! at the start of the field, or Shell Command in +, makes the draft a shell command with a Shell chip before it; tapping the chip makes it a message again. While a turn runs and the field is empty, the button is Stop. Words make it Send, which queues. The queue is a glass card above the capsule. Dictation sends: tap the mic, speak, and tap ↑; or hold the mic, speak, and let go. Slide left while holding to throw it away. A message the server refuses comes back to the field with the reason above it."
+       "text": "! at the start of the field, or Shell Command in +, makes the draft a shell command, with a Shell chip in the card above the field; tapping the chip makes it a message again. While a turn runs and the field is empty, the button is Stop. Words make it Send, which queues. The queue is a glass card above the capsule. Dictation sends: tap the mic, speak, and tap ↑; or hold the mic, speak, and let go. Slide left while holding to throw it away. A message the server refuses comes back to the field with the reason above it."
       }
      ],
      "name": "Heading",
@@ -2768,11 +2775,33 @@
                "id": "n4cs",
                "children": [
                 {
-                 "id": "n4ct",
+                 "id": "n20",
                  "children": [
-                  {"id": "n4cu", "name": "D", "style": {"color": "$color-text", "size": 15}, "text": "Runs in ~/kit"},
+                  {"id": "n21", "icon": "terminal-window", "name": "G", "style": {"color": "$color-text", "size": 12}},
                   {
-                   "id": "n4cv",
+                   "id": "n22",
+                   "name": "T",
+                   "style": {"color": "$color-text", "size": 13, "weight": 500},
+                   "text": "Shell"
+                  }
+                 ],
+                 "name": "Shell chip",
+                 "style": {
+                  "align": "center",
+                  "fill": "$color-text/6",
+                  "gap": 4,
+                  "height": 26,
+                  "layout": "row",
+                  "padding": [0, 8],
+                  "radius": "$radius-full"
+                 }
+                },
+                {
+                 "id": "n23",
+                 "children": [
+                  {"id": "n24", "name": "D", "style": {"color": "$color-text", "size": 15}, "text": "Runs in ~/kit"},
+                  {
+                   "id": "n25",
                    "name": "U",
                    "style": {"color": "$color-text-muted", "size": 13},
                    "text": "The agent sees the output"
@@ -2782,7 +2811,7 @@
                  "style": {"gap": 2, "grow": 1, "layout": "column"}
                 },
                 {
-                 "id": "n4cw",
+                 "id": "n26",
                  "component": "IOSPill",
                  "name": "Hide",
                  "props": {"kind": "ghost", "label": "Hide", "size": "small"}
@@ -2792,60 +2821,27 @@
                "style": {
                 "align": "center",
                 "continuous": true,
-                "gap": 8,
+                "gap": 10,
                 "glass": {},
                 "layout": "row",
-                "padding": [10, 10, 10, 16],
+                "padding": [10, 10, 10, 10],
                 "radius": 20
                }
               },
               {
                "id": "n4cx",
-               "children": [
-                {
-                 "id": "n4cy",
-                 "children": [
-                  {
-                   "id": "n4cz",
-                   "children": [
-                    {
-                     "id": "n4d0",
-                     "icon": "terminal-window",
-                     "name": "G",
-                     "style": {"color": "$color-text", "size": 14}
-                    },
-                    {
-                     "id": "n4d1",
-                     "name": "T",
-                     "style": {"color": "$color-text", "size": 15, "weight": 500},
-                     "text": "Shell"
-                    }
-                   ],
-                   "name": "Shell chip",
-                   "style": {
-                    "align": "center",
-                    "fill": "$color-text/8",
-                    "gap": 5,
-                    "height": 30,
-                    "layout": "row",
-                    "padding": [0, 10],
-                    "radius": "$radius-full"
-                   }
-                  }
-                 ],
-                 "fills": "chip",
-                 "name": "Lead",
-                 "style": {"align": "center", "layout": "row"}
-                }
-               ],
                "component": "PhoneComposer",
                "name": "Composer",
                "parts": {"Mic": {"hidden": true}, "Text": {"font": "$font-mono", "size": 15}},
-               "props": {"lead": "none", "state": "typing", "text": "go test ./internal/session/..."}
+               "props": {
+                "lead": "none",
+                "state": "typing",
+                "text": "go test -race -count=1 ./internal/session/... ./internal/server/..."
+               }
               }
              ],
              "name": "Above keys",
-             "style": {"align": "stretch", "gap": 10, "layout": "column", "padding": [0, 16, 8, 16]}
+             "style": {"align": "stretch", "gap": 8, "layout": "column", "padding": [0, 16, 8, 16]}
             },
             {"id": "n4d2", "component": "IOSKeyboard", "name": "Keyboard"}
            ],
