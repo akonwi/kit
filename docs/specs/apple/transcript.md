@@ -86,7 +86,9 @@ Each section names its boards.
 - In Chat, leave 16 pt at either side at the standard text size. Scrolling
   down shrinks the tab bar, not the reading column. Scrolling up restores
   it (see [workspace.md](workspace.md)).
-- Show a spinner while opening. Start at the end unless the last item in
+- Use Mica’s 16 pt arc spinner beside the label when opening Chat,
+  loading earlier messages, working or retrying. Match the label’s colour.
+- Start at the end unless the last item in
   an idle conversation is a reply too tall to fit. Start that reply at
   its first line. Don't go back past a question, a tool call or a message
   you just sent to find a long reply.

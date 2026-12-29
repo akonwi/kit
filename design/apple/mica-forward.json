@@ -775,7 +775,13 @@
    "children": [
     {"icon": "{glyph}", "name": "Glyph", "style": {"color": "$color-text-muted", "size": 13}},
     {"component": "MacSpinner", "name": "Spinner", "props": {"size": "small"}, "style": {"hidden": true}},
-    {"component": "IOSSpinner", "name": "PhoneSpinner", "style": {"height": 18, "hidden": true, "width": 18}},
+    {
+     "id": "n16",
+     "name": "PhoneSpinner",
+     "component": "MacSpinner",
+     "props": {"size": "regular"},
+     "style": {"hidden": true}
+    },
     {
      "name": "Text",
      "slot": "text",

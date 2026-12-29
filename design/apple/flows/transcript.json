@@ -2891,7 +2891,7 @@
            "id": "n5n",
            "name": "Older",
            "children": [
-            {"id": "n5o", "name": "IOSSpinner", "component": "IOSSpinner", "props": {}},
+            {"id": "n5o", "name": "Loading earlier messages", "component": "MacSpinner", "props": {"size": "regular"}},
             {
              "id": "n5p",
              "name": "Loading earlier messages…",
