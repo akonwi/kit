@@ -27,3 +27,4 @@ document the reason rather than maintaining a second version of the content.
 | Servers and pairing: adding a server, SSH, device access and recovery | [servers.md](servers.md) |
 | Transcript: reading replies, tool calls, message actions, participants and failures | [transcript.md](transcript.md) |
 | Markdown: typography, tables, callouts, code, figures and Mermaid | [markdown.md](markdown.md) |
+| Files: path search, source, Find, comments, previews and recovery | [files.md](files.md) |
