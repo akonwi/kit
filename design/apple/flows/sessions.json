@@ -371,10 +371,12 @@
                "children": [
                 {
                  "id": "n1m",
-                 "component": "MacSpinner",
+                 "name": "Mark",
+                 "children": [
+                  {"id": "n27v", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
+                 ],
                  "fills": "trailing",
-                 "name": "Running",
-                 "props": {"size": "small"}
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 }
                ],
                "component": "MacRow",
@@ -401,10 +403,12 @@
                "children": [
                 {
                  "id": "n1q",
-                 "component": "MacBadge",
+                 "name": "Mark",
+                 "children": [
+                  {"id": "n27w", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
+                 ],
                  "fills": "trailing",
-                 "name": "Asks",
-                 "props": {"label": "?", "variant": "warn"}
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 }
                ],
                "component": "MacRow",
@@ -418,18 +422,25 @@
                "children": [
                 {
                  "id": "n1v",
+                 "name": "Rolled up",
                  "children": [
-                  {"id": "n1w", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}},
                   {
-                   "id": "n1x",
+                   "id": "n28h",
                    "icon": "caret-right",
                    "name": "Folded",
                    "style": {"color": "$color-text-muted", "size": 11}
+                  },
+                  {
+                   "id": "n28i",
+                   "children": [
+                    {"id": "n28j", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}}
+                   ],
+                   "name": "Mark",
+                   "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                   }
                  ],
                  "fills": "trailing",
-                 "name": "Rolled up",
-                 "style": {"align": "center", "gap": 6, "layout": "row"}
+                 "style": {"align": "center", "gap": 4, "layout": "row"}
                 }
                ],
                "component": "MacRow",
@@ -669,28 +680,43 @@
               },
               {
                "id": "n6i",
+               "name": "Head This Mac",
                "children": [
                 {
-                 "id": "n6j",
+                 "id": "n292",
                  "name": "Name",
                  "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
                  "text": "This Mac"
                 },
-                {"id": "n6k", "name": "Spacer", "style": {"grow": 1, "height": 1}},
-                {"id": "n6l", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted", "size": 13}}
+                {"id": "n293", "name": "Spacer", "style": {"grow": 1, "height": 1}},
+                {
+                 "id": "n294",
+                 "children": [
+                  {"id": "n295", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted", "size": 13}}
+                 ],
+                 "name": "New",
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+                },
+                {
+                 "id": "n296",
+                 "children": [],
+                 "name": "Mark",
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+                }
                ],
-               "name": "Head This Mac",
-               "style": {"align": "center", "gap": 6, "height": 18, "layout": "row", "margin": [6, 10, 4, 10]}
+               "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [6, 10, 4, 10]}
               },
               {
                "id": "n6m",
                "children": [
                 {
                  "id": "n6n",
-                 "component": "MacSpinner",
+                 "name": "Mark",
+                 "children": [
+                  {"id": "n27x", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
+                 ],
                  "fills": "trailing",
-                 "name": "Running",
-                 "props": {"size": "small"}
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 }
                ],
                "component": "MacRow",
@@ -702,10 +728,12 @@
                "children": [
                 {
                  "id": "n6p",
-                 "component": "MacBadge",
+                 "name": "Mark",
+                 "children": [
+                  {"id": "n27y", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
+                 ],
                  "fills": "trailing",
-                 "name": "Asks",
-                 "props": {"label": "?", "variant": "warn"}
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 }
                ],
                "component": "MacRow",
@@ -715,52 +743,80 @@
               {"id": "n6q", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
               {
                "id": "n6r",
+               "name": "Head ranger",
                "children": [
                 {
-                 "id": "n6s",
+                 "id": "n297",
                  "name": "Name",
                  "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
                  "text": "ranger · ssh"
                 },
                 {
-                 "id": "n6t",
+                 "id": "n298",
                  "icon": "caret-right",
                  "name": "Folded",
                  "style": {"color": "$color-text-muted", "size": 10}
                 },
-                {"id": "n6u", "name": "Spacer", "style": {"grow": 1, "height": 1}},
+                {"id": "n299", "name": "Spacer", "style": {"grow": 1, "height": 1}},
                 {
-                 "id": "n6v",
-                 "component": "MacBadge",
-                 "name": "Hidden asks",
-                 "props": {"label": "?", "variant": "warn"}
+                 "id": "n29a",
+                 "children": [
+                  {"id": "n29b", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted", "size": 13}}
+                 ],
+                 "name": "New",
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 },
-                {"id": "n6w", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted", "size": 13}}
+                {
+                 "id": "n29c",
+                 "children": [
+                  {
+                   "id": "n29d",
+                   "component": "MacBadge",
+                   "name": "Hidden asks",
+                   "props": {"label": "?", "variant": "warn"}
+                  }
+                 ],
+                 "name": "Mark",
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+                }
                ],
-               "name": "Head ranger",
-               "style": {"align": "center", "gap": 6, "height": 18, "layout": "row", "margin": [14, 10, 4, 10]}
+               "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [14, 10, 4, 10]}
               },
               {
                "id": "n6x",
+               "name": "Head studio",
                "children": [
                 {
-                 "id": "n6y",
+                 "id": "n29e",
                  "name": "Name",
                  "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
                  "text": "studio"
                 },
-                {"id": "n6z", "name": "Spacer", "style": {"grow": 1, "height": 1}},
-                {"id": "n70", "icon": "warning", "name": "Trouble", "style": {"color": "$color-warn", "size": 12}},
+                {"id": "n29f", "name": "Spacer", "style": {"grow": 1, "height": 1}},
                 {
-                 "id": "n71",
+                 "id": "n29g",
                  "name": "Retry",
                  "style": {"color": "$color-accent", "size": "$text-xs", "weight": 600},
                  "text": "Retry"
                 },
-                {"id": "n72", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted/40", "size": 13}}
+                {
+                 "id": "n29h",
+                 "children": [
+                  {"id": "n29i", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted/40", "size": 13}}
+                 ],
+                 "name": "New",
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+                },
+                {
+                 "id": "n29j",
+                 "children": [
+                  {"id": "n29k", "icon": "warning", "name": "Trouble", "style": {"color": "$color-warn", "size": 12}}
+                 ],
+                 "name": "Mark",
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+                }
                ],
-               "name": "Head studio",
-               "style": {"align": "center", "gap": 6, "height": 18, "layout": "row", "margin": [14, 10, 4, 10]}
+               "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [14, 10, 4, 10]}
               },
               {
                "id": "n74",
@@ -989,10 +1045,12 @@
                "children": [
                 {
                  "id": "n4h",
-                 "component": "MacSpinner",
+                 "name": "Mark",
+                 "children": [
+                  {"id": "n27z", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
+                 ],
                  "fills": "trailing",
-                 "name": "Running",
-                 "props": {"size": "small"}
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 }
                ],
                "component": "MacRow",
@@ -1021,10 +1079,12 @@
                "children": [
                 {
                  "id": "n4l",
-                 "component": "MacBadge",
+                 "name": "Mark",
+                 "children": [
+                  {"id": "n280", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
+                 ],
                  "fills": "trailing",
-                 "name": "Asks",
-                 "props": {"label": "?", "variant": "warn"}
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 }
                ],
                "component": "MacRow",
@@ -1061,18 +1121,25 @@
                "children": [
                 {
                  "id": "n4q",
+                 "name": "Rolled up",
                  "children": [
-                  {"id": "n4r", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}},
                   {
-                   "id": "n4s",
+                   "id": "n28k",
                    "icon": "caret-right",
                    "name": "Folded",
                    "style": {"color": "$color-text-muted", "size": 11}
+                  },
+                  {
+                   "id": "n28l",
+                   "children": [
+                    {"id": "n28m", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}}
+                   ],
+                   "name": "Mark",
+                   "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                   }
                  ],
                  "fills": "trailing",
-                 "name": "Rolled up",
-                 "style": {"align": "center", "gap": 6, "layout": "row"}
+                 "style": {"align": "center", "gap": 4, "layout": "row"}
                 }
                ],
                "component": "MacRow",
@@ -1284,10 +1351,12 @@
                "children": [
                 {
                  "id": "n2r",
-                 "component": "MacSpinner",
+                 "name": "Mark",
+                 "children": [
+                  {"id": "n281", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
+                 ],
                  "fills": "trailing",
-                 "name": "Running",
-                 "props": {"size": "small"}
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 }
                ],
                "component": "MacRow",
@@ -1314,10 +1383,12 @@
                "children": [
                 {
                  "id": "n2v",
-                 "component": "MacBadge",
+                 "name": "Mark",
+                 "children": [
+                  {"id": "n282", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
+                 ],
                  "fills": "trailing",
-                 "name": "Asks",
-                 "props": {"label": "?", "variant": "warn"}
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 }
                ],
                "component": "MacRow",
@@ -1337,18 +1408,25 @@
                "children": [
                 {
                  "id": "n30",
+                 "name": "Rolled up",
                  "children": [
-                  {"id": "n31", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}},
                   {
-                   "id": "n32",
+                   "id": "n28n",
                    "icon": "caret-right",
                    "name": "Folded",
                    "style": {"color": "$color-text-muted", "size": 11}
+                  },
+                  {
+                   "id": "n28o",
+                   "children": [
+                    {"id": "n28p", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}}
+                   ],
+                   "name": "Mark",
+                   "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                   }
                  ],
                  "fills": "trailing",
-                 "name": "Rolled up",
-                 "style": {"align": "center", "gap": 6, "layout": "row"}
+                 "style": {"align": "center", "gap": 4, "layout": "row"}
                 }
                ],
                "component": "MacRow",
@@ -1641,10 +1719,12 @@
                "children": [
                 {
                  "id": "n7x",
-                 "component": "MacSpinner",
+                 "name": "Mark",
+                 "children": [
+                  {"id": "n283", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
+                 ],
                  "fills": "trailing",
-                 "name": "Running",
-                 "props": {"size": "small"}
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 }
                ],
                "component": "MacRow",
@@ -1656,10 +1736,12 @@
                "children": [
                 {
                  "id": "n7z",
-                 "component": "MacBadge",
+                 "name": "Mark",
+                 "children": [
+                  {"id": "n284", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
+                 ],
                  "fills": "trailing",
-                 "name": "Asks",
-                 "props": {"label": "?", "variant": "warn"}
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 }
                ],
                "component": "MacRow",
@@ -2151,10 +2233,12 @@
                "children": [
                 {
                  "id": "nji",
-                 "component": "MacSpinner",
+                 "name": "Mark",
+                 "children": [
+                  {"id": "n285", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
+                 ],
                  "fills": "trailing",
-                 "name": "Running",
-                 "props": {"size": "small"}
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 }
                ],
                "component": "MacRow",
@@ -2166,10 +2250,12 @@
                "children": [
                 {
                  "id": "njx",
-                 "component": "MacBadge",
+                 "name": "Mark",
+                 "children": [
+                  {"id": "n286", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
+                 ],
                  "fills": "trailing",
-                 "name": "Asks",
-                 "props": {"label": "?", "variant": "warn"}
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 }
                ],
                "component": "MacRow",
@@ -3398,10 +3484,12 @@
                "children": [
                 {
                  "id": "ntp",
-                 "component": "MacSpinner",
+                 "name": "Mark",
+                 "children": [
+                  {"id": "n287", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
+                 ],
                  "fills": "trailing",
-                 "name": "Running",
-                 "props": {"size": "small"}
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 }
                ],
                "component": "MacRow",
@@ -3428,10 +3516,12 @@
                "children": [
                 {
                  "id": "ntt",
-                 "component": "MacBadge",
+                 "name": "Mark",
+                 "children": [
+                  {"id": "n288", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
+                 ],
                  "fills": "trailing",
-                 "name": "Asks",
-                 "props": {"label": "?", "variant": "warn"}
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 }
                ],
                "component": "MacRow",
@@ -3445,18 +3535,25 @@
                "children": [
                 {
                  "id": "nty",
+                 "name": "Rolled up",
                  "children": [
-                  {"id": "ntz", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}},
                   {
-                   "id": "nu0",
+                   "id": "n28q",
                    "icon": "caret-right",
                    "name": "Folded",
                    "style": {"color": "$color-text-muted", "size": 11}
+                  },
+                  {
+                   "id": "n28r",
+                   "children": [
+                    {"id": "n28s", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}}
+                   ],
+                   "name": "Mark",
+                   "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                   }
                  ],
                  "fills": "trailing",
-                 "name": "Rolled up",
-                 "style": {"align": "center", "gap": 6, "layout": "row"}
+                 "style": {"align": "center", "gap": 4, "layout": "row"}
                 }
                ],
                "component": "MacRow",
@@ -3712,10 +3809,12 @@
                "children": [
                 {
                  "id": "n1ae",
-                 "component": "MacSpinner",
+                 "name": "Mark",
+                 "children": [
+                  {"id": "n289", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
+                 ],
                  "fills": "trailing",
-                 "name": "Running",
-                 "props": {"size": "small"}
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 }
                ],
                "component": "MacRow",
@@ -3742,10 +3841,12 @@
                "children": [
                 {
                  "id": "n1ai",
-                 "component": "MacBadge",
+                 "name": "Mark",
+                 "children": [
+                  {"id": "n28a", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
+                 ],
                  "fills": "trailing",
-                 "name": "Asks",
-                 "props": {"label": "?", "variant": "warn"}
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 }
                ],
                "component": "MacRow",
@@ -3759,18 +3860,25 @@
                "children": [
                 {
                  "id": "n1an",
+                 "name": "Rolled up",
                  "children": [
-                  {"id": "n1ao", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}},
                   {
-                   "id": "n1ap",
+                   "id": "n28t",
                    "icon": "caret-right",
                    "name": "Folded",
                    "style": {"color": "$color-text-muted", "size": 11}
+                  },
+                  {
+                   "id": "n28u",
+                   "children": [
+                    {"id": "n28v", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}}
+                   ],
+                   "name": "Mark",
+                   "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                   }
                  ],
                  "fills": "trailing",
-                 "name": "Rolled up",
-                 "style": {"align": "center", "gap": 6, "layout": "row"}
+                 "style": {"align": "center", "gap": 4, "layout": "row"}
                 }
                ],
                "component": "MacRow",
@@ -4091,10 +4199,12 @@
                "children": [
                 {
                  "id": "n19a",
-                 "component": "MacSpinner",
+                 "name": "Mark",
+                 "children": [
+                  {"id": "n28b", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
+                 ],
                  "fills": "trailing",
-                 "name": "Running",
-                 "props": {"size": "small"}
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 }
                ],
                "component": "MacRow",
@@ -4121,10 +4231,12 @@
                "children": [
                 {
                  "id": "n19e",
-                 "component": "MacBadge",
+                 "name": "Mark",
+                 "children": [
+                  {"id": "n28c", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
+                 ],
                  "fills": "trailing",
-                 "name": "Asks",
-                 "props": {"label": "?", "variant": "warn"}
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 }
                ],
                "component": "MacRow",
@@ -4138,18 +4250,25 @@
                "children": [
                 {
                  "id": "n19j",
+                 "name": "Rolled up",
                  "children": [
-                  {"id": "n19k", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}},
                   {
-                   "id": "n19l",
+                   "id": "n28w",
                    "icon": "caret-right",
                    "name": "Folded",
                    "style": {"color": "$color-text-muted", "size": 11}
+                  },
+                  {
+                   "id": "n28x",
+                   "children": [
+                    {"id": "n28y", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}}
+                   ],
+                   "name": "Mark",
+                   "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                   }
                  ],
                  "fills": "trailing",
-                 "name": "Rolled up",
-                 "style": {"align": "center", "gap": 6, "layout": "row"}
+                 "style": {"align": "center", "gap": 4, "layout": "row"}
                 }
                ],
                "component": "MacRow",
@@ -4415,10 +4534,12 @@
                  "children": [
                   {
                    "id": "n1c1",
-                   "component": "MacSpinner",
+                   "name": "Mark",
+                   "children": [
+                    {"id": "n28d", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
+                   ],
                    "fills": "trailing",
-                   "name": "Running",
-                   "props": {"size": "small"}
+                   "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                   }
                  ]
                 }
@@ -4438,10 +4559,12 @@
                "children": [
                 {
                  "id": "n18a",
-                 "component": "MacBadge",
+                 "name": "Mark",
+                 "children": [
+                  {"id": "n28e", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
+                 ],
                  "fills": "trailing",
-                 "name": "Asks",
-                 "props": {"label": "?", "variant": "warn"}
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 }
                ],
                "component": "MacRow",
@@ -4455,18 +4578,25 @@
                "children": [
                 {
                  "id": "n18f",
+                 "name": "Rolled up",
                  "children": [
-                  {"id": "n18g", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}},
                   {
-                   "id": "n18h",
+                   "id": "n28z",
                    "icon": "caret-right",
                    "name": "Folded",
                    "style": {"color": "$color-text-muted", "size": 11}
+                  },
+                  {
+                   "id": "n290",
+                   "children": [
+                    {"id": "n291", "component": "MacSpinner", "name": "Hidden child", "props": {"size": "small"}}
+                   ],
+                   "name": "Mark",
+                   "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                   }
                  ],
                  "fills": "trailing",
-                 "name": "Rolled up",
-                 "style": {"align": "center", "gap": 6, "layout": "row"}
+                 "style": {"align": "center", "gap": 4, "layout": "row"}
                 }
                ],
                "component": "MacRow",
@@ -5134,28 +5264,43 @@
            "children": [
             {
              "id": "n1dk",
+             "name": "Head This Mac",
              "children": [
               {
-               "id": "n1dl",
+               "id": "n29l",
                "name": "Name",
                "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
                "text": "This Mac"
               },
-              {"id": "n1dm", "name": "Spacer", "style": {"grow": 1, "height": 1}},
-              {"id": "n1dn", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted", "size": 13}}
+              {"id": "n29m", "name": "Spacer", "style": {"grow": 1, "height": 1}},
+              {
+               "id": "n29n",
+               "children": [
+                {"id": "n29o", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted", "size": 13}}
+               ],
+               "name": "New",
+               "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+              },
+              {
+               "id": "n29p",
+               "children": [],
+               "name": "Mark",
+               "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+              }
              ],
-             "name": "Head This Mac",
-             "style": {"align": "center", "gap": 6, "height": 18, "layout": "row", "margin": [6, 10, 4, 10]}
+             "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [6, 10, 4, 10]}
             },
             {
              "id": "n1do",
              "children": [
               {
                "id": "n1dp",
-               "component": "MacSpinner",
+               "name": "Mark",
+               "children": [
+                {"id": "n28f", "component": "MacSpinner", "name": "Running", "props": {"size": "small"}}
+               ],
                "fills": "trailing",
-               "name": "Running",
-               "props": {"size": "small"}
+               "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
               }
              ],
              "component": "MacRow",
@@ -5167,10 +5312,12 @@
              "children": [
               {
                "id": "n1dr",
-               "component": "MacBadge",
+               "name": "Mark",
+               "children": [
+                {"id": "n28g", "component": "MacBadge", "name": "Asks", "props": {"label": "?", "variant": "warn"}}
+               ],
                "fills": "trailing",
-               "name": "Asks",
-               "props": {"label": "?", "variant": "warn"}
+               "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
               }
              ],
              "component": "MacRow",
@@ -5180,52 +5327,80 @@
             {"id": "n1ds", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
             {
              "id": "n1dt",
+             "name": "Head ranger",
              "children": [
               {
-               "id": "n1du",
+               "id": "n29q",
                "name": "Name",
                "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
                "text": "ranger · ssh"
               },
               {
-               "id": "n1dv",
+               "id": "n29r",
                "icon": "caret-right",
                "name": "Folded",
                "style": {"color": "$color-text-muted", "size": 10}
               },
-              {"id": "n1dw", "name": "Spacer", "style": {"grow": 1, "height": 1}},
+              {"id": "n29s", "name": "Spacer", "style": {"grow": 1, "height": 1}},
               {
-               "id": "n1dx",
-               "component": "MacBadge",
-               "name": "Hidden asks",
-               "props": {"label": "?", "variant": "warn"}
+               "id": "n29t",
+               "children": [
+                {"id": "n29u", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted", "size": 13}}
+               ],
+               "name": "New",
+               "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
               },
-              {"id": "n1dy", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted", "size": 13}}
+              {
+               "id": "n29v",
+               "children": [
+                {
+                 "id": "n29w",
+                 "component": "MacBadge",
+                 "name": "Hidden asks",
+                 "props": {"label": "?", "variant": "warn"}
+                }
+               ],
+               "name": "Mark",
+               "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+              }
              ],
-             "name": "Head ranger",
-             "style": {"align": "center", "gap": 6, "height": 18, "layout": "row", "margin": [14, 10, 4, 10]}
+             "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [14, 10, 4, 10]}
             },
             {
              "id": "n1dz",
+             "name": "Head studio",
              "children": [
               {
-               "id": "n1e0",
+               "id": "n29x",
                "name": "Name",
                "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
                "text": "studio"
               },
-              {"id": "n1e1", "name": "Spacer", "style": {"grow": 1, "height": 1}},
-              {"id": "n1e2", "icon": "warning", "name": "Trouble", "style": {"color": "$color-warn", "size": 12}},
+              {"id": "n29y", "name": "Spacer", "style": {"grow": 1, "height": 1}},
               {
-               "id": "n1e3",
+               "id": "n29z",
                "name": "Retry",
                "style": {"color": "$color-accent", "size": "$text-xs", "weight": 600},
                "text": "Retry"
               },
-              {"id": "n1e4", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted/40", "size": 13}}
+              {
+               "id": "n2a0",
+               "children": [
+                {"id": "n2a1", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted/40", "size": 13}}
+               ],
+               "name": "New",
+               "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+              },
+              {
+               "id": "n2a2",
+               "children": [
+                {"id": "n2a3", "icon": "warning", "name": "Trouble", "style": {"color": "$color-warn", "size": 12}}
+               ],
+               "name": "Mark",
+               "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+              }
              ],
-             "name": "Head studio",
-             "style": {"align": "center", "gap": 6, "height": 18, "layout": "row", "margin": [14, 10, 4, 10]}
+             "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [14, 10, 4, 10]}
             },
             {
              "id": "n1e5",

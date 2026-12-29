@@ -27,6 +27,10 @@ A session has one status at a time, and both apps mark it the same way:
   does.
 - A row is the title and at most one mark, from the table above. A
   finished turn leaves no mark on the Mac, in the sidebar or the top tabs.
+- Marks sit in one 18-point column at the sidebar's right edge, centred in
+  it, so spinners and badges line up from row to row. A server's header
+  puts its folded rows' mark, or its trouble, in the same column, with **+**
+  just before it; a folded family's caret also sits just before it.
 - A fork, or a session another session started, sits under its parent on a
   rail. A folded family shows its most urgent hidden mark on the parent's
   row.

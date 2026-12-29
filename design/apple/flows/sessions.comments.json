@@ -1,25 +1,6 @@
 {
  "comments": [
   {
-   "id": "cxtpe",
-   "on": "n1s",
-   "board": "n16",
-   "at": [219, 18],
-   "thread": [
-    {
-     "by": "person",
-     "at": "2026-12-29T06:44:59Z",
-     "text": "remove the turn finished status indicators. it's more noisy than helpful"
-    },
-    {
-     "by": "Kit",
-     "at": "2026-12-29T06:45:38Z",
-     "text": "Removed the accent dot from every Mac row and top tab (Mac 1, 3 and 4), and the Mac 1 text now says a finished turn leaves no mark. The spec lists it as a change from the shipped Mac. I left the iPhone's green check alone because it also drives the list's order (unseen replies sort above working sessions). Say if that should go too."
-    }
-   ],
-   "addressed": true
-  },
-  {
    "id": "cucdd",
    "on": "n1g",
    "board": "n16",
@@ -29,7 +10,58 @@
      "by": "person",
      "at": "2026-12-29T06:45:36Z",
      "text": "do a better job of keeping the badges/spinners vertically aligned"
+    },
+    {
+     "by": "Kit",
+     "at": "2026-12-29T06:48:53Z",
+     "text": "Every mark now sits in one 18-pt column at the sidebar's right edge, centred, on all the Mac boards: spinners and ? badges in rows, a folded family's spinner (its caret moves before the column), and the server headers' hidden ? and warning (+ moves just before it). The spec records the column."
     }
+   ],
+   "addressed": true
+  },
+  {
+   "id": "c94vf",
+   "on": "n1n",
+   "board": "n16",
+   "at": [1, 16],
+   "thread": [
+    {"by": "person", "at": "2026-12-29T06:46:34Z", "text": "main no longer has this nested railing. remove it"}
+   ]
+  },
+  {
+   "id": "c6k9a",
+   "on": "n72",
+   "board": "n16",
+   "at": [4, 10],
+   "thread": [
+    {"by": "person", "at": "2026-12-29T06:47:17Z", "text": "the plus button shouldn't show in this state"},
+    {"by": "person", "at": "2026-12-29T06:47:28Z", "text": "it should be replaced by the retry button"}
+   ],
+   "was": [909, 480]
+  },
+  {
+   "id": "cxnu9",
+   "on": "n70",
+   "board": "n16",
+   "at": [10, 8],
+   "thread": [{"by": "person", "at": "2026-12-29T06:47:40Z", "text": "move this next to the server name"}],
+   "was": [859, 479]
+  },
+  {
+   "id": "csvee",
+   "on": "n6s",
+   "board": "n16",
+   "at": [59, 9],
+   "thread": [{"by": "person", "at": "2026-12-29T06:47:51Z", "text": "remoev the ssh"}],
+   "was": [765, 442]
+  },
+  {
+   "id": "cyez4",
+   "on": "n1i2",
+   "board": "n16",
+   "at": [13, 3],
+   "thread": [
+    {"by": "person", "at": "2026-12-29T06:48:42Z", "text": "where's a screen showing the horizontal tabs layout?"}
    ]
   }
  ]
