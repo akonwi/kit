@@ -29,8 +29,33 @@
      "by": "person",
      "at": "2026-12-29T15:18:37Z",
      "text": "The overflow count no longer needs to be shown. The overflow shadow is sufficient as a visual indicator."
+    },
+    {
+     "by": "Kit",
+     "at": "2026-12-29T15:23:00Z",
+     "text": "Removed the count. The edge fade alone shows where more tabs are available, and the tab group now uses the freed space."
     }
-   ]
+   ],
+   "addressed": true
+  },
+  {
+   "id": "cpwhn",
+   "on": "n1ff",
+   "board": "n1c2",
+   "at": [526, 5],
+   "thread": [
+    {
+     "by": "person",
+     "at": "2026-12-29T15:20:36Z",
+     "text": "Could the toolbar in the Mica components we used here, or Or at least we do some derivation of it, because I want this to look like a cohesive group of tabs, so that the sliding animation as the active one changes is still in play."
+    },
+    {
+     "by": "Kit",
+     "at": "2026-12-29T15:23:11Z",
+     "text": "The strip now uses Mica’s MacToolbarTabs and MacToolbarTab directly, with space for session marks and the close button. Mac 4 shows the same group before and after switching tabs. The spec calls for one sliding selection capsule, with an instant change under Reduce Motion."
+    }
+   ],
+   "addressed": true
   }
  ]
 }

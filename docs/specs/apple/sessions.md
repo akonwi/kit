@@ -124,12 +124,15 @@ A session has one status at a time, and both apps mark it the same way:
   window's full height, with a hairline and a shadow at its edge. It goes
   when the pointer leaves it.
 - The placement switch at the sidebar's foot, or Session ▸ Session Tabs ▸
-  On Top, puts session tabs on top instead. Top tabs are 220 points wide
-  and start with the same marks. The selected tab is a raised capsule in
-  the tiles' surface colour with a close button. A waiting tab's title stays
-  at full strength, and other titles are muted. A hairline divides
-  two tabs unless one is selected. Tabs that don't fit fade out under a
-  count ("+2") that lists them, then **+** and the placement switch.
+  On Top, puts session tabs in one glass `MacToolbarTabs` group. Each
+  `MacToolbarTab` is 220 points wide, with room for a leading status mark
+  and a close button on the selected tab. No dividers separate the tabs.
+- One selection capsule slides between tabs. Titles and marks stay in
+  place. With Reduce Motion, the selection changes immediately.
+- Scroll horizontally to reach more tabs. Fade only the edges with tabs
+  beyond them. Keep **+** and the placement switch outside the scroll area.
+  Selecting a tab, including by keyboard or VoiceOver, brings it fully
+  into view, clear of the fade.
 - Top tabs are only the open sessions. The launcher still lists every one.
 
 ### Keyboard
@@ -233,6 +236,7 @@ A session has one status at a time, and both apps mark it the same way:
 - **Finished turns.** Both shipped apps mark unseen finished turns with a
   green check. This design removes the check on both platforms. On iPhone,
   unseen changes still affect title weight and list order.
+- **Mac top tabs.** The edge fade replaces the overflow count and its menu.
 - **Mac rename.** The title becomes editable in place instead of opening
   a sheet. The iPhone keeps its rename sheet.
 - **Mac launcher row.** The shipped sidebar puts New session rows after

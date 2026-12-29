@@ -447,49 +447,22 @@
   },
   "TopTab": {
    "name": "TopTab",
-   "props": {"label": "Document the OKLCH helper", "mark": "none", "state": "rest"},
-   "choices": {"mark": ["none", "working", "asking"], "state": ["rest", "hover", "selected"]},
+   "props": {"label": "Document the OKLCH helper", "mark": "none", "selected": "no"},
+   "choices": {"mark": ["none", "working", "asking"], "selected": ["no", "yes"]},
    "children": [
-    {"component": "SessionMark", "name": "Mark", "props": {"mark": "{mark}"}},
     {
-     "name": "Label",
-     "slot": "label",
-     "style": {"color": "$color-text-muted", "grow": 1, "shrink": 1, "size": "$text-xs", "truncate": "end"},
-     "text": "Document the OKLCH helper"
+     "component": "MacToolbarTab",
+     "name": "Tab",
+     "parts": {"Label": {"shrink": 1, "size": "$text-sm", "truncate": "end"}},
+     "props": {"label": "{label}", "selected": "{selected}"},
+     "style": {"justify": "start", "padding": [0, 28, 0, 30], "width": 220}
     },
-    {
-     "children": [
-      {"icon": "x", "name": "X", "style": {"color": "$color-text-muted", "size": 12}}
-     ],
-     "name": "Close",
-     "style": {
-      "align": "center",
-      "height": 18,
-      "justify": "center",
-      "layout": "row",
-      "radius": "$radius-full",
-      "width": 18
-     }
-    }
+    {"component": "SessionMark", "name": "Mark", "props": {"mark": "{mark}"}, "style": {"pin": {"left": 8, "top": 5}}},
+    {"icon": "x", "name": "Close", "style": {"color": "$color-text-muted", "pin": {"right": 10, "top": 8}, "size": 12}}
    ],
-   "style": {
-    "align": "center",
-    "gap": 6,
-    "height": 32,
-    "layout": "row",
-    "padding": [0, 10],
-    "radius": "$radius-full",
-    "width": 220
-   },
+   "style": {"align": "center", "height": 28, "layout": "row", "width": 220},
    "variants": [
-    {"parts": {"Close": {"hidden": true}}, "when": {"state": "rest"}},
-    {"parts": {"Label": {"color": "$color-text"}}, "when": {"mark": "asking"}},
-    {"style": {"fill": "$color-text/4"}, "when": {"state": "hover"}},
-    {
-     "parts": {"Label": {"color": "$color-text", "weight": 500}},
-     "style": {"fill": "$color-surface", "shadow": {"blur": 4, "color": "#00000015", "x": 0, "y": 1}},
-     "when": {"state": "selected"}
-    }
+    {"parts": {"Close": {"hidden": true}, "Tab": {"padding": [0, 10, 0, 30]}}, "when": {"selected": "no"}}
    ]
   },
   "SessionMark": {
@@ -4461,7 +4434,7 @@
        "id": "n1c6",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "⌘S hides the sidebar; the toggle and + stay after the traffic lights. While it's hidden, a dot on the toggle says a session is waiting on you, and resting on the toggle peeks the sidebar over the tiles, full height and edged with a shadow, until the pointer leaves it. The placement switch at the sidebar's foot puts the session tabs on top instead: 220-point tabs with the same marks at their start, the selected one raised on the tiles' surface with its close button, and a count for the tabs that don't fit. The top tabs are only the open sessions; the launcher still lists every one."
+       "text": "⌘S hides the sidebar. The toggle and + stay after the traffic lights. A dot on the toggle means a session is waiting on you. Hover to peek at the full sidebar until the pointer leaves. The placement switch moves open sessions into one glass toolbar group. A single selection capsule slides between tabs, or moves instantly with Reduce Motion. A faded edge means there are more tabs in that direction. Scroll horizontally to reach them. Selecting a tab brings it fully into view. The launcher still lists every session."
       }
      ],
      "name": "Heading",
@@ -4909,6 +4882,8 @@
       },
       {
        "id": "n1eo",
+       "name": "One server",
+       "style": {"gap": 12, "layout": "column"},
        "children": [
         {
          "id": "n1ep",
@@ -4932,68 +4907,55 @@
               {
                "id": "n1ff",
                "name": "Top bar",
+               "style": {
+                "align": "center",
+                "gap": 6,
+                "height": 52,
+                "layout": "row",
+                "padding": [0, 10, 0, 90],
+                "width": "full"
+               },
                "children": [
                 {
                  "id": "njh",
+                 "name": "Session tabs",
                  "children": [
                   {
-                   "id": "nji",
-                   "component": "TopTab",
-                   "name": "Tab 1",
-                   "props": {"label": "Document the OKLCH helper", "mark": "working", "state": "selected"}
-                  },
-                  {"id": "njw", "name": "Divider", "style": {"height": 16, "width": 9}},
-                  {
-                   "id": "njx",
-                   "component": "TopTab",
-                   "name": "Tab 2",
-                   "props": {"label": "Pick a refresh focus", "mark": "asking"}
-                  },
-                  {
-                   "id": "njz",
+                   "id": "n2w",
                    "children": [
-                    {"id": "nmf", "name": "Line", "style": {"fill": "$color-border", "height": 16, "width": 1}}
+                    {
+                     "id": "n2x",
+                     "component": "TopTab",
+                     "name": "Tab 1",
+                     "props": {"label": "Document the OKLCH helper", "mark": "working", "selected": "yes"}
+                    },
+                    {
+                     "id": "n2z",
+                     "component": "TopTab",
+                     "name": "Tab 2",
+                     "props": {"label": "Pick a refresh focus", "mark": "asking"}
+                    },
+                    {
+                     "id": "n30",
+                     "component": "TopTab",
+                     "name": "Tab 3",
+                     "props": {"label": "Session replica walkthrough"}
+                    }
                    ],
-                   "name": "Divider",
-                   "style": {"height": 16, "justify": "center", "layout": "row", "width": 9}
-                  },
-                  {
-                   "id": "nmg",
-                   "component": "TopTab",
-                   "name": "Tab 3",
-                   "props": {"label": "Session replica walkthrough"}
+                   "name": "Overflow fade",
+                   "style": {
+                    "clip": true,
+                    "fade": {"right": 60},
+                    "gap": 2,
+                    "grow": 1,
+                    "layout": "row",
+                    "min_width": 0,
+                    "shrink": 1
+                   }
                   }
                  ],
-                 "name": "Tabs",
-                 "style": {
-                  "align": "center",
-                  "clip": true,
-                  "fade": {"right": 96},
-                  "grow": 1,
-                  "layout": "row",
-                  "min_width": 0,
-                  "shrink": 1
-                 }
-                },
-                {
-                 "id": "nn2",
-                 "children": [
-                  {
-                   "id": "nov",
-                   "name": "Count",
-                   "style": {"color": "$color-text-muted", "font": "$font-mono", "size": "$text-2xs"},
-                   "text": "+2"
-                  }
-                 ],
-                 "name": "Overflow",
-                 "style": {
-                  "align": "center",
-                  "height": 28,
-                  "layout": "row",
-                  "padding": [0, 10],
-                  "radius": "$radius-full",
-                  "fill": "$color-text/5"
-                 }
+                 "component": "MacToolbarTabs",
+                 "style": {"grow": 1, "height": 36, "min_width": 0, "shrink": 1}
                 },
                 {"id": "now", "component": "ChromeButton", "name": "New tab", "props": {"glyph": "plus"}},
                 {
@@ -5003,15 +4965,7 @@
                  "props": {"placement": "top"},
                  "style": {"margin": [0, 0, 0, 6]}
                 }
-               ],
-               "style": {
-                "align": "center",
-                "gap": 6,
-                "height": 52,
-                "layout": "row",
-                "padding": [0, 10, 0, 90],
-                "width": "full"
-               }
+               ]
               },
               {
                "id": "n1hb",
@@ -5121,10 +5075,74 @@
          "component": "MacWindow",
          "name": "Window",
          "style": {"fill": "$mac-window", "height": 620, "width": 840}
+        },
+        {
+         "id": "n33",
+         "name": "Next tab",
+         "style": {"color": "$color-text-muted", "font": "$font-mono", "margin": [16, 0, 0, 0], "size": 12},
+         "text": "4 · Switch tabs · the selection slides to the next title"
+        },
+        {
+         "id": "n6q",
+         "children": [
+          {"id": "nji", "component": "MacTrafficLights", "style": {"width": 64}},
+          {
+           "id": "njw",
+           "children": [
+            {
+             "id": "njx",
+             "children": [
+              {
+               "id": "njz",
+               "component": "TopTab",
+               "name": "Tab 1",
+               "props": {"label": "Document the OKLCH helper", "mark": "working"}
+              },
+              {
+               "id": "nmf",
+               "component": "TopTab",
+               "name": "Tab 2",
+               "props": {"label": "Pick a refresh focus", "mark": "asking", "selected": "yes"}
+              },
+              {"id": "nmg", "component": "TopTab", "name": "Tab 3", "props": {"label": "Session replica walkthrough"}}
+             ],
+             "name": "Overflow fade",
+             "style": {
+              "clip": true,
+              "fade": {"right": 60},
+              "gap": 2,
+              "grow": 1,
+              "layout": "row",
+              "min_width": 0,
+              "shrink": 1
+             }
+            }
+           ],
+           "component": "MacToolbarTabs",
+           "name": "Session tabs",
+           "style": {"grow": 1, "height": 36, "min_width": 0, "shrink": 1}
+          },
+          {"id": "nn2", "component": "ChromeButton", "props": {"glyph": "plus"}},
+          {
+           "id": "nov",
+           "component": "PlacementToggle",
+           "props": {"placement": "top"},
+           "style": {"margin": [0, 0, 0, 6]}
+          }
+         ],
+         "name": "After switching",
+         "style": {
+          "align": "center",
+          "fill": "$mac-window",
+          "gap": 6,
+          "height": 52,
+          "layout": "row",
+          "padding": [0, 10, 0, 20],
+          "radius": 16,
+          "width": 840
+         }
         }
-       ],
-       "name": "One server",
-       "style": {"gap": 12, "layout": "column"}
+       ]
       }
      ]
     }
