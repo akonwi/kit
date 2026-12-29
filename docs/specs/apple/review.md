@@ -23,6 +23,11 @@ There are two kinds of comment
 Both kinds are drafts. They wait for the next message and go with it,
 whether or not anything is typed. Nothing reaches the agent until you send.
 
+Files and Diff share one `CommentBox` on Mac and iPhone. While writing
+or editing, the field, mic and actions sit on one glass surface with the
+[transcript composer’s](composer.md) corners, padding, shadow and opaque
+fallback. Keep the accent on the selected lines. Saved notes stay opaque.
+
 ## Mac
 
 ### Comment on lines (Mac 1)

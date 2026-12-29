@@ -110,6 +110,7 @@
    "props": {"action": "Comment", "state": "typing", "text": "Add a comment…"},
    "choices": {"state": ["empty", "typing"]},
    "children": [
+    {"name": "Heading", "slot": "heading", "children": [], "style": {"layout": "column", "hidden": true}},
     {
      "children": [
       {
@@ -134,17 +135,19 @@
       }
      ],
      "name": "Actions",
-     "style": {"align": "center", "gap": 8, "layout": "row", "width": "full"}
+     "style": {"align": "center", "gap": 8, "layout": "row", "width": "full"},
+     "slot": "actions"
     }
    ],
    "style": {
-    "border": {"color": "$color-accent/60", "width": 1},
+    "align": "stretch",
     "continuous": true,
-    "fill": "$color-surface-raised",
-    "gap": 10,
+    "gap": 12,
+    "glass": {},
     "layout": "column",
-    "padding": [10, 12],
-    "radius": "$radius-md",
+    "padding": [14, 10, 10, 14],
+    "radius": "$mac-menu-radius",
+    "shadow": {"blur": 24, "color": "#0000001A", "x": 0, "y": 8},
     "width": "full"
    },
    "variants": [
@@ -1525,66 +1528,44 @@
                "children": [
                 {
                  "id": "n2tj",
+                 "name": "Box",
                  "children": [
                   {
-                   "id": "n2tk",
-                   "name": "Title",
-                   "style": {"color": "$color-text-muted", "size": 13},
-                   "text": "Comment on lines 29–30"
-                  },
-                  {
-                   "id": "n2tl",
+                   "id": "n17",
+                   "name": "Comment editor",
+                   "component": "CommentBox",
+                   "props": {"text": "Say it clamps out-of-gamut values per channel."},
+                   "parts": {
+                    "Heading": {"hidden": false},
+                    "Text": {"size": 16, "line_height": 21},
+                    "Mic": {"size": 18}
+                   },
                    "children": [
                     {
-                     "id": "n2tm",
-                     "name": "Text",
-                     "style": {
-                      "color": "$color-text",
-                      "grow": 1,
-                      "line_height": 21,
-                      "shrink": 1,
-                      "size": 16,
-                      "wrap": true
-                     },
-                     "text": "Say it clamps out-of-gamut values per channel."
+                     "id": "n18",
+                     "name": "Title",
+                     "style": {"color": "$color-text-muted", "size": 13},
+                     "text": "Comment on lines 29–30",
+                     "fills": "heading"
                     },
-                    {"id": "n2tn", "icon": "mic", "name": "Mic", "style": {"color": "$color-text-muted", "size": 18}}
-                   ],
-                   "name": "Field",
-                   "style": {
-                    "align": "center",
-                    "border": {"color": "$color-accent", "width": 1},
-                    "continuous": true,
-                    "fill": "$color-surface-raised",
-                    "gap": 8,
-                    "layout": "row",
-                    "padding": [10, 10, 10, 12],
-                    "radius": "$radius-lg",
-                    "width": "full"
-                   }
-                  },
-                  {
-                   "id": "n2to",
-                   "children": [
-                    {"id": "n2tp", "name": "Spacer", "style": {"grow": 1, "height": 1}},
+                    {"id": "n19", "name": "Spacer", "style": {"grow": 1, "height": 1}, "fills": "actions"},
                     {
-                     "id": "n2tq",
+                     "id": "n1a",
                      "component": "IOSPill",
                      "name": "Cancel",
-                     "props": {"label": "Cancel", "size": "small"}
+                     "props": {"label": "Cancel", "size": "small"},
+                     "fills": "actions"
                     },
                     {
-                     "id": "n2tr",
+                     "id": "n1b",
                      "component": "IOSPill",
                      "name": "Comment",
-                     "props": {"label": "Comment", "size": "small", "variant": "primary"}
+                     "props": {"label": "Comment", "size": "small", "variant": "primary"},
+                     "fills": "actions"
                     }
-                   ],
-                   "name": "Actions",
-                   "style": {"align": "center", "gap": 8, "layout": "row", "width": "full"}
+                   ]
                   }
                  ],
-                 "name": "Box",
                  "style": {"gap": 8, "layout": "column", "padding": [10, 12], "width": "full"}
                 }
                ]

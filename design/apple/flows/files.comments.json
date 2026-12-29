@@ -1,21 +1,21 @@
 {
  "comments": [
   {
-   "id": "casfq",
-   "on": "n1ii",
-   "board": "n1fq",
-   "part": [0],
-   "at": [25, 12],
+   "id": "cj78w",
+   "on": "n1rr",
+   "board": "n1qq",
+   "part": [0, 0],
+   "at": [376, 20],
    "thread": [
     {
      "by": "person",
-     "at": "2026-12-29T22:18:30Z",
-     "text": "the gutter action button can be removed. it's enough to just drag across lines in the gutter"
+     "at": "2026-12-29T22:22:12Z",
+     "text": "i want the comment box to be consistent with the composer in the transcript. that's a glass surface so let's make this one too"
     },
     {
      "by": "Kit",
-     "at": "2026-12-29T22:19:32Z",
-     "text": "Removed the + from Files and Diff. Line numbers stay visible. Click a number for one line or drag across numbers to select a range."
+     "at": "2026-12-29T22:23:33Z",
+     "text": "The shared line-comment editor in Files and Diff now uses the transcript composer’s glass, corners, padding and shadow on Mac and iPhone. Saved notes stay opaque."
     }
    ],
    "addressed": true
