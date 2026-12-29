@@ -1,16 +1,21 @@
 {
  "comments": [
   {
-   "id": "cpx3s",
-   "on": "n26o",
+   "id": "c6e8p",
+   "on": "n26t",
    "board": "n1w8",
-   "at": [242, 6],
+   "part": [1],
+   "at": [170, 19],
    "thread": [
-    {"by": "person", "at": "2026-12-28T23:37:18Z", "text": "this should be a toast pill"},
+    {
+     "by": "person",
+     "at": "2026-12-29T00:18:46Z",
+     "text": "this message can be shortened to \"Reconnecting in {x} seconds\""
+    },
     {
      "by": "Kit",
-     "at": "2026-12-28T23:38:01Z",
-     "text": "Done: it's Mica's IOSToast now, warn tone with the retry glyph and Retry now as its action, centred above the composer. Same on the Files phone. The board text and docs/specs/apple/workspace.md say toast too."
+     "at": "2026-12-29T00:19:10Z",
+     "text": "Done on both phones: \"Reconnecting in 8 seconds\". The spec says it counts down to the next try and reads \"Reconnecting…\" while a try is under way."
     }
    ],
    "addressed": true

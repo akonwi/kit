@@ -6792,7 +6792,7 @@
               "action": "Retry now",
               "glyph": "arrow-clockwise",
               "lead": "glyph",
-              "message": "Reconnecting to This Mac…",
+              "message": "Reconnecting in 8 seconds",
               "tone": "warn"
              }
             }
@@ -7014,7 +7014,7 @@
               "action": "Retry now",
               "glyph": "arrow-clockwise",
               "lead": "glyph",
-              "message": "Reconnecting to This Mac…",
+              "message": "Reconnecting in 8 seconds",
               "tone": "warn"
              }
             }
