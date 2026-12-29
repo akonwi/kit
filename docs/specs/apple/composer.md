@@ -71,15 +71,17 @@ The rules on both apps:
 
 ### Model, commands and shell (Mac 2)
 
-- The pill names the session's model and thinking level. Clicking it opens
-  one menu: the models, each with its provider and context size, the
-  current one checked; then the model's thinking levels. Picking either
-  applies it and closes the menu. A model without thinking levels shows
-  only its name, and the menu only the models.
-- Opening the menu re-reads the server's catalog, so newly offered models
-  appear.
-- While a turn runs, the models are dimmed with "Model can change when the
-  turn ends". The thinking level can still change.
+- The pill names the session's model and thinking level. Clicking the
+  model opens the command palette on its model list, the one `/model`
+  opens: searchable by name, id or provider, each row with its context
+  size and its provider, the current one marked and selected. Clicking the
+  level opens the palette on the model's thinking levels, as `/thinking`
+  does. Return or a click applies the choice and closes the palette; Esc
+  closes it unchanged. A model without thinking levels shows only its name.
+- Opening the model list re-reads the server's catalog, so newly offered
+  models appear.
+- While a turn runs, the model list is dimmed with "Model can change when
+  the turn ends". The thinking level can still change.
 - `/` in an empty composer opens the command palette, with the session's
   prompt commands and plugin commands as well as the app's. A command that
   takes arguments takes them after its name in the palette's field; each
@@ -189,8 +191,9 @@ The rules on both apps:
   attachments come only by drop or paste. The design adds + with Attach
   Files… and the mention, command and shell entries, each showing its key.
 - **Mac model pill.** The shipped chip is split in two halves, each with
-  its own popover. The design has one pill and one menu with the models
-  and the thinking levels.
+  its own popover list. The design keeps the two targets but opens the
+  command palette's model and thinking lists, so the palette is the one
+  way to change either, however many models there are.
 - **Mac ⌘.** The shipped app stops a turn only with the Stop button. The
   design adds ⌘. while the session's tile is focused.
 - **Mac attachments row.** The shipped composer shows uploads in a separate

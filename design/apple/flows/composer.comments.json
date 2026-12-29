@@ -1,22 +1,23 @@
 {
  "comments": [
   {
-   "id": "cni2k",
-   "on": "n43r",
-   "board": "n42j",
-   "at": [277, 9],
+   "id": "ckjev",
+   "on": "n448",
+   "board": "n43y",
+   "at": [86, 9],
    "thread": [
     {
      "by": "person",
-     "at": "2026-12-29T03:40:45Z",
-     "text": "show this list so the most recent are at the bottom and it starts with the newest focused at the bottom, so it's natural to go up through the past messages"
+     "at": "2026-12-29T03:42:34Z",
+     "text": "the model options is usually a large list. this won't be a good UX for that. i think this button should  just trigger the palette/picker UX so there's one consistent way to change model and thinking"
     },
     {
      "by": "Kit",
-     "at": "2026-12-29T03:41:11Z",
-     "text": "Done: oldest at the top, newest at the bottom next to the composer and selected first; ↑ walks back through older ones (loading more past the top), ↓ comes back. The hint now leads with “↑ for older”. This matches what the shipped Mac already does, so it's in the spec as behaviour, not a change."
+     "at": "2026-12-29T03:44:32Z",
+     "text": "Done: the pill keeps the model and the level as two targets, but each now opens the command palette on the same list /model or /thinking opens: searchable by name, id or provider, with context size and provider on each row, the current one marked. No separate menu any more. While a turn runs the model list is dimmed; thinking can still change. The spec lists it as a change from the shipped popovers."
     }
    ],
+   "was": [192, 475],
    "addressed": true
   }
  ]

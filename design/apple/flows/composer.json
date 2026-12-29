@@ -842,7 +842,7 @@
        "id": "n442",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "The pill under the text is the session's model and thinking level; one menu changes either. The model is fixed while a turn runs and says so; thinking can still change. / in an empty composer opens the command palette, where a prompt or plugin command takes its arguments after its name. ! at the start of an empty composer makes the draft a shell command that runs in the session's folder; !! runs it without the agent seeing the output. Esc, or deleting back past the start, makes it a message again."
+       "text": "The pill under the text is the session's model and thinking level. Clicking the model opens the command palette on its model list, and clicking the level opens it on the thinking levels: the same lists /model and /thinking open, searched the same way. While a turn runs, the model list is dimmed; thinking can still change. / in an empty composer opens the command palette, where a prompt or plugin command takes its arguments after its name. ! at the start of an empty composer makes the draft a shell command that runs in the session's folder; !! runs it without the agent seeing the output. Esc, or deleting back past the start, makes it a message again."
       }
      ],
      "name": "Heading",
@@ -870,53 +870,113 @@
         },
         {
          "id": "n447",
+         "name": "Palette",
          "children": [
-          {"id": "n448", "component": "MacMenuTitle", "name": "Model", "props": {"label": "Model"}},
           {
-           "id": "n449",
+           "id": "n18",
+           "children": [
+            {"id": "n19", "icon": "magnifying-glass", "name": "G", "style": {"color": "$color-text-muted", "size": 14}},
+            {
+             "id": "n1a",
+             "name": "Query",
+             "style": {"color": "$color-text-muted", "size": "$text-md"},
+             "text": "Search models…"
+            }
+           ],
+           "name": "Search",
+           "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
+          },
+          {"id": "n1b", "component": "MacMenuRule", "name": "Rule"},
+          {"id": "n1c", "component": "MacMenuTitle", "name": "Title", "props": {"label": "Model"}},
+          {
+           "id": "n1d",
            "component": "MacMenuItem",
            "name": "M1",
-           "props": {"keyed": "yes", "label": "GPT-6 Luna", "lead": "check", "shortcut": "openai · 400K"}
-          },
-          {
-           "id": "n44a",
-           "component": "MacMenuItem",
-           "name": "M2",
            "props": {
+            "glyph": "sparkle",
             "keyed": "yes",
-            "label": "Claude Opus 5",
-            "lead": "space",
-            "shortcut": "anthropic · 1M",
+            "label": "GPT-6 Luna — 400K context",
+            "shortcut": "current",
             "state": "highlighted"
            }
           },
           {
-           "id": "n44b",
+           "id": "n1e",
            "component": "MacMenuItem",
-           "name": "M3",
-           "props": {"keyed": "yes", "label": "Gemini 3 Pro", "lead": "space", "shortcut": "google · 1M"}
+           "name": "M2",
+           "props": {"glyph": "sparkle", "keyed": "yes", "label": "GPT-6 Mini — 400K context", "shortcut": "openai"}
           },
           {
-           "id": "n44c",
+           "id": "n1f",
+           "component": "MacMenuItem",
+           "name": "M3",
+           "props": {
+            "glyph": "sparkle",
+            "keyed": "yes",
+            "label": "Claude Opus 5 — 1M context",
+            "shortcut": "anthropic"
+           }
+          },
+          {
+           "id": "n1g",
            "component": "MacMenuItem",
            "name": "M4",
-           "props": {"keyed": "yes", "label": "Kimi K3", "lead": "space", "shortcut": "opencode · 256K"}
+           "props": {
+            "glyph": "sparkle",
+            "keyed": "yes",
+            "label": "Claude Sonnet 5 — 1M context",
+            "shortcut": "anthropic"
+           }
           },
-          {"id": "n44d", "component": "MacMenuRule", "name": "Rule"},
-          {"id": "n44e", "component": "MacMenuTitle", "name": "Thinking", "props": {"label": "Thinking"}},
-          {"id": "n44f", "component": "MacMenuItem", "name": "T1", "props": {"label": "low", "lead": "space"}},
-          {"id": "n44g", "component": "MacMenuItem", "name": "T2", "props": {"label": "medium", "lead": "check"}},
-          {"id": "n44h", "component": "MacMenuItem", "name": "T3", "props": {"label": "high", "lead": "space"}}
+          {
+           "id": "n1h",
+           "component": "MacMenuItem",
+           "name": "M5",
+           "props": {"glyph": "sparkle", "keyed": "yes", "label": "Gemini 3 Pro — 1M context", "shortcut": "google"}
+          },
+          {
+           "id": "n1i",
+           "component": "MacMenuItem",
+           "name": "M6",
+           "props": {
+            "glyph": "sparkle",
+            "keyed": "yes",
+            "label": "Gemini 3 Flash — 1M context",
+            "shortcut": "google"
+           }
+          },
+          {
+           "id": "n1j",
+           "component": "MacMenuItem",
+           "name": "M7",
+           "props": {"glyph": "sparkle", "keyed": "yes", "label": "Kimi K3 — 256K context", "shortcut": "opencode"}
+          },
+          {
+           "id": "n1k",
+           "component": "MacMenuItem",
+           "name": "M8",
+           "props": {"glyph": "sparkle", "keyed": "yes", "label": "GLM 5 — 200K context", "shortcut": "opencode"}
+          },
+          {
+           "id": "n1l",
+           "component": "MacMenuItem",
+           "name": "M9",
+           "props": {
+            "glyph": "sparkle",
+            "keyed": "yes",
+            "label": "Qwen 4 Coder — 256K context",
+            "shortcut": "opencode"
+           }
+          }
          ],
          "component": "MacMenu",
          "fills": "overlay",
-         "name": "Model menu",
-         "style": {"pin": {"bottom": 104, "left": 66}, "width": 280}
+         "style": {"fade": {"bottom": 28}, "height": 300, "pin": {"left": 24, "right": 24, "top": 44}}
         }
        ],
        "component": "MacCell",
        "name": "Cell 1",
-       "props": {"caption": "The model pill · model and thinking"}
+       "props": {"caption": "The model name · the palette's model list"}
       },
       {
        "id": "n44i",
@@ -933,75 +993,53 @@
          "component": "Composer",
          "fills": "bottom",
          "name": "Composer",
-         "parts": {"Model picker": {"fill": "$color-text/12"}},
+         "parts": {"Model picker": {"fill": "$color-text/12"}, "Effort": {"color": "$color-text"}},
          "props": {"state": "running"}
         },
         {
          "id": "n44l",
+         "name": "Palette",
          "children": [
-          {"id": "n44m", "component": "MacMenuTitle", "name": "Model", "props": {"label": "Model"}},
           {
-           "id": "n44n",
-           "component": "MacMenuItem",
-           "name": "M1",
-           "props": {
-            "keyed": "yes",
-            "label": "GPT-6 Luna",
-            "lead": "check",
-            "shortcut": "openai · 400K",
-            "state": "disabled"
-           }
+           "id": "n1m",
+           "children": [
+            {"id": "n1n", "icon": "magnifying-glass", "name": "G", "style": {"color": "$color-text-muted", "size": 14}},
+            {
+             "id": "n1o",
+             "name": "Query",
+             "style": {"color": "$color-text-muted", "size": "$text-md"},
+             "text": "Search thinking levels…"
+            }
+           ],
+           "name": "Search",
+           "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
           },
+          {"id": "n1p", "component": "MacMenuRule", "name": "Rule"},
+          {"id": "n1q", "component": "MacMenuTitle", "name": "Title", "props": {"label": "Thinking · GPT-6 Luna"}},
+          {"id": "n1r", "component": "MacMenuItem", "name": "T1", "props": {"glyph": "lightbulb", "label": "minimal"}},
+          {"id": "n1s", "component": "MacMenuItem", "name": "T2", "props": {"glyph": "lightbulb", "label": "low"}},
           {
-           "id": "n44o",
-           "component": "MacMenuItem",
-           "name": "M2",
-           "props": {
-            "keyed": "yes",
-            "label": "Claude Opus 5",
-            "lead": "space",
-            "shortcut": "anthropic · 1M",
-            "state": "disabled"
-           }
-          },
-          {
-           "id": "n44p",
-           "component": "MacMenuItem",
-           "name": "M3",
-           "props": {
-            "keyed": "yes",
-            "label": "Gemini 3 Pro",
-            "lead": "space",
-            "shortcut": "google · 1M",
-            "state": "disabled"
-           }
-          },
-          {
-           "id": "n44q",
-           "name": "Locked",
-           "style": {"color": "$color-text-muted", "margin": [2, 14, 4, 14], "size": "$text-xs"},
-           "text": "Model can change when the turn ends"
-          },
-          {"id": "n44r", "component": "MacMenuRule", "name": "Rule"},
-          {"id": "n44s", "component": "MacMenuTitle", "name": "Thinking", "props": {"label": "Thinking"}},
-          {"id": "n44t", "component": "MacMenuItem", "name": "T1", "props": {"label": "low", "lead": "space"}},
-          {"id": "n44u", "component": "MacMenuItem", "name": "T2", "props": {"label": "medium", "lead": "check"}},
-          {
-           "id": "n44v",
+           "id": "n1t",
            "component": "MacMenuItem",
            "name": "T3",
-           "props": {"label": "high", "lead": "space", "state": "highlighted"}
-          }
+           "props": {"glyph": "lightbulb", "keyed": "yes", "label": "medium", "shortcut": "current"}
+          },
+          {
+           "id": "n1u",
+           "component": "MacMenuItem",
+           "name": "T4",
+           "props": {"glyph": "lightbulb", "label": "high", "state": "highlighted"}
+          },
+          {"id": "n1v", "component": "MacMenuItem", "name": "T5", "props": {"glyph": "lightbulb", "label": "xhigh"}}
          ],
          "component": "MacMenu",
          "fills": "overlay",
-         "name": "Model menu",
-         "style": {"pin": {"bottom": 104, "left": 66}, "width": 280}
+         "style": {"pin": {"left": 24, "right": 24, "top": 44}}
         }
        ],
        "component": "MacCell",
        "name": "Cell 2",
-       "props": {"caption": "While a turn runs · the model waits", "mark": "running"}
+       "props": {"caption": "The thinking level · its list, even mid-turn", "mark": "running"}
       },
       {
        "id": "n44w",
@@ -1085,7 +1123,7 @@
          "component": "MacMenu",
          "fills": "overlay",
          "name": "Palette",
-         "style": {"pin": {"left": 24, "right": 24, "top": 52}}
+         "style": {"pin": {"left": 24, "right": 24, "top": 44}}
         }
        ],
        "component": "MacCell",
