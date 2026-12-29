@@ -7,7 +7,8 @@ command to see what failed and come back to the same line.
 The Vellum page `Kit/apple/flows/transcript`, exported to
 [design/apple/flows/transcript.json](../../../design/apple/flows/transcript.json),
 uses the [Mica-forward design](../../adrs/0103-draw-the-apple-apps-with-mica-components.md).
-Each section names its boards.
+Each section names its boards. See [Markdown](markdown.md) for the type,
+spacing and rendering of prose, code, tables, figures and Mermaid diagrams.
 
 ## A turn (Mac 1, iPhone 1)
 

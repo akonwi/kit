@@ -51,9 +51,9 @@ Comments stay in the client you wrote them in until they're sent.
 
 A diagram that uses unsupported syntax, is malformed, or is too large shows its
 source with the reason it wasn't drawn, such as
-``Diagram not drawn: `classDiagram` diagrams aren't drawn yet``. While a
-response is streaming, a diagram shows its source until its closing fence
-arrives.
+``Diagram not drawn: `journey` diagrams aren't drawn yet``. While a
+reply is streaming, the Mac and iPhone apps show a placeholder until the
+closing fence arrives. The terminal shows the source in the meantime.
 
 ## Supported syntax
 

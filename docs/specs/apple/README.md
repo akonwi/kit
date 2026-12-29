@@ -15,3 +15,4 @@ follow is [ADR 0103](../../adrs/0103-draw-the-apple-apps-with-mica-components.md
 | Sessions: the sidebar and list, starting, renaming, forking and deleting | [sessions.md](sessions.md) |
 | Servers and pairing: adding a server, SSH, device access and recovery | [servers.md](servers.md) |
 | Transcript: reading replies, tool calls, message actions, participants and failures | [transcript.md](transcript.md) |
+| Markdown: typography, tables, callouts, code, figures and Mermaid | [markdown.md](markdown.md) |
