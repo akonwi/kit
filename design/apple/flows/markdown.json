@@ -160,7 +160,7 @@
   },
   "MarkdownFence": {
    "name": "MarkdownFence",
-   "props": {"title": "Code", "kind": "code"},
+   "props": {"title": "Code", "kind": "code", "copyState": "rest"},
    "children": [
     {
      "name": "Header",
@@ -195,7 +195,7 @@
        }
       },
       {
-       "name": "copy",
+       "name": "CopyAction",
        "children": [
         {"name": "copy", "icon": "copy", "style": {"size": 15, "color": "$color-text-muted"}}
        ],
@@ -217,12 +217,14 @@
    "variants": [
     {"when": {"kind": "code"}, "parts": {"Wrap": {"hidden": false}}},
     {"when": {"kind": "figure"}, "parts": {"Wrap": {"hidden": true}}},
-    {"when": {"kind": "fallback"}, "parts": {"Wrap": {"hidden": true}}}
+    {"when": {"kind": "fallback"}, "parts": {"Wrap": {"hidden": true}}},
+    {"when": {"copyState": "rest"}, "parts": {"CopyAction": {"opacity": 0}}},
+    {"when": {"copyState": "revealed"}, "parts": {"CopyAction": {"opacity": 1}}}
    ]
   },
   "MarkdownDiagram": {
    "name": "MarkdownDiagram",
-   "props": {},
+   "props": {"copyState": "rest"},
    "children": [
     {
      "name": "Tools",
@@ -269,7 +271,7 @@
        "style": {"layout": "row", "align": "center", "width": 44, "height": 44, "justify": "center"}
       },
       {
-       "name": "copy",
+       "name": "CopyAction",
        "children": [
         {"name": "copy", "icon": "copy", "style": {"size": 15, "color": "$color-text-muted"}}
        ],
@@ -281,7 +283,10 @@
     {"name": "Content", "children": [], "style": {"layout": "column", "align": "stretch"}, "slot": "children"}
    ],
    "style": {"layout": "column", "align": "stretch", "fill": "$color-text/4", "radius": 12},
-   "variants": []
+   "variants": [
+    {"when": {"copyState": "rest"}, "parts": {"CopyAction": {"opacity": 0}}},
+    {"when": {"copyState": "revealed"}, "parts": {"CopyAction": {"opacity": 1}}}
+   ]
   },
   "DiagramComment": {
    "name": "DiagramComment",
@@ -4018,8 +4023,8 @@
           },
           {
            "id": "naw",
-           "name": "Always show Copy. Take the origi",
-           "text": "Always show Copy. Take the original code without fences or visual breaks. Long-press for the same action on touch screens.",
+           "name": "Hover or focus to reveal Copy. L",
+           "text": "Hover or focus to reveal Copy. Long-press on touch. Copy takes the original code without fences or visual breaks.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
@@ -4171,7 +4176,7 @@
            "id": "nor",
            "name": "stat · Last hour",
            "component": "MarkdownFence",
-           "props": {"kind": "figure", "title": "Last hour"},
+           "props": {"kind": "figure", "title": "Last hour", "copyState": "revealed"},
            "children": [
             {
              "id": "nb5",
@@ -5228,8 +5233,8 @@
           },
           {
            "id": "npn",
-           "name": "26 pt values over 12 pt labels. ",
-           "text": "26 pt values over 12 pt labels. Four across, two by two, then a single column. Keep the endpoint visible on each sparkline.",
+           "name": "Hover or focus the card to revea",
+           "text": "Hover or focus the card to reveal Copy, as shown on the left. Values reflow from four columns to two, then one.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
@@ -6034,8 +6039,8 @@
           },
           {
            "id": "ntg",
-           "name": "Copy takes the original fence, i",
-           "text": "Copy takes the original fence, including its title and options. Long press offers the same action.",
+           "name": "Hover or focus to reveal Copy, o",
+           "text": "Hover or focus to reveal Copy, or long-press on touch. Copy includes the original fence, title and options.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
@@ -6919,8 +6924,8 @@
           },
           {
            "id": "nvm",
-           "name": "Fit restores the whole drawing i",
-           "text": "Fit restores the whole drawing inside the card. Annotate picks a part. Open shows the original direction. Copy takes source.",
+           "name": "Fit restores the drawing. Annota",
+           "text": "Fit restores the drawing. Annotate picks a part. Open restores source direction. Hover or focus for Copy, or long-press on touch.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
