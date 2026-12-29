@@ -28,16 +28,17 @@ A session has one status at a time, and both apps mark it the same way:
 - A row is the title and at most one mark, from the table above. A
   finished turn leaves no mark on the Mac, in the sidebar or the top tabs.
 - Marks sit in one 18-point column at the sidebar's right edge, centred in
-  it, so spinners and badges line up from row to row. A server's header
-  puts its folded rows' mark, or its trouble, in the same column, with **+**
+  it, so spinners and badges line up from row to row. A folded server's
+  header puts its rows' most urgent mark in the same column, with **+**
   just before it; a folded family's caret also sits just before it.
-- A fork, or a session another session started, sits under its parent on a
-  rail. A folded family shows its most urgent hidden mark on the parent's
-  row.
+- A fork, or a session another session started, is indented 12 points
+  under its parent, with no rail. A folded family shows its most urgent
+  hidden mark on the parent's row.
 - With one server the rows are a flat list. With more than one, rows group
-  under each server's name. The server's head has **+** to start a session
-  there and folds its rows; a server that can't be reached says so in its
-  head, with **Retry**.
+  under each server's name, without its kind of connection. The server's
+  head has **+** to start a session there and folds its rows. A server that
+  can't be reached shows a warning beside its name, and **Retry** takes the
+  place of **+**.
 - Dragging a row moves it and its family among its siblings. A drop line
   shows where it goes.
 - A row's context menu has **Rename…** and **Close Tab**, then **Delete…**
@@ -48,6 +49,8 @@ A session has one status at a time, and both apps mark it the same way:
 ### Starting a session (Mac 2)
 
 - ⌘T, or **+** beside the sidebar toggle, opens a New tab: the launcher.
+  Its sidebar row sits at the top of its server's group (at the top of the
+  list with one server), and moves to the server its menu picks.
 - The launcher lists one server's sessions: active ones first (working or
   waiting, with their status in words), then recent ones with their age. A
   temporary session says so after its title. A server menu beside **New
@@ -198,6 +201,9 @@ A session has one status at a time, and both apps mark it the same way:
 - **Mac finished marks.** The shipped Mac puts an accent dot on a row or
   tab whose turn finished while you were elsewhere. This design drops it as
   more noise than help; only working and waiting are marked.
+- **Mac launcher row.** The shipped sidebar puts New tab rows after every
+  server's group, belonging to none. This design puts one at the top of the
+  group of the server it lists.
 - **Look.** The boards restyle both apps in Mica-forward. The behaviour
   above is otherwise the shipped apps'.
 

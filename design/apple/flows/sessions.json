@@ -297,7 +297,7 @@
        "id": "n1a",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "The sidebar lists every session of every connected server, open or not; listing one never opens it. A row shows the title and at most one mark: a spinner while it works, a warning ? while it waits on you. A finished turn leaves no mark. A fork or a session another session started sits under it on a rail. A folded family shows its most urgent hidden mark. With more than one server the rows group under each server's name, with + for a new session there; a server's head folds its rows. Drag a row to reorder its family among its siblings."
+       "text": "The sidebar lists every session of every connected server, open or not; listing one never opens it. A row shows the title and at most one mark: a spinner while it works, a warning ? while it waits on you. A finished turn leaves no mark. A fork or a session another session started is indented under it. A folded family shows its most urgent hidden mark. With more than one server the rows group under each server's name, with + for a new session there; a server's head folds its rows, and one that can't be reached shows a warning by its name and Retry in place of +. Drag a row to reorder its family among its siblings."
       }
      ],
      "name": "Heading",
@@ -391,11 +391,10 @@
                "name": "Family",
                "style": {
                 "align": "stretch",
-                "border_left": {"color": "$mac-separator", "width": 1},
                 "gap": 1,
                 "layout": "column",
-                "margin": [0, 0, 0, 16],
-                "padding": [0, 0, 0, 4]
+                "margin": [0, 0, 0, 12],
+                "padding": [0, 0, 0, 0]
                }
               },
               {
@@ -749,7 +748,7 @@
                  "id": "n297",
                  "name": "Name",
                  "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
-                 "text": "ranger · ssh"
+                 "text": "ranger"
                 },
                 {
                  "id": "n298",
@@ -787,33 +786,18 @@
                "name": "Head studio",
                "children": [
                 {
-                 "id": "n29e",
+                 "id": "n2a4",
                  "name": "Name",
                  "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
                  "text": "studio"
                 },
-                {"id": "n29f", "name": "Spacer", "style": {"grow": 1, "height": 1}},
+                {"id": "n2a5", "icon": "warning", "name": "Trouble", "style": {"color": "$color-warn", "size": 12}},
+                {"id": "n2a6", "name": "Spacer", "style": {"grow": 1, "height": 1}},
                 {
-                 "id": "n29g",
+                 "id": "n2a7",
                  "name": "Retry",
                  "style": {"color": "$color-accent", "size": "$text-xs", "weight": 600},
                  "text": "Retry"
-                },
-                {
-                 "id": "n29h",
-                 "children": [
-                  {"id": "n29i", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted/40", "size": 13}}
-                 ],
-                 "name": "New",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-                },
-                {
-                 "id": "n29j",
-                 "children": [
-                  {"id": "n29k", "icon": "warning", "name": "Trouble", "style": {"color": "$color-warn", "size": 12}}
-                 ],
-                 "name": "Mark",
-                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
                 }
                ],
                "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [14, 10, 4, 10]}
@@ -1066,11 +1050,10 @@
                "name": "Family",
                "style": {
                 "align": "stretch",
-                "border_left": {"color": "$mac-separator", "width": 1},
                 "gap": 1,
                 "layout": "column",
-                "margin": [0, 0, 0, 16],
-                "padding": [0, 0, 0, 4],
+                "margin": [0, 0, 0, 12],
+                "padding": [0, 0, 0, 0],
                 "opacity": 0.4
                }
               },
@@ -1371,11 +1354,10 @@
                "name": "Family",
                "style": {
                 "align": "stretch",
-                "border_left": {"color": "$mac-separator", "width": 1},
                 "gap": 1,
                 "layout": "column",
-                "margin": [0, 0, 0, 16],
-                "padding": [0, 0, 0, 4]
+                "margin": [0, 0, 0, 12],
+                "padding": [0, 0, 0, 0]
                }
               },
               {
@@ -1656,7 +1638,7 @@
        "id": "n7i",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "⌘T or + opens a New tab: the launcher. It lists one server's sessions, active first and then recent, with a search over titles and folders; ↑↓ move the highlight and ↩ opens it in this tab. New session opens the form over the window: server, folder, an optional name, model and thinking, and whether the session is temporary. On this Mac the folder is chosen with Choose…; on another machine it's typed as a path there. Create opens the session in the tab that asked for it."
+       "text": "⌘T or + opens a New tab: the launcher. Its row sits at the top of its server's group in the sidebar. It lists that server's sessions, active first and then recent, with a search over titles and folders; ↑↓ move the highlight and ↩ opens it in this tab. New session opens the form over the window: server, folder, an optional name, model and thinking, and whether the session is temporary. On this Mac the folder is chosen with Choose…; on another machine it's typed as a path there. Create opens the session in the tab that asked for it."
       }
      ],
      "name": "Heading",
@@ -1684,6 +1666,17 @@
            "children": [
             {
              "id": "n7p",
+             "name": "Sidebar",
+             "style": {
+              "align": "stretch",
+              "continuous": true,
+              "gap": 1,
+              "layout": "column",
+              "margin": 8,
+              "padding": [52, 8, 8, 8],
+              "radius": "$radius-lg",
+              "width": 248
+             },
              "children": [
               {
                "id": "n7q",
@@ -1713,6 +1706,41 @@
                ],
                "name": "Sidebar actions",
                "style": {"gap": 2, "layout": "row", "pin": {"right": 8, "top": 0}}
+              },
+              {
+               "id": "n2aw",
+               "children": [
+                {
+                 "id": "n2ax",
+                 "name": "Name",
+                 "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
+                 "text": "This Mac"
+                },
+                {"id": "n2ay", "name": "Spacer", "style": {"grow": 1, "height": 1}},
+                {
+                 "id": "n2az",
+                 "children": [
+                  {"id": "n2b0", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted", "size": 13}}
+                 ],
+                 "name": "New",
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+                },
+                {
+                 "id": "n2b1",
+                 "children": [],
+                 "name": "Mark",
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+                }
+               ],
+               "name": "Head This Mac",
+               "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [6, 10, 4, 10]}
+              },
+              {
+               "id": "n82",
+               "component": "MacRow",
+               "name": "Launcher",
+               "props": {"label": "New tab", "state": "selected"},
+               "style": {"margin": [0, 0, 0, 0]}
               },
               {
                "id": "n7w",
@@ -1751,24 +1779,40 @@
               {"id": "n80", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
               {"id": "n81", "component": "MacRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
               {
-               "id": "n82",
-               "component": "MacRow",
-               "name": "Launcher",
-               "props": {"label": "New tab", "state": "selected"},
-               "style": {"margin": [10, 0, 0, 0]}
+               "id": "n2ac",
+               "children": [
+                {
+                 "id": "n2ad",
+                 "name": "Name",
+                 "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
+                 "text": "ranger"
+                },
+                {
+                 "id": "n2ae",
+                 "icon": "caret-right",
+                 "name": "Folded",
+                 "style": {"color": "$color-text-muted", "size": 10}
+                },
+                {"id": "n2af", "name": "Spacer", "style": {"grow": 1, "height": 1}},
+                {
+                 "id": "n2ag",
+                 "children": [
+                  {"id": "n2ah", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted", "size": 13}}
+                 ],
+                 "name": "New",
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+                },
+                {
+                 "id": "n2ai",
+                 "children": [],
+                 "name": "Mark",
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+                }
+               ],
+               "name": "Head ranger",
+               "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [14, 10, 4, 10]}
               }
-             ],
-             "name": "Sidebar",
-             "style": {
-              "align": "stretch",
-              "continuous": true,
-              "gap": 1,
-              "layout": "column",
-              "margin": 8,
-              "padding": [52, 8, 8, 8],
-              "radius": "$radius-lg",
-              "width": 248
-             }
+             ]
             },
             {
              "id": "n85",
@@ -2198,6 +2242,17 @@
            "children": [
             {
              "id": "ngo",
+             "name": "Sidebar",
+             "style": {
+              "align": "stretch",
+              "continuous": true,
+              "gap": 1,
+              "layout": "column",
+              "margin": 8,
+              "padding": [52, 8, 8, 8],
+              "radius": "$radius-lg",
+              "width": 248
+             },
              "children": [
               {
                "id": "nhg",
@@ -2227,6 +2282,41 @@
                ],
                "name": "Sidebar actions",
                "style": {"gap": 2, "layout": "row", "pin": {"right": 8, "top": 0}}
+              },
+              {
+               "id": "n2aq",
+               "children": [
+                {
+                 "id": "n2ar",
+                 "name": "Name",
+                 "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
+                 "text": "This Mac"
+                },
+                {"id": "n2as", "name": "Spacer", "style": {"grow": 1, "height": 1}},
+                {
+                 "id": "n2at",
+                 "children": [
+                  {"id": "n2au", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted", "size": 13}}
+                 ],
+                 "name": "New",
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+                },
+                {
+                 "id": "n2av",
+                 "children": [],
+                 "name": "Mark",
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+                }
+               ],
+               "name": "Head This Mac",
+               "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [6, 10, 4, 10]}
+              },
+              {
+               "id": "nmg",
+               "component": "MacRow",
+               "name": "Launcher",
+               "props": {"label": "New tab", "state": "selected"},
+               "style": {"margin": [0, 0, 0, 0]}
               },
               {
                "id": "njh",
@@ -2265,24 +2355,40 @@
               {"id": "njz", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
               {"id": "nmf", "component": "MacRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
               {
-               "id": "nmg",
-               "component": "MacRow",
-               "name": "Launcher",
-               "props": {"label": "New tab", "state": "selected"},
-               "style": {"margin": [10, 0, 0, 0]}
+               "id": "n2aj",
+               "children": [
+                {
+                 "id": "n2ak",
+                 "name": "Name",
+                 "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
+                 "text": "ranger"
+                },
+                {
+                 "id": "n2al",
+                 "icon": "caret-right",
+                 "name": "Folded",
+                 "style": {"color": "$color-text-muted", "size": 10}
+                },
+                {"id": "n2am", "name": "Spacer", "style": {"grow": 1, "height": 1}},
+                {
+                 "id": "n2an",
+                 "children": [
+                  {"id": "n2ao", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted", "size": 13}}
+                 ],
+                 "name": "New",
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+                },
+                {
+                 "id": "n2ap",
+                 "children": [],
+                 "name": "Mark",
+                 "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
+                }
+               ],
+               "name": "Head ranger",
+               "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [14, 10, 4, 10]}
               }
-             ],
-             "name": "Sidebar",
-             "style": {
-              "align": "stretch",
-              "continuous": true,
-              "gap": 1,
-              "layout": "column",
-              "margin": 8,
-              "padding": [52, 8, 8, 8],
-              "radius": "$radius-lg",
-              "width": 248
-             }
+             ]
             },
             {
              "id": "nmh",
@@ -3504,11 +3610,10 @@
                "name": "Family",
                "style": {
                 "align": "stretch",
-                "border_left": {"color": "$mac-separator", "width": 1},
                 "gap": 1,
                 "layout": "column",
-                "margin": [0, 0, 0, 16],
-                "padding": [0, 0, 0, 4]
+                "margin": [0, 0, 0, 12],
+                "padding": [0, 0, 0, 0]
                }
               },
               {
@@ -3829,11 +3934,10 @@
                "name": "Family",
                "style": {
                 "align": "stretch",
-                "border_left": {"color": "$mac-separator", "width": 1},
                 "gap": 1,
                 "layout": "column",
-                "margin": [0, 0, 0, 16],
-                "padding": [0, 0, 0, 4]
+                "margin": [0, 0, 0, 12],
+                "padding": [0, 0, 0, 0]
                }
               },
               {
@@ -4219,11 +4323,10 @@
                "name": "Family",
                "style": {
                 "align": "stretch",
-                "border_left": {"color": "$mac-separator", "width": 1},
                 "gap": 1,
                 "layout": "column",
-                "margin": [0, 0, 0, 16],
-                "padding": [0, 0, 0, 4]
+                "margin": [0, 0, 0, 12],
+                "padding": [0, 0, 0, 0]
                }
               },
               {
@@ -4547,11 +4650,10 @@
                "name": "Family",
                "style": {
                 "align": "stretch",
-                "border_left": {"color": "$mac-separator", "width": 1},
                 "gap": 1,
                 "layout": "column",
-                "margin": [0, 0, 0, 16],
-                "padding": [0, 0, 0, 4]
+                "margin": [0, 0, 0, 12],
+                "padding": [0, 0, 0, 0]
                }
               },
               {
@@ -5333,7 +5435,7 @@
                "id": "n29q",
                "name": "Name",
                "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
-               "text": "ranger · ssh"
+               "text": "ranger"
               },
               {
                "id": "n29r",
@@ -5371,33 +5473,18 @@
              "name": "Head studio",
              "children": [
               {
-               "id": "n29x",
+               "id": "n2a8",
                "name": "Name",
                "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 600},
                "text": "studio"
               },
-              {"id": "n29y", "name": "Spacer", "style": {"grow": 1, "height": 1}},
+              {"id": "n2a9", "icon": "warning", "name": "Trouble", "style": {"color": "$color-warn", "size": 12}},
+              {"id": "n2aa", "name": "Spacer", "style": {"grow": 1, "height": 1}},
               {
-               "id": "n29z",
+               "id": "n2ab",
                "name": "Retry",
                "style": {"color": "$color-accent", "size": "$text-xs", "weight": 600},
                "text": "Retry"
-              },
-              {
-               "id": "n2a0",
-               "children": [
-                {"id": "n2a1", "icon": "plus", "name": "New", "style": {"color": "$color-text-muted/40", "size": 13}}
-               ],
-               "name": "New",
-               "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
-              },
-              {
-               "id": "n2a2",
-               "children": [
-                {"id": "n2a3", "icon": "warning", "name": "Trouble", "style": {"color": "$color-warn", "size": 12}}
-               ],
-               "name": "Mark",
-               "style": {"align": "center", "height": 18, "justify": "center", "layout": "row", "width": 18}
               }
              ],
              "style": {"align": "center", "gap": 4, "height": 18, "layout": "row", "margin": [14, 10, 4, 10]}
