@@ -1,20 +1,16 @@
 {
  "comments": [
   {
-   "id": "cnaa8",
-   "on": "n1so",
-   "board": "n1s8",
-   "at": [328, 18],
+   "id": "c8hdn",
+   "on": "n4q",
+   "board": "n17",
+   "at": [19, 11],
    "thread": [
-    {
-     "by": "person",
-     "at": "2026-12-29T17:21:34Z",
-     "text": "this should stay the skeleton for a smoother transition to showing the content. switching from skelton to spinner is a negative layout shift rather than progresive to the final content"
-    },
+    {"by": "person", "at": "2026-12-29T18:35:52Z", "text": "this board is missing checklists"},
     {
      "by": "Kit",
-     "at": "2026-12-29T17:22:28Z",
-     "text": "The same skeleton now stays in place from streaming through layout, then gives way directly to the drawing or fallback. The before and after designs match pixel for pixel at both widths in light and dark."
+     "at": "2026-12-29T19:21:46Z",
+     "text": "Added inline checklists to both examples on board 01, with checked and unchecked tasks and a nested item that wraps on the narrower screen. Both use the same read-only row."
     }
    ],
    "addressed": true

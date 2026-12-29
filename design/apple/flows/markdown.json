@@ -2005,6 +2005,26 @@
     }
    ],
    "style": {"layout": "column", "align": "stretch", "padding": 16, "gap": 10, "radius": 12, "fill": "$color-text/4"}
+  },
+  "MarkdownTask": {
+   "name": "MarkdownTask",
+   "props": {"glyph": "square", "text": "Task"},
+   "children": [
+    {
+     "name": "Marker",
+     "children": [
+      {"name": "{glyph}", "icon": "{glyph}", "style": {"size": 16, "color": "$color-text-muted"}}
+     ],
+     "style": {"layout": "row", "align": "center", "height": 24, "width": 16}
+    },
+    {
+     "name": "MarkdownText",
+     "component": "MarkdownText",
+     "props": {"text": "{text}"},
+     "style": {"grow": 1, "basis": 0}
+    }
+   ],
+   "style": {"layout": "row", "align": "start", "gap": 8}
   }
  },
  "boards": [
@@ -2068,6 +2088,15 @@
         {
          "id": "n1f",
          "name": "Agent",
+         "style": {
+          "layout": "column",
+          "align": "stretch",
+          "gap": 10,
+          "width": 620,
+          "padding": [24, 32, 28, 32],
+          "fill": "$color-surface",
+          "radius": 12
+         },
          "children": [
           {
            "id": "n1g",
@@ -2314,6 +2343,38 @@
            "style": {"layout": "column", "align": "stretch", "gap": 6}
           },
           {
+           "id": "n16y",
+           "name": "MarkdownText",
+           "component": "MarkdownText",
+           "props": {"role": "h3", "text": "Regression checklist"}
+          },
+          {
+           "id": "n17o",
+           "name": "Markdown checklist",
+           "children": [
+            {
+             "id": "n17p",
+             "name": "MarkdownTask",
+             "component": "MarkdownTask",
+             "props": {"glyph": "checkmark-square", "text": "Reproduce the double send."}
+            },
+            {
+             "id": "n17q",
+             "name": "MarkdownTask",
+             "component": "MarkdownTask",
+             "props": {"text": "Test the failure path."}
+            },
+            {
+             "id": "n17r",
+             "name": "MarkdownTask",
+             "component": "MarkdownTask",
+             "props": {"text": "Confirm the draft survives a timeout and can be sent again."},
+             "style": {"margin": [0, 0, 0, 24]}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "gap": 6}
+          },
+          {
            "id": "n2e",
            "name": "Rule",
            "children": [],
@@ -2339,16 +2400,7 @@
            ],
            "style": {"layout": "row", "align": "center", "height": 23}
           }
-         ],
-         "style": {
-          "layout": "column",
-          "align": "stretch",
-          "gap": 10,
-          "width": 620,
-          "padding": [24, 32, 28, 32],
-          "fill": "$color-surface",
-          "radius": 12
-         }
+         ]
         }
        ],
        "style": {"layout": "column", "align": "stretch", "gap": 12}
@@ -2366,6 +2418,15 @@
         {
          "id": "n2l",
          "name": "Chat",
+         "style": {
+          "layout": "column",
+          "align": "stretch",
+          "gap": 10,
+          "width": 402,
+          "padding": [24, 16, 28, 16],
+          "fill": "$color-surface",
+          "radius": 12
+         },
          "children": [
           {
            "id": "n2m",
@@ -2612,6 +2673,38 @@
            "style": {"layout": "column", "align": "stretch", "gap": 6}
           },
           {
+           "id": "n182",
+           "name": "MarkdownText",
+           "component": "MarkdownText",
+           "props": {"role": "h3", "text": "Regression checklist"}
+          },
+          {
+           "id": "n191",
+           "name": "Markdown checklist",
+           "children": [
+            {
+             "id": "n192",
+             "name": "MarkdownTask",
+             "component": "MarkdownTask",
+             "props": {"glyph": "checkmark-square", "text": "Reproduce the double send."}
+            },
+            {
+             "id": "n193",
+             "name": "MarkdownTask",
+             "component": "MarkdownTask",
+             "props": {"text": "Test the failure path."}
+            },
+            {
+             "id": "n194",
+             "name": "MarkdownTask",
+             "component": "MarkdownTask",
+             "props": {"text": "Confirm the draft survives a timeout and can be sent again."},
+             "style": {"margin": [0, 0, 0, 24]}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "gap": 6}
+          },
+          {
            "id": "n3j",
            "name": "Rule",
            "children": [],
@@ -2637,16 +2730,7 @@
            ],
            "style": {"layout": "row", "align": "center", "height": 23}
           }
-         ],
-         "style": {
-          "layout": "column",
-          "align": "stretch",
-          "gap": 10,
-          "width": 402,
-          "padding": [24, 16, 28, 16],
-          "fill": "$color-surface",
-          "radius": 12
-         }
+         ]
         }
        ],
        "style": {"layout": "column", "align": "stretch", "gap": 12}
@@ -2654,6 +2738,7 @@
       {
        "id": "n4a",
        "name": "Notes",
+       "style": {"layout": "column", "align": "stretch", "width": 286, "gap": 16},
        "children": [
         {
          "id": "n4b",
@@ -2788,9 +2873,40 @@
           }
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n195",
+         "name": "Inline checklists",
+         "children": [
+          {
+           "id": "n196",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n197",
+           "name": "Inline checklists",
+           "text": "Inline checklists",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n199",
+           "name": "A read-only box replaces the bul",
+           "text": "A read-only box replaces the bullet. Indent subtasks under the parent text. Unlike the checklist figure, this list has no card or toolbar.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
         }
-       ],
-       "style": {"layout": "column", "align": "stretch", "width": 286, "gap": 16}
+       ]
       }
      ],
      "style": {"layout": "row", "align": "start", "gap": 36}

@@ -36,8 +36,13 @@ Respect the reader’s text size and remeasure rather than clipping.
   examples inside code into links. See [Links and media](transcript.md#links-and-media)
   for destinations, menus and unavailable files.
 - Keep an ordered list's starting number. Align wrapped lines and nested
-  blocks with the item's text, not its marker. Task boxes report the
-  source state; clicking one doesn't change the answer.
+  blocks with the item's text, not its marker.
+- For an inline checklist, replace each bullet with a 16 pt read-only box
+  centred on the first line. Show a check for `[x]` and an empty box for
+  `[ ]`. Keep body type for both. Indent subtasks to the parent’s text
+  and align continuations with the subtask text. Announce each task’s
+  state without offering a toggle. Only a fenced `checklist` gets the
+  figure card and toolbar (05).
 - Quote with a 2 pt vertical rule, 12 pt gap and quieter text. Preserve
   child blocks. A thematic break is a single horizontal hairline.
 - A supported image on a line by itself fits within the column without
