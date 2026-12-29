@@ -635,7 +635,8 @@
     {"parts": {"Tab": {"hidden": true}}, "when": {"lead": "plus"}},
     {"parts": {"Plus": {"hidden": true}}, "when": {"lead": "tab"}},
     {"parts": {"Plus": {"hidden": true}, "Tab": {"hidden": true}}, "when": {"lead": "none"}},
-    {"parts": {"Text": {"color": "$color-text"}}, "when": {"state": "typing"}},
+    {"parts": {"Mic": {"hidden": true}, "Text": {"color": "$color-text"}}, "when": {"state": "typing"}},
+    {"parts": {"Send": {"opacity": 0.3}}, "when": {"action": "send", "state": "idle"}},
     {
      "parts": {"Send": {"fill": "$color-text/8"}, "SendGlyph": {"hidden": true}, "Spinner": {"hidden": false}},
      "when": {"action": "waiting"}
@@ -758,6 +759,80 @@
    "choices": {"look": ["grouped", "plain"]},
    "variants": [
     {"when": {"look": "plain"}, "style": {"fill": "$color-text/3", "margin": [4, 0, 8, 30]}}
+   ]
+  },
+  "Notice": {
+   "name": "Notice",
+   "props": {
+    "glyph": "exclamation-circle",
+    "lead": "glyph",
+    "platform": "mac",
+    "text": "Kit can’t use the microphone.",
+    "time": "0:42",
+    "tone": "neutral"
+   },
+   "choices": {"lead": ["glyph", "spinner"], "platform": ["mac", "ios"], "tone": ["neutral", "danger", "warn"]},
+   "children": [
+    {"icon": "{glyph}", "name": "Glyph", "style": {"color": "$color-text-muted", "size": 13}},
+    {"component": "MacSpinner", "name": "Spinner", "props": {"size": "small"}, "style": {"hidden": true}},
+    {"component": "IOSSpinner", "name": "PhoneSpinner", "style": {"height": 18, "hidden": true, "width": 18}},
+    {
+     "name": "Text",
+     "slot": "text",
+     "style": {"color": "$color-text-muted", "line_height": 17, "shrink": 1, "size": "$text-sm", "wrap": true},
+     "text": "Kit can’t use the microphone."
+    },
+    {
+     "name": "Time",
+     "slot": "time",
+     "style": {"color": "$color-text-muted", "font": "$font-mono", "hidden": true, "size": 11},
+     "text": "0:42"
+    },
+    {
+     "children": [],
+     "name": "Actions",
+     "slot": "children",
+     "style": {"align": "center", "gap": 2, "layout": "row", "margin": [0, -8, 0, 0]}
+    }
+   ],
+   "style": {
+    "align": "center",
+    "align_self": "start",
+    "continuous": true,
+    "gap": 8,
+    "glass": {},
+    "layout": "row",
+    "min_height": 28,
+    "padding": [4, 12, 4, 10],
+    "radius": "$radius-full",
+    "shadow": {"blur": 16, "color": "#00000014", "x": 0, "y": 4},
+    "shrink": 1
+   },
+   "variants": [
+    {
+     "parts": {"Glyph": {"color": "$color-danger"}, "Text": {"color": "$color-danger-text"}},
+     "when": {"tone": "danger"}
+    },
+    {"parts": {"Glyph": {"color": "$color-warn"}, "Text": {"color": "$color-warn-text"}}, "when": {"tone": "warn"}},
+    {
+     "parts": {
+      "Glyph": {"hidden": true},
+      "Spinner": {"hidden": false},
+      "Text": {"grow": 1, "truncate": "end", "wrap": false},
+      "Time": {"hidden": false}
+     },
+     "style": {"align_self": "stretch"},
+     "when": {"lead": "spinner"}
+    },
+    {
+     "parts": {"Glyph": {"size": 15}, "Text": {"line_height": 19, "size": 14}, "Time": {"size": 13}},
+     "style": {"min_height": 36, "padding": [6, 14, 6, 12]},
+     "when": {"platform": "ios"}
+    },
+    {
+     "parts": {"PhoneSpinner": {"hidden": false}, "Spinner": {"hidden": true}},
+     "when": {"lead": "spinner", "platform": "ios"}
+    }
    ]
   }
  },

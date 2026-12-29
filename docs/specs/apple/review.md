@@ -95,8 +95,8 @@ whether or not anything is typed. Nothing reaches the agent until you send.
   was, and **Delete** and **Choose new lines**.
 - Choose new lines puts the comment's text in a box on the next lines you
   pick. Saving it there replaces the old comment.
-- The comment's chip turns warning. A line above the composer says why it
-  can't send ("The lines under a comment changed. Choose new lines or delete
+- The comment's chip turns warning. A warning notice pill above the
+  composer, as in the Composer spec, says why it can't send ("The lines under a comment changed. Choose new lines or delete
   it to send."), and Send is disabled until each changed comment is moved or
   deleted. Typing goes on as normal.
 - If the comment's file is no longer in the diff, clicking its chip offers
@@ -166,8 +166,8 @@ in sent messages but doesn't make them.
 - If its lines are gone, the card leads the file. If its file has left the
   diff, tapping its chip asks to delete it ("MicaTheme.swift:29–30 isn't in
   these changes any more. Delete the comment to send without it.").
-- The chip turns warning. The line above the composer says why it can't
-  send, and Send is disabled, as on the Mac.
+- The chip turns warning. The warning notice pill above the composer says
+  why it can't send, and Send is disabled, as on the Mac.
 
 ## Changes from the shipped apps
 

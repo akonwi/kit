@@ -2489,25 +2489,15 @@
          "children": [
           {
            "id": "n2vq",
-           "children": [
-            {"id": "n2vt", "icon": "warning", "name": "G", "style": {"color": "$color-warn", "size": 13}},
-            {
-             "id": "n2vu",
-             "name": "Text",
-             "style": {
-              "color": "$color-warn-text",
-              "grow": 1,
-              "line_height": 19,
-              "shrink": 1,
-              "size": 14,
-              "wrap": true
-             },
-             "text": "The lines under a comment changed. Choose new lines or delete it to send."
-            }
-           ],
            "fills": "bottom",
            "name": "Notice",
-           "style": {"align": "start", "gap": 8, "layout": "row", "padding": [0, 8], "width": "full"}
+           "component": "Notice",
+           "props": {
+            "glyph": "warning",
+            "platform": "ios",
+            "text": "The lines under a comment changed. Choose new lines or delete it to send.",
+            "tone": "warn"
+           }
           },
           {
            "id": "n2ui",
@@ -5281,33 +5271,17 @@
               {
                "id": "n2oe",
                "name": "Composer wrap",
-               "style": {"align": "stretch", "layout": "column", "padding": [0, 16, 16, 16]},
+               "style": {"align": "stretch", "layout": "column", "padding": [0, 16, 16, 16], "gap": 8},
                "children": [
                 {
                  "id": "n2po",
-                 "children": [
-                  {"id": "n2pp", "icon": "warning", "name": "G", "style": {"color": "$color-warn", "size": 13}},
-                  {
-                   "id": "n2pq",
-                   "name": "T",
-                   "style": {
-                    "color": "$color-warn-text",
-                    "grow": 1,
-                    "shrink": 1,
-                    "size": "$text-xs",
-                    "truncate": "end"
-                   },
-                   "text": "The lines under a comment changed. Choose new lines or delete it to send."
-                  }
-                 ],
                  "name": "Notice",
-                 "style": {
-                  "align": "center",
-                  "gap": 6,
-                  "height": 22,
-                  "layout": "row",
-                  "padding": [0, 4],
-                  "width": "full"
+                 "component": "Notice",
+                 "props": {
+                  "glyph": "warning",
+                  "platform": "mac",
+                  "text": "The lines under a comment changed. Choose new lines or delete it to send.",
+                  "tone": "warn"
                  }
                 },
                 {
