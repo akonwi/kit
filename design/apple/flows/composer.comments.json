@@ -1,41 +1,6 @@
 {
  "comments": [
   {
-   "id": "cw2tx",
-   "on": "n477",
-   "board": "n46w",
-   "at": [200, 3],
-   "thread": [
-    {"by": "person", "at": "2026-12-29T03:45:54Z", "text": "make the thinking slot a pill too. same on iphone"},
-    {
-     "by": "Kit",
-     "at": "2026-12-29T03:51:43Z",
-     "text": "Done, reading \"thinking slot\" as the line saying what the agent is doing. It's now a glass pill sized to its words, with a spinner, on the Mac (all three cells here) and on the iPhone (iPhone 2, cell 2). It uses the same Notice component as the problem pills, with a spinner lead and an iOS size."
-    },
-    {
-     "by": "person",
-     "at": "2026-12-29T03:54:33Z",
-     "text": "to avoid this pill growing and expanding as activity streams in, just make it the same width as the composer"
-    },
-    {
-     "by": "Kit",
-     "at": "2026-12-29T03:54:55Z",
-     "text": "Done: the activity pill is now as wide as the composer, on the Mac and the iPhone, and stays one line, cutting its words short at the end, so it never resizes as activity streams in. Problem notices stay sized to their words. Spec updated."
-    },
-    {
-     "by": "person",
-     "at": "2026-12-29T03:55:52Z",
-     "text": "remove the duration here. also this slot shouldn't restate tool calls"
-    },
-    {
-     "by": "Kit",
-     "at": "2026-12-29T03:56:27Z",
-     "text": "Done: no duration and no tool call. The pill now says what the shipped Mac's line says: \"Thinking…\" or the latest line of thought, \"Working…\", \"Compacting context…\", or \"Retrying in 12s\". The cells show Working…, a thought line, and Thinking…; the iPhone shows Working…. The shipped iPhone does name the tool and its time there, so the spec lists dropping that as a change."
-    }
-   ],
-   "addressed": true
-  },
-  {
    "id": "cy5p6",
    "on": "n48u",
    "board": "n486",
@@ -96,6 +61,20 @@
    ],
    "was": [2098, 870],
    "addressed": true
+  },
+  {
+   "id": "c33zu",
+   "on": "n47b",
+   "board": "n46w",
+   "part": [1, 0, 0, 0, 0],
+   "at": [32, 47],
+   "thread": [
+    {
+     "by": "person",
+     "at": "2026-12-29T03:57:25Z",
+     "text": "why isn't this spinner the same color as the text in this?"
+    }
+   ]
   }
  ]
 }

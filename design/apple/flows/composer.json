@@ -280,26 +280,10 @@
     "lead": "glyph",
     "platform": "mac",
     "text": "Kit can’t use the microphone.",
-    "tone": "neutral"
+    "tone": "neutral",
+    "time": "0:42"
    },
    "choices": {"lead": ["glyph", "spinner"], "platform": ["mac", "ios"], "tone": ["neutral", "danger", "warn"]},
-   "children": [
-    {"icon": "{glyph}", "name": "Glyph", "style": {"color": "$color-text-muted", "size": 13}},
-    {"component": "MacSpinner", "name": "Spinner", "props": {"size": "small"}, "style": {"hidden": true}},
-    {"component": "IOSSpinner", "name": "PhoneSpinner", "style": {"height": 18, "hidden": true, "width": 18}},
-    {
-     "name": "Text",
-     "slot": "text",
-     "style": {"color": "$color-text-muted", "line_height": 17, "shrink": 1, "size": "$text-sm", "wrap": true},
-     "text": "Kit can’t use the microphone."
-    },
-    {
-     "children": [],
-     "name": "Actions",
-     "slot": "children",
-     "style": {"align": "center", "gap": 2, "layout": "row", "margin": [0, -8, 0, 0]}
-    }
-   ],
    "style": {
     "align": "center",
     "align_self": "start",
@@ -313,6 +297,30 @@
     "shadow": {"blur": 16, "color": "#00000014", "x": 0, "y": 4},
     "shrink": 1
    },
+   "children": [
+    {"icon": "{glyph}", "name": "Glyph", "style": {"color": "$color-text-muted", "size": 13}},
+    {"component": "MacSpinner", "name": "Spinner", "props": {"size": "small"}, "style": {"hidden": true}},
+    {"component": "IOSSpinner", "name": "PhoneSpinner", "style": {"height": 18, "hidden": true, "width": 18}},
+    {
+     "name": "Text",
+     "slot": "text",
+     "style": {"color": "$color-text-muted", "line_height": 17, "shrink": 1, "size": "$text-sm", "wrap": true},
+     "text": "Kit can’t use the microphone."
+    },
+    {
+     "id": "n1x",
+     "name": "Time",
+     "slot": "time",
+     "style": {"color": "$color-text-muted", "font": "$font-mono", "hidden": true, "size": 11},
+     "text": "0:42"
+    },
+    {
+     "children": [],
+     "name": "Actions",
+     "slot": "children",
+     "style": {"align": "center", "gap": 2, "layout": "row", "margin": [0, -8, 0, 0]}
+    }
+   ],
    "variants": [
     {
      "parts": {"Glyph": {"color": "$color-danger"}, "Text": {"color": "$color-danger-text"}},
@@ -323,13 +331,14 @@
      "parts": {
       "Glyph": {"hidden": true},
       "Spinner": {"hidden": false},
-      "Text": {"grow": 1, "truncate": "end", "wrap": false}
+      "Text": {"grow": 1, "truncate": "end", "wrap": false},
+      "Time": {"hidden": false}
      },
      "when": {"lead": "spinner"},
      "style": {"align_self": "stretch"}
     },
     {
-     "parts": {"Glyph": {"size": 15}, "Text": {"line_height": 19, "size": 14}},
+     "parts": {"Glyph": {"size": 15}, "Text": {"line_height": 19, "size": 14}, "Time": {"size": 13}},
      "style": {"min_height": 36, "padding": [6, 14, 6, 12]},
      "when": {"platform": "ios"}
     },
@@ -1387,7 +1396,7 @@
          "name": "Activity",
          "component": "Notice",
          "fills": "bottom",
-         "props": {"lead": "spinner", "text": "Working…"}
+         "props": {"lead": "spinner", "text": "Working…", "time": "0:42"}
         },
         {"id": "n47a", "component": "Composer", "fills": "bottom", "name": "Composer", "props": {"state": "running"}}
        ],
@@ -1444,7 +1453,11 @@
          "name": "Activity",
          "component": "Notice",
          "fills": "bottom",
-         "props": {"lead": "spinner", "text": "Checking the subscriber map for writes outside the lock"}
+         "props": {
+          "lead": "spinner",
+          "text": "Checking the subscriber map for writes outside the lock",
+          "time": "0:48"
+         }
         },
         {
          "id": "n47j",
@@ -1519,7 +1532,7 @@
          "name": "Activity",
          "component": "Notice",
          "fills": "bottom",
-         "props": {"lead": "spinner", "text": "Thinking…"}
+         "props": {"lead": "spinner", "text": "Thinking…", "time": "0:55"}
         },
         {
          "id": "n47q",
@@ -2927,7 +2940,7 @@
            "name": "Activity",
            "component": "Notice",
            "fills": "bottom",
-           "props": {"lead": "spinner", "platform": "ios", "text": "Working…"}
+           "props": {"lead": "spinner", "platform": "ios", "text": "Working…", "time": "0:42"}
           },
           {
            "id": "n4dg",

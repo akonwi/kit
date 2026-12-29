@@ -105,7 +105,8 @@ The rules on both apps:
   spinner and a few words, says what the agent is doing: "Thinking…" or
   its latest line of thought, "Working…", "Compacting context…", or
   "Retrying in 12s". It doesn't name the running tool call, which the
-  transcript already shows, and it has no timer. The pill is as wide as
+  transcript already shows. How long the turn has run sits at its right
+  end, in small monospaced figures. The pill is as wide as
   the composer and one line tall, its words cut short at the end, so it
   doesn't change size as activity streams in.
 - The button is **Stop**. ⌘. stops from anywhere in the session's tile.
@@ -221,9 +222,10 @@ The rules on both apps:
   words make the button Send, and ⌘. still stops.
 - **Mac mic.** The shipped mic takes Send's place while there's nothing to
   send. The design keeps it beside a dimmed Send, so Send never moves.
-- **iPhone activity pill.** The shipped iPhone names the running tool call
-  and its time in this line. The design leaves both to the transcript and
-  shows what the Mac shows: thinking, working, compacting, retrying.
+- **Activity pill, both apps.** The shipped iPhone names the running tool
+  call and times it; the shipped Mac shows no time. The design leaves the
+  tool call to the transcript, shows what the Mac shows (thinking,
+  working, compacting, retrying), and times the turn at the right end.
 - **Status pills, both apps.** The shipped Mac shows what the agent is
   doing, and the composer's problems, in a full-width bordered card above
   the composer; the iPhone shows them as plain lines above the capsule.
