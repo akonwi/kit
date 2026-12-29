@@ -65,14 +65,20 @@ Each section names its boards.
 - Centre the glass **↓ Latest** button above the composer when the last
   row is out of sight, the end of a tall reply is below the window, or
   the completed reply is still catching up. Hide it on arrival.
-- While reading a completed reply taller than the available space, show
-  its current section, position (“2 / 3”) and up and down buttons at the
-  top trailing edge of the column. Use the rendered headings in order.
-  Call any passage before the first heading **Overview**. Omit the
-  controls if there's nowhere else to jump.
+- While reading a completed reply taller than the visible conversation,
+  float a glass pill at the top trailing edge of the reading column. It
+  shows the current section, position (“2 / 3”) and up and down buttons.
+  Use the rendered headings in order, with **Overview** for text before
+  the first heading. Hide the pill when the reply leaves view or there's
+  nowhere else to jump.
+- The pill is an overlay, never a row below the tabs. Showing or hiding
+  it leaves the first line, scroll position and available height unchanged.
+  If it would cover text, shorten its title first, then collapse it to a
+  section menu button in the trailing gutter. Keep the full titles in the
+  menu.
 - Click the title to choose a section, or use the arrows to move one
   section at a time. Disable the arrow at either limit. Bring the actual
-  heading below the controls and pause following. Scrolling updates the
+  heading into view clear of the pill and pause following. Scrolling updates the
   title. Section navigation belongs to this reply, not the whole session.
 
 ### iPhone

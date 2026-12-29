@@ -1363,7 +1363,7 @@
       {
        "id": "naf",
        "name": "Scroll up to pause. Latest resum",
-       "text": "Scroll up to pause. Latest resumes following; jumping to a heading or opening an older result doesn’t. Section controls appear for a long reply. Copying a code block preserves the source. A selection has its own menu, separate from the whole message.",
+       "text": "A glass pill floats over a long reply without adding a row below the tabs. Choose a section to jump there. Scroll up to pause following; Latest resumes it. A text selection has its own menu, separate from the whole message.",
        "style": {
         "size": 15,
         "color": "$color-text-muted",
@@ -1421,14 +1421,9 @@
            "children": [
             {
              "id": "nao",
-             "name": "Sections",
+             "name": "Floating sections",
+             "style": {"layout": "row", "align": "center", "pin": {"right": 32, "top": 9}, "width": 246},
              "children": [
-              {
-               "id": "nap",
-               "name": "Space",
-               "children": [],
-               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-              },
               {
                "id": "naq",
                "name": "Section chooser",
@@ -1475,8 +1470,7 @@
                 "glass": {}
                }
               }
-             ],
-             "style": {"layout": "row", "align": "center"}
+             ]
             },
             {
              "id": "naw",
@@ -1717,14 +1711,9 @@
            "children": [
             {
              "id": "njz",
-             "name": "Sections",
+             "name": "Floating sections",
+             "style": {"layout": "row", "align": "center", "pin": {"right": 32, "top": 9}, "width": 246},
              "children": [
-              {
-               "id": "nmf",
-               "name": "Space",
-               "children": [],
-               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-              },
               {
                "id": "nmg",
                "name": "Section chooser",
@@ -1771,8 +1760,7 @@
                 "glass": {}
                }
               }
-             ],
-             "style": {"layout": "row", "align": "center"}
+             ]
             },
             {
              "id": "nmm",
@@ -2016,7 +2004,7 @@
              "props": {"label": "Look Up “first request”", "glyph": "magnifying-glass"}
             }
            ],
-           "style": {"width": 236, "pin": {"top": 190, "left": 130}}
+           "style": {"width": 236, "pin": {"left": 130, "top": 141}}
           }
          ],
          "style": {
