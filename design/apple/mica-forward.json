@@ -579,7 +579,7 @@
     },
     {"parts": {"Done": {"hidden": true}, "Running": {"hidden": true}}, "when": {"status": "none"}},
     {"parts": {"Done": {"hidden": true}}, "when": {"status": "running"}},
-    {"parts": {"Running": {"hidden": true}}, "when": {"status": "done"}}
+    {"parts": {"Running": {"hidden": true}, "Done": {"hidden": true}}, "when": {"status": "done"}}
    ]
   },
   "DiffRow": {

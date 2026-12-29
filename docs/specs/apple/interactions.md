@@ -163,6 +163,9 @@ The rules on both apps:
 ### Waiting marks (iPhone 2, phones 2 and 3)
 
 - While you read a subagent, the **Agent** chip has a warning dot.
+- A chip is marked only while there's something to see: a spinner while
+  the subagent runs, a dot while it waits on you. An idle or finished
+  subagent shows its icon and name alone, as a finished tab does on the Mac.
 - In the Sessions list, a session waiting on you leads with a warning **?**.
   Its preview says what it asks, in warning: "Question:", "Approve:" or
   "Sign in:", then the title. A session last seen from a server that can't be
@@ -195,6 +198,8 @@ The rules on both apps:
 - **iPhone guided buttons.** The shipped sheet has Back, Skip and Next
   side by side. The design keeps one button that reads Next, Skip or Submit,
   and moves back with a swipe or a dot.
+- **iPhone finished subagents.** The shipped chip shows a green
+  checkmark once a subagent is done. The design shows no mark.
 - **iPhone Agent chip.** The shipped chip is labelled "Main" and its mark is
   an accent dot. The design says "Agent", as the Mac does, with a warning
   dot, as every other waiting mark has.
