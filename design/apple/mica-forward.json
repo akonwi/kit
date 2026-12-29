@@ -3,8 +3,7 @@
  "uses": ["../../../vellum/projects/mica/mac/components.json", "../../../vellum/projects/mica/ios/components.json"],
  "icons": "../icons-mica",
  "tokens": {
-  "kit-user-turn": "$accent-3",
-  "kit-frame-hover": "mix($color-fill-hover $color-border 30%)"
+  "kit-user-turn": "$accent-3"
  },
  "themes": {},
  "components": {

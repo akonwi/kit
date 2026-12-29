@@ -13,7 +13,7 @@ A session has one status at a time, and both apps mark it the same way:
 | Status | Mark |
 |---|---|
 | Waiting on you (a question, an approval, a sign-in) | **?** on the warning colour |
-| Working | Spinner in the accent colour |
+| Working | Mac: small Mica spinner. iPhone: accent spinner |
 | A turn finished while you were elsewhere | Mac: no mark. iPhone: green check |
 | Last seen on a server that can't be reached (iPhone) | Hollow ring; title and preview muted |
 | Nothing new | No mark |
@@ -25,19 +25,20 @@ A session has one status at a time, and both apps mark it the same way:
 - The sidebar lists every session of every connected server, whether or not
   it's open in a tab. Listing a session never opens it; clicking its row
   does.
-- The sidebar sits on the window frame, not in a panel of its own. Its
-  toggle sits just after the traffic lights; with one server, **+** sits at
-  its top right. Its foot holds the placement switch.
-- A row is 30 points tall: an 18-point lane, the title in 13-point text,
-  and at most one mark from the table above. The selected row, and a row
-  under the pointer, fill with the frame's hover colour at a 3-point
-  corner. A finished turn leaves no mark on the Mac, in the sidebar or the
-  top tabs.
+- The sidebar sits on the window frame, not in a panel of its own. As in
+  Workspace, the toggle is a round glass button after the traffic lights.
+  With one server, a matching **+** sits at the top right. The placement
+  switch at the foot groups two icons in one glass capsule.
+- Use Mica’s single-line `MacRow` with a capsule highlight. The selected
+  row keeps its selection fill; hovering another row gives it the lighter
+  hover fill. Each row has a title and at most one mark: a small
+  `MacSpinner` or a warning `MacBadge` with **?**. A finished turn leaves
+  no mark on the Mac, in the sidebar or the top tabs.
 - Marks sit in one 18-point column at the sidebar's right edge, centred in
   it, so spinners and **?** line up from row to row. While ⌘ is held, a
   row's tab number follows its mark.
-- A family's caret sits in the lane before the parent's title, pointing
-  down while it's open and right while it's folded. Every row keeps the
+- A family's caret sits in an 18-point lane before the parent's title,
+  pointing down while it's open and right while it's folded. Every row keeps the
   lane, so titles line up. A fork, or a session another session started,
   is indented 12 points under its parent, with no rail. A folded family
   shows its most urgent hidden mark on the parent's row.
@@ -115,9 +116,9 @@ A session has one status at a time, and both apps mark it the same way:
   when the pointer leaves it.
 - The placement switch at the sidebar's foot, or Session ▸ Session Tabs ▸
   On Top, puts session tabs on top instead. Top tabs are 220 points wide
-  and start with the same marks. The selected one is raised on the tiles'
-  surface with a hairline and its close button; a waiting tab's title
-  stays at full strength, and other titles are muted. A hairline divides
+  and start with the same marks. The selected tab is a raised capsule in
+  the tiles' surface colour with a close button. A waiting tab's title stays
+  at full strength, and other titles are muted. A hairline divides
   two tabs unless one is selected. Tabs that don't fit fade out under a
   count ("+2") that lists them, then **+** and the placement switch.
 - Top tabs are only the open sessions. The launcher still lists every one.
