@@ -1,19 +1,23 @@
 {
  "comments": [
   {
-   "id": "c228u",
-   "on": "n3s7",
+   "id": "cfb28",
+   "on": "n3vo",
    "board": "n35c",
-   "part": [2, 1],
-   "at": [231, 391],
+   "at": [68, 10],
    "thread": [
-    {"by": "person", "at": "2026-12-29T03:00:36Z", "text": "remove this. sending a message is a way to skip"},
+    {
+     "by": "person",
+     "at": "2026-12-29T03:01:54Z",
+     "text": "to reduce button overload, there must be a better UX for going back and forth. one that comes to mind is swipe gestures"
+    },
     {
      "by": "Kit",
-     "at": "2026-12-29T03:00:56Z",
-     "text": "Removed. A guided sheet now ends at Back / Skip / Next; sending a message declines the whole set. Board text and spec updated, and the changes-from-shipped line now covers both × and Skip questions."
+     "at": "2026-12-29T03:02:22Z",
+     "text": "Done: the guided sheet now has one button. It reads Next, Skip while an optional question is unanswered (the flow already skips on an empty answer), and Submit on the last. Swipe left = that button, swipe right = back with the answer kept, and tapping an earlier dot jumps to it; VoiceOver gets Previous/Next question actions. Board text and spec updated. Swipes are hidden, so the dots are what hint that the set pages — say if you'd rather keep a small ‹ in the header as a visible way back."
     }
    ],
+   "was": [1454, 1021],
    "addressed": true
   }
  ]

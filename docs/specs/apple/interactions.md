@@ -143,9 +143,14 @@ The rules on both apps:
 
 - The header has the set's title, the page dots, and ⌄; there's no ×.
   "QUESTION 2 OF 3" sits over each question.
-- The buttons are **Back** once past the first question, **Skip** for an
-  optional one, and **Next**, or **Submit** on the last. Sending a message
+- There's one button. It reads **Next**; **Skip** while an optional
+  question has no answer; **Submit** on the last question. Sending a message
   declines the whole set.
+- Swiping left on the question does what the button does. Swiping right
+  goes back a question, with its answer kept. Tapping the dot of an earlier
+  question goes back to it. The question slides with the swipe.
+- VoiceOver offers Previous question and Next question as actions on the
+  question, in place of the swipes.
 
 ### Sign in to a server (iPhone 2, phone 1)
 
@@ -187,6 +192,9 @@ The rules on both apps:
 - **iPhone × and Skip questions.** The shipped sheet has × to decline a
   request, and Skip questions under a guided set's buttons. The design drops
   both; sending a message declines, as on the Mac.
+- **iPhone guided buttons.** The shipped sheet has Back, Skip and Next
+  side by side. The design keeps one button that reads Next, Skip or Submit,
+  and moves back with a swipe or a dot.
 - **iPhone Agent chip.** The shipped chip is labelled "Main" and its mark is
   an accent dot. The design says "Agent", as the Mac does, with a warning
   dot, as every other waiting mark has.
