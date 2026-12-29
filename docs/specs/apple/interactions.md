@@ -144,8 +144,8 @@ The rules on both apps:
 - The header has the set's title, the page dots, and ⌄; there's no ×.
   "QUESTION 2 OF 3" sits over each question.
 - The buttons are **Back** once past the first question, **Skip** for an
-  optional one, and **Next**, or **Submit** on the last. **Skip questions**
-  under them declines the set.
+  optional one, and **Next**, or **Submit** on the last. Sending a message
+  declines the whole set.
 
 ### Sign in to a server (iPhone 2, phone 1)
 
@@ -184,8 +184,9 @@ The rules on both apps:
   at."
 - **Mac transcript.** The shipped transcript shows the waiting tool as
   running. The design says "Needs approval" or "Signing in" in its place.
-- **iPhone ×.** The shipped sheet has × to decline beside ⌄. The design
-  drops it; sending a message declines, as on the Mac.
+- **iPhone × and Skip questions.** The shipped sheet has × to decline a
+  request, and Skip questions under a guided set's buttons. The design drops
+  both; sending a message declines, as on the Mac.
 - **iPhone Agent chip.** The shipped chip is labelled "Main" and its mark is
   an accent dot. The design says "Agent", as the Mac does, with a warning
   dot, as every other waiting mark has.

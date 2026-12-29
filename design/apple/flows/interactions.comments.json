@@ -1,17 +1,17 @@
 {
  "comments": [
   {
-   "id": "cctsz",
-   "on": "n3r5",
+   "id": "c228u",
+   "on": "n3s7",
    "board": "n35c",
-   "part": [1, 0, 3, 0],
-   "at": [371, 42],
+   "part": [2, 1],
+   "at": [231, 391],
    "thread": [
-    {"by": "person", "at": "2026-12-29T02:59:30Z", "text": "the x button isn't needed"},
+    {"by": "person", "at": "2026-12-29T03:00:36Z", "text": "remove this. sending a message is a way to skip"},
     {
      "by": "Kit",
-     "at": "2026-12-29T03:00:04Z",
-     "text": "Removed from every iPhone sheet (AskSheet's single kind now hides it, as guided already did). Declining on iPhone is now by sending a message instead, as the composer's \"Or reply instead…\" suggests; guided sets keep Skip questions. Board text and spec updated, including a line under changes from the shipped app. The Mac card keeps its ×, since Esc and × are its keyboard and mouse decline."
+     "at": "2026-12-29T03:00:56Z",
+     "text": "Removed. A guided sheet now ends at Back / Skip / Next; sending a message declines the whole set. Board text and spec updated, and the changes-from-shipped line now covers both × and Skip questions."
     }
    ],
    "addressed": true

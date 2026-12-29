@@ -341,7 +341,7 @@
      "parts": {
       "Badge": {"hidden": true},
       "Close": {"hidden": true},
-      "Footnote": {"hidden": false},
+      "Footnote": {"hidden": true},
       "Steps": {"hidden": false}
      },
      "when": {"kind": "guided"}
@@ -1696,7 +1696,7 @@
        "id": "n35g",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "On iPhone a request opens as a half-height sheet over the conversation; drag it up for more room. Tapping an option selects it and Submit answers, so a stray tap never sends. Swipe the sheet down, or tap ⌄, to read the transcript: it folds into a bar above the composer until Answer opens it again. Sending a message instead declines the request. A yes-or-no request answers with its two buttons, and a guided request walks its questions with Back, Skip and Next, with Skip questions to decline the set."
+       "text": "On iPhone a request opens as a half-height sheet over the conversation; drag it up for more room. Tapping an option selects it and Submit answers, so a stray tap never sends. Swipe the sheet down, or tap ⌄, to read the transcript: it folds into a bar above the composer until Answer opens it again. Sending a message instead declines the request. A yes-or-no request answers with its two buttons, and a guided request walks its questions with Back, Skip and Next."
       }
      ],
      "name": "Heading",
