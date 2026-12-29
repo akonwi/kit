@@ -120,9 +120,10 @@ The rules on both apps:
   Clear removes them. Send now steers the running turn with them.
 - Return in an empty composer does what Send now does. ↑ in an empty
   composer does what Edit does, before the history list.
-- If a queued message can't start, the queue is **held**: "2 held", with
-  "Couldn't start:" and the reason in red. Nothing new can be sent until the
-  queue is edited or cleared.
+- If a queued message can't start, the queue is **held**: "2 held", and a
+  red pill above it says "Couldn't start:" and the reason, as every other
+  failed send does. Nothing new can be sent until the queue is edited or
+  cleared.
 - The queue is the server's, so every app attached to the session shows the
   same one.
 
@@ -144,10 +145,12 @@ The rules on both apps:
   images the model can't read (with **Change Model**, the images marked),
   a comment on lines that changed, a comment still being written, or more
   than eight attachments.
-- Every such notice is a glass pill sized to its words, its actions as
-  small buttons at its end. The pill saying what the agent is doing is the
-  composer's width instead.
-  Red is for refusals and failures, amber for what holds Send.
+- Every such notice, a held queue's reason included, is a glass pill sized
+  to its words, its actions as small buttons at its end. Red is for
+  refusals and failures, amber for what holds Send. The pill saying what
+  the agent is doing is the composer's width instead.
+- Spinners take the colour of the words beside them: muted in a pill or a
+  resting tab, the accent in the focused tab.
 
 ## iPhone
 

@@ -205,8 +205,17 @@
   },
   "QueueTray": {
    "name": "QueueTray",
-   "props": {"held": "no", "problem": "Couldn’t start: the provider refused the request.", "title": "2 queued"},
+   "props": {"held": "no", "title": "2 queued"},
    "choices": {"held": ["no", "yes"]},
+   "style": {
+    "align": "stretch",
+    "continuous": true,
+    "glass": {},
+    "layout": "column",
+    "radius": "$mac-menu-radius",
+    "shadow": {"blur": 24, "color": "#0000001A", "x": 0, "y": 8},
+    "width": "full"
+   },
    "children": [
     {
      "children": [
@@ -240,37 +249,14 @@
      "style": {"align": "center", "gap": 4, "height": 32, "layout": "row", "padding": [0, 6, 0, 12]}
     },
     {
-     "name": "Problem",
-     "slot": "problem",
-     "style": {
-      "color": "$color-danger-text",
-      "hidden": true,
-      "line_height": 17,
-      "margin": [0, 12, 4, 12],
-      "size": "$text-sm",
-      "width": "full",
-      "wrap": true
-     },
-     "text": "Couldn’t start: the provider refused the request."
-    },
-    {
      "children": [],
      "name": "Rows",
      "slot": "children",
      "style": {"align": "stretch", "layout": "column", "padding": [0, 0, 6, 0]}
     }
    ],
-   "style": {
-    "align": "stretch",
-    "continuous": true,
-    "glass": {},
-    "layout": "column",
-    "radius": "$mac-menu-radius",
-    "shadow": {"blur": 24, "color": "#0000001A", "x": 0, "y": 8},
-    "width": "full"
-   },
    "variants": [
-    {"parts": {"Problem": {"hidden": false}, "Send now": {"opacity": 0.4}}, "when": {"held": "yes"}}
+    {"when": {"held": "yes"}, "parts": {"Send now": {"opacity": 0.4}}}
    ]
   },
   "Notice": {
@@ -1559,6 +1545,9 @@
       },
       {
        "id": "n47x",
+       "component": "MacCell",
+       "name": "Cell 4",
+       "props": {"caption": "Held · edit or clear the queue to go on"},
        "children": [
         {
          "id": "n47y",
@@ -1588,6 +1577,17 @@
          "text": "The race detector is clean and every session test passes."
         },
         {
+         "id": "n1z",
+         "component": "Notice",
+         "fills": "bottom",
+         "name": "Held",
+         "props": {
+          "glyph": "exclamation-circle",
+          "text": "Couldn’t start: the provider is over its rate limit. Try again in a minute.",
+          "tone": "danger"
+         }
+        },
+        {
          "id": "n481",
          "children": [
           {
@@ -1606,11 +1606,7 @@
          "component": "QueueTray",
          "fills": "bottom",
          "name": "Queue",
-         "props": {
-          "held": "yes",
-          "problem": "Couldn’t start: the provider is over its rate limit. Try again in a minute.",
-          "title": "2 held"
-         }
+         "props": {"held": "yes", "title": "2 held"}
         },
         {
          "id": "n484",
@@ -1619,10 +1615,7 @@
          "name": "Composer",
          "parts": {"Send": {"opacity": 0.3}}
         }
-       ],
-       "component": "MacCell",
-       "name": "Cell 4",
-       "props": {"caption": "Held · edit or clear the queue to go on"}
+       ]
       }
      ],
      "name": "Cells",

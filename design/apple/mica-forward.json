@@ -23,10 +23,9 @@
     {"icon": "{glyph}", "name": "Glyph", "style": {"color": "$color-text-muted", "size": 14}},
     {
      "id": "n1t4",
-     "component": "MacSpinner",
      "name": "Spinner",
-     "props": {"size": "small"},
-     "style": {"margin": [0, 1]}
+     "icon": "spinner-arc",
+     "style": {"color": "$color-text-muted", "margin": [0, 1], "size": 12}
     },
     {"id": "n1t5", "icon": "warning-circle", "name": "Failed", "style": {"color": "$color-danger", "size": 14}},
     {"id": "n1t6", "icon": "timer", "name": "Timed out", "style": {"color": "$color-danger", "size": 14}},
@@ -46,12 +45,20 @@
    ],
    "variants": [
     {
-     "parts": {"Glyph": {"color": "$color-text"}, "Label": {"color": "$color-text", "weight": 600}},
+     "parts": {
+      "Glyph": {"color": "$color-text"},
+      "Label": {"color": "$color-text", "weight": 600},
+      "Spinner": {"color": "$color-text"}
+     },
      "style": {"fill": "$color-text/8"},
      "when": {"state": "selected"}
     },
     {
-     "parts": {"Glyph": {"color": "$color-accent"}, "Label": {"color": "$color-accent", "weight": 600}},
+     "parts": {
+      "Glyph": {"color": "$color-accent"},
+      "Label": {"color": "$color-accent", "weight": 600},
+      "Spinner": {"color": "$color-accent"}
+     },
      "style": {"fill": "$color-accent/14"},
      "when": {"state": "focused"}
     },
@@ -642,7 +649,7 @@
      "style": {"color": "$color-text-muted", "font": "$font-body", "size": "$text-md", "weight": 500},
      "text": "reviewer"
     },
-    {"component": "MacSpinner", "name": "Running", "props": {"size": "small"}},
+    {"id": "n1y", "name": "Running", "icon": "spinner-arc", "style": {"color": "$color-text-muted", "size": 12}},
     {"icon": "check", "name": "Done", "style": {"color": "$color-success", "size": 13}}
    ],
    "style": {
@@ -655,7 +662,11 @@
    },
    "variants": [
     {
-     "parts": {"Glyph": {"color": "$color-text"}, "Label": {"color": "$color-text", "weight": 600}},
+     "parts": {
+      "Glyph": {"color": "$color-text"},
+      "Label": {"color": "$color-text", "weight": 600},
+      "Running": {"color": "$color-text"}
+     },
      "style": {"fill": "$color-text/8"},
      "when": {"state": "selected"}
     },
