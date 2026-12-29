@@ -37,9 +37,11 @@ Respect the reader’s text size and remeasure rather than clipping.
   for destinations, menus and unavailable files.
 - Keep an ordered list's starting number. Align wrapped lines and nested
   blocks with the item's text, not its marker.
-- For an inline checklist, replace each bullet with a 16 pt read-only box
-  centred on the first line. Show a check for `[x]` and an empty box for
-  `[ ]`. Keep body type for both. Indent subtasks to the parent’s text
+- Use the same read-only `MarkdownCheckbox` for inline tasks and checklist
+  figures: 16 pt square, 4 pt corners and a 1 pt muted outline. For `[x]`,
+  fill the box with muted ink and centre a 12 pt contrasting check. Leave
+  `[ ]` empty. Inline, centre the box on the first line in place of the
+  bullet. Keep body type for both. Indent subtasks to the parent’s text
   and align continuations with the subtask text. Announce each task’s
   state without offering a toggle. Only a fenced `checklist` gets the
   figure card and toolbar (05).

@@ -1005,22 +1005,7 @@
     {
      "name": "Write the test",
      "children": [
-      {
-       "name": "Task",
-       "children": [
-        {"name": "check", "icon": "check", "style": {"size": 12, "color": "$color-surface"}}
-       ],
-       "style": {
-        "layout": "row",
-        "align": "center",
-        "radius": 4,
-        "fill": "$color-text-muted",
-        "width": 16,
-        "height": 16,
-        "justify": "center",
-        "border": {"width": 1, "color": "$color-text-muted"}
-       }
-      },
+      {"id": "n19a", "name": "Checkbox", "component": "MarkdownCheckbox", "props": {"state": "done"}},
       {
        "name": "Write the test",
        "text": "Write the test",
@@ -1040,20 +1025,7 @@
     {
      "name": "Verify the fix",
      "children": [
-      {
-       "name": "Task",
-       "children": [],
-       "style": {
-        "layout": "row",
-        "align": "center",
-        "radius": 4,
-        "fill": "$color-text/0",
-        "width": 16,
-        "height": 16,
-        "justify": "center",
-        "border": {"width": 1, "color": "$color-text-muted"}
-       }
-      },
+      {"id": "n19b", "name": "Checkbox", "component": "MarkdownCheckbox", "props": {"state": "open"}},
       {
        "name": "Verify the fix",
        "text": "Verify the fix",
@@ -1073,22 +1045,7 @@
     {
      "name": "Check macOS",
      "children": [
-      {
-       "name": "Task",
-       "children": [
-        {"name": "check", "icon": "check", "style": {"size": 12, "color": "$color-surface"}}
-       ],
-       "style": {
-        "layout": "row",
-        "align": "center",
-        "radius": 4,
-        "fill": "$color-text-muted",
-        "width": 16,
-        "height": 16,
-        "justify": "center",
-        "border": {"width": 1, "color": "$color-text-muted"}
-       }
-      },
+      {"id": "n19c", "name": "Checkbox", "component": "MarkdownCheckbox", "props": {"state": "done"}},
       {
        "name": "Check macOS",
        "text": "Check macOS",
@@ -1108,20 +1065,7 @@
     {
      "name": "Check iPhone",
      "children": [
-      {
-       "name": "Task",
-       "children": [],
-       "style": {
-        "layout": "row",
-        "align": "center",
-        "radius": 4,
-        "fill": "$color-text/0",
-        "width": 16,
-        "height": 16,
-        "justify": "center",
-        "border": {"width": 1, "color": "$color-accent"}
-       }
-      },
+      {"id": "n19d", "name": "Checkbox", "component": "MarkdownCheckbox", "props": {"state": "current"}},
       {"name": "Check iPhone", "text": "Check iPhone", "style": {"size": 15, "color": "$color-accent", "weight": 550}}
      ],
      "style": {
@@ -1137,20 +1081,7 @@
     {
      "name": "Update release notes",
      "children": [
-      {
-       "name": "Task",
-       "children": [],
-       "style": {
-        "layout": "row",
-        "align": "center",
-        "radius": 4,
-        "fill": "$color-text/0",
-        "width": 16,
-        "height": 16,
-        "justify": "center",
-        "border": {"width": 1, "color": "$color-text-muted"}
-       }
-      },
+      {"id": "n19e", "name": "Checkbox", "component": "MarkdownCheckbox", "props": {"state": "open"}},
       {
        "name": "Update release notes",
        "text": "Update release notes",
@@ -2008,12 +1939,12 @@
   },
   "MarkdownTask": {
    "name": "MarkdownTask",
-   "props": {"glyph": "square", "text": "Task"},
+   "props": {"state": "open", "text": "Task"},
    "children": [
     {
      "name": "Marker",
      "children": [
-      {"name": "{glyph}", "icon": "{glyph}", "style": {"size": 16, "color": "$color-text-muted"}}
+      {"component": "MarkdownCheckbox", "name": "Checkbox", "props": {"state": "{state}"}}
      ],
      "style": {"layout": "row", "align": "center", "height": 24, "width": 16}
     },
@@ -2025,6 +1956,67 @@
     }
    ],
    "style": {"layout": "row", "align": "start", "gap": 8}
+  },
+  "MarkdownCheckbox": {
+   "name": "MarkdownCheckbox",
+   "props": {"state": "open"},
+   "style": {
+    "layout": "row",
+    "align": "center",
+    "radius": 4,
+    "fill": "$color-text/0",
+    "width": 16,
+    "height": 16,
+    "justify": "center",
+    "border": {"width": 1, "color": "$color-text-muted"}
+   },
+   "children": [
+    {"name": "check", "icon": "check", "style": {"size": 12, "color": "$color-surface"}}
+   ],
+   "variants": [
+    {
+     "when": {"state": "open"},
+     "style": {
+      "layout": "row",
+      "align": "center",
+      "radius": 4,
+      "fill": "$color-text/0",
+      "width": 16,
+      "height": 16,
+      "justify": "center",
+      "border": {"width": 1, "color": "$color-text-muted"}
+     },
+     "parts": {"check": {"hidden": true}}
+    },
+    {
+     "when": {"state": "done"},
+     "style": {
+      "layout": "row",
+      "align": "center",
+      "radius": 4,
+      "fill": "$color-text-muted",
+      "width": 16,
+      "height": 16,
+      "justify": "center",
+      "border": {"width": 1, "color": "$color-text-muted"}
+     },
+     "parts": {"check": {"hidden": false}}
+    },
+    {
+     "when": {"state": "current"},
+     "style": {
+      "layout": "row",
+      "align": "center",
+      "radius": 4,
+      "fill": "$color-text/0",
+      "width": 16,
+      "height": 16,
+      "justify": "center",
+      "border": {"width": 1, "color": "$color-accent"}
+     },
+     "parts": {"check": {"hidden": true}}
+    }
+   ]
   }
  },
  "boards": [
@@ -2356,19 +2348,19 @@
              "id": "n17p",
              "name": "MarkdownTask",
              "component": "MarkdownTask",
-             "props": {"glyph": "checkmark-square", "text": "Reproduce the double send."}
+             "props": {"text": "Reproduce the double send.", "state": "done"}
             },
             {
              "id": "n17q",
              "name": "MarkdownTask",
              "component": "MarkdownTask",
-             "props": {"text": "Test the failure path."}
+             "props": {"text": "Test the failure path.", "state": "open"}
             },
             {
              "id": "n17r",
              "name": "MarkdownTask",
              "component": "MarkdownTask",
-             "props": {"text": "Confirm the draft survives a timeout and can be sent again."},
+             "props": {"text": "Confirm the draft survives a timeout and can be sent again.", "state": "open"},
              "style": {"margin": [0, 0, 0, 24]}
             }
            ],
@@ -2686,19 +2678,19 @@
              "id": "n192",
              "name": "MarkdownTask",
              "component": "MarkdownTask",
-             "props": {"glyph": "checkmark-square", "text": "Reproduce the double send."}
+             "props": {"text": "Reproduce the double send.", "state": "done"}
             },
             {
              "id": "n193",
              "name": "MarkdownTask",
              "component": "MarkdownTask",
-             "props": {"text": "Test the failure path."}
+             "props": {"text": "Test the failure path.", "state": "open"}
             },
             {
              "id": "n194",
              "name": "MarkdownTask",
              "component": "MarkdownTask",
-             "props": {"text": "Confirm the draft survives a timeout and can be sent again."},
+             "props": {"text": "Confirm the draft survives a timeout and can be sent again.", "state": "open"},
              "style": {"margin": [0, 0, 0, 24]}
             }
            ],
