@@ -8331,7 +8331,7 @@
             {
              "id": "n41e",
              "children": [
-              {"id": "n41f", "component": "IOSSpinner", "name": "Spin"}
+              {"id": "n41f", "name": "Spin", "component": "MacSpinner", "props": {"size": "regular"}}
              ],
              "name": "Lane",
              "style": {"align": "center", "height": 22, "justify": "center", "layout": "row", "width": 20}

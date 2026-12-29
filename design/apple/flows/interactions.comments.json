@@ -1,0 +1,20 @@
+{
+ "comments": [
+  {
+   "id": "c8pyq",
+   "on": "n41f",
+   "board": "n3vr",
+   "part": [0],
+   "at": [7, 9],
+   "thread": [
+    {"by": "person", "at": "2026-12-29T03:03:08Z", "text": "this doesn't look like the mica spinner"},
+    {
+     "by": "Kit",
+     "at": "2026-12-29T03:03:34Z",
+     "text": "Swapped for Mica's arc spinner (MacSpinner), the one the Participant chips and the Mac boards use for running."
+    }
+   ],
+   "addressed": true
+  }
+ ]
+}
