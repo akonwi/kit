@@ -1,0 +1,196 @@
+# Review: Mac and iPhone
+
+How you comment on code the agent changed, and how those comments reach the
+agent, on the Mac and the iPhone. The design is the Vellum page
+`Kit/apple/flows/review`, exported to
+[design/apple/flows/review.json](../../../design/apple/flows/review.json),
+and draws on the accepted Mica-forward design
+([ADR 0103](../../adrs/0103-draw-the-apple-apps-with-mica-components.md)).
+Each section names its board; the iPhone's are the numbered phones on the
+board "iPhone · Comments".
+
+There are two kinds of comment
+([ADR 0022](../../adrs/0022-model-draft-annotations-as-session-inputs.md),
+[ADR 0070](../../adrs/0070-comment-on-selected-text.md)):
+
+- A **line comment** is on lines of a diff or a file. The session keeps it on
+  the server, tied to the lines and the revision they were written on, so
+  every Mac and iPhone attached to the session shows the same ones.
+- A **text comment** is on words selected anywhere else: a reply, your own
+  message, a tool's output, the scratchpad. It's a draft in one app's
+  composer and is lost if that app closes before sending.
+
+Both kinds are drafts. They wait for the next message and go with it,
+whether or not anything is typed. Nothing reaches the agent until you send.
+
+## Mac
+
+### Comment on lines (Mac 1)
+
+- Hovering a line number in a diff or a file shows **+** in its place.
+  Clicking a number starts a comment on that line. Dragging down the
+  numbers selects a range of up to 200 lines.
+- In a split diff, the side you click decides whether the comment is on the
+  old or the new lines. A comment covers lines on one side only.
+- Selecting text in a diff or a file and choosing **Comment**, beside the
+  selection or in its context menu, does the same for the lines the
+  selection touches.
+- The selected lines are tinted in accent, and their numbers turn accent.
+- A comment box opens under the last selected line, focused, with the mic
+  for dictation. A comment holds up to 16 KiB.
+- Return or **Comment** saves it to the session. Esc or **Cancel** closes the
+  box and keeps nothing. Comment waits until the field has text and
+  dictated words have arrived.
+- One box is open at a time. Choosing other lines while a box is open moves
+  the box, and what you've written, to them.
+- Selecting words in a reply, a message, a tool's output or the scratchpad
+  and choosing Comment opens the same box at the selection, for a text
+  comment. Terminals don't offer Comment.
+
+### Comments waiting (Mac 2)
+
+- A saved line comment sits under its lines in Diff and in the file, as a
+  note naming its lines ("Lines 29–30"). Hovering the note shows Edit and
+  Delete. Edit reopens the box with the comment's text, and its button
+  reads **Save**.
+- Words with a waiting text comment keep an accent wash and underline.
+  Hovering them shows the comment; clicking opens it to edit or delete.
+- Each waiting comment is also a chip in one row above the composer's field,
+  with attachments and browser and diagram comments. A line comment's chip
+  names its file and lines (`MicaTheme.swift:29–30`). A text comment's chip
+  quotes its words.
+- Clicking a chip brings its comment into view: Diff or the file for a line
+  comment, opened and scrolled to the lines; the words for a text comment.
+  The chip's × deletes the comment.
+- The row shows three chips. Any more sit behind a count ("2 more"), whose
+  menu lists them.
+- Line comments are the session's, so one written on the iPhone appears here
+  as soon as it's saved, and the other way round.
+
+### Sent with the message (Mac 3)
+
+- Send takes every waiting comment with the message, in the order they were
+  made, and clears the chips, notes and washes. Line comments clear on every
+  device.
+- A message can carry up to 64 line comments and 16 text comments.
+- A prompt command such as `/review`, and a picked command, can't carry
+  comments. The composer says so, and the comments stay.
+- Your sent message shows its text, then its comments under a count ("3
+  comments"), closed. Opened, each card shows where it was written, the
+  lines or words as they were when sent, and the comment. Line cards quote
+  up to three lines; removed lines are tinted as removed.
+- A card's ↗ opens its file, or Diff, at those lines. The quote is what was
+  sent, even if the file has changed since.
+- Recalling a sent message into the composer brings back only its text.
+
+### The lines changed (Mac 4)
+
+- A line comment belongs to the lines it was written on. If they change
+  before the comment is sent, whether the agent or you change them, the
+  comment keeps its text but can't be sent. Changes elsewhere in the file
+  don't affect it.
+- In Diff, a warning banner above the file's lines names the lines ("Lines
+  29–30 changed after you commented"), with the comment, what the first line
+  was, and **Delete** and **Choose new lines**.
+- Choose new lines puts the comment's text in a box on the next lines you
+  pick. Saving it there replaces the old comment.
+- The comment's chip turns warning. A line above the composer says why it
+  can't send ("The lines under a comment changed. Choose new lines or delete
+  it to send."), and Send is disabled until each changed comment is moved or
+  deleted. Typing goes on as normal.
+- If the comment's file is no longer in the diff, clicking its chip offers
+  only Delete.
+
+## iPhone
+
+The iPhone keeps the same line comments as the Mac. It reads text comments
+in sent messages but doesn't make them.
+
+### Comment on lines (iPhone 1)
+
+- In Diff or an open file, tapping a line number selects that line. Its
+  number fills with accent, and a handle hangs under it. Dragging the
+  handle extends the selection down, on the same side, within one hunk and
+  up to 200 lines. A removed line can only extend over removed lines.
+- A line that can't take a comment says so in a note at the top of the
+  file.
+- A box opens under the selection, focused with the keyboard up, titled
+  with what it's on ("Comment on lines 29–30", "Comment on removed line
+  12"). The field has the mic for dictation.
+- **Comment** saves it to the session; **Cancel** drops it. Comment waits
+  until the field has text and dictated words have arrived. A failure to
+  save shows in the box, with the text kept.
+- Tapping another line number while the box is open moves the box there,
+  keeping the text.
+
+### Comments waiting (iPhone 2)
+
+- A saved comment sits under its lines as a card: its lines, "goes with
+  your next message", and the comment. The card's ⋯ menu has Edit, which
+  reopens the box with its text, and Delete.
+- Each waiting comment is a chip above the composer on Chat, Diff and Files,
+  in a row that scrolls sideways. Tapping a chip opens Diff, or the file, at
+  the comment, switching the comparison and unfolding the file if needed.
+  × deletes it.
+- A comment made on the Mac appears here, under its lines and as a chip, and
+  the other way round.
+
+### Sent with the message (iPhone 3)
+
+- Send works as on the Mac: every waiting comment goes with the message, the
+  chips and cards clear, and the composer refuses while a comment is being
+  written.
+- In Chat, your message shows its comments under a count, as on the Mac.
+  Each card shows its file and lines, up to three lines as they were sent,
+  and the comment. Tapping a card opens Diff or the file at those lines.
+- Text comments that arrive with a message (made on the Mac) show under
+  their own count, each with where the words came from, the words, and the
+  comment.
+
+### The lines changed (iPhone 4)
+
+- The card under the lines turns warning: "Lines 29–30 changed", the comment,
+  what the first line was, **Choose new lines** and **Delete**.
+- Choose new lines asks for a line number ("Tap a line number for its new
+  place.", with Cancel). The tapped line opens the box with the comment's
+  text.
+- If its lines are gone, the card leads the file. If its file has left the
+  diff, tapping its chip asks to delete it ("MicaTheme.swift:29–30 isn't in
+  these changes any more. Delete the comment to send without it.").
+- The chip turns warning. The line above the composer says why it can't
+  send, and Send is disabled, as on the Mac.
+
+## Changes from the shipped apps
+
+- **Changed comments, both apps.** The shipped apps let you press Send and
+  then refuse ("Source changed. Replace or delete stale annotations before
+  sending." on the Mac; "Didn't send. The code under a comment changed…" on
+  the iPhone). This design warns as soon as a comment's lines change and
+  disables Send. The shipped label is "Diff changed" or "File changed"; the
+  design names the lines.
+- **Wording.** The shipped action is "Select new range"; the design says
+  "Choose new lines" on both. The Mac's sent-message disclosure says "N
+  annotations"; the design says "N comments", as the iPhone and text
+  comments already do.
+- **Mac comment box.** The shipped box has a Select new range button for
+  moving it. The design drops it: choosing other lines moves the box, as on
+  the iPhone.
+- **Mac changed comment.** The shipped Mac shows a changed comment in a sheet
+  with its captured source. The design puts it in a banner above the file's
+  lines, with what the first line was.
+- **Mac sent cards.** The shipped Mac lists sent line comments in a
+  disclosure with their full captured source. The design draws them as
+  cards, as on the iPhone, quoting up to three lines, with ↗ to open the
+  lines.
+- **iPhone sent comments.** The shipped iPhone shows line comment cards
+  open in the message bubble, the comment before its quote. The design puts
+  them under a closed count below the message, quote first, as on the Mac.
+- **iPhone Edit.** The shipped box says Comment when editing; the design says
+  Save, as on the Mac.
+
+## Open questions
+
+- Whether the iPhone should make text comments on selected words in Chat,
+  as the Mac does.
+- Whether the Mac's chip row should scroll sideways like the iPhone's
+  instead of collapsing into a count.

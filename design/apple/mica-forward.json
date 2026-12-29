@@ -277,7 +277,29 @@
    "name": "Composer",
    "props": {"effort": "medium", "model": "GPT-6 Luna", "placeholder": "Ask Kit…", "state": "idle"},
    "choices": {"state": ["idle", "running"]},
+   "style": {
+    "align": "stretch",
+    "continuous": true,
+    "gap": 12,
+    "glass": {},
+    "layout": "column",
+    "padding": [14, 10, 10, 14],
+    "radius": "$mac-menu-radius",
+    "shadow": {"blur": 24, "color": "#0000001A", "x": 0, "y": 8},
+    "width": "full"
+   },
+   "variants": [
+    {"parts": {"StopGlyph": {"hidden": true}}, "when": {"state": "idle"}},
+    {"parts": {"SendGlyph": {"hidden": true}}, "when": {"state": "running"}}
+   ],
    "children": [
+    {
+     "id": "n2es",
+     "children": [],
+     "name": "Chips",
+     "slot": "chips",
+     "style": {"align": "center", "gap": 6, "layout": "row", "width": "full"}
+    },
     {
      "name": "Placeholder",
      "slot": "placeholder",
@@ -364,21 +386,6 @@
      "name": "Controls",
      "style": {"align": "center", "gap": 8, "layout": "row", "width": "full"}
     }
-   ],
-   "style": {
-    "align": "stretch",
-    "continuous": true,
-    "gap": 12,
-    "glass": {},
-    "layout": "column",
-    "padding": [14, 10, 10, 14],
-    "radius": "$mac-menu-radius",
-    "shadow": {"blur": 24, "color": "#0000001A", "x": 0, "y": 8},
-    "width": "full"
-   },
-   "variants": [
-    {"parts": {"StopGlyph": {"hidden": true}}, "when": {"state": "idle"}},
-    {"parts": {"SendGlyph": {"hidden": true}}, "when": {"state": "running"}}
    ]
   },
   "Phone": {
