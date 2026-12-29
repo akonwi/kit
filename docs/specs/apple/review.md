@@ -158,7 +158,8 @@ in sent messages but doesn't make them.
 ### The lines changed (iPhone 4)
 
 - The card under the lines turns warning: "Lines 29–30 changed", the comment,
-  what the first line was, **Choose new lines** and **Delete**.
+  what the first line was, and **Delete** and **Choose new lines** on the
+  right, the second as the primary button, as on the Mac.
 - Choose new lines asks for a line ("Tap a line for its new place.", with
   Cancel). The tapped line is selected, with its handles, and opens the box
   with the comment's text.

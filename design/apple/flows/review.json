@@ -355,24 +355,16 @@
     },
     {
      "children": [
+      {"name": "Spacer", "style": {"grow": 1, "height": 1}},
+      {"component": "IOSPill", "name": "Delete", "props": {"label": "Delete", "size": "small"}},
       {
-       "children": [
-        {"name": "MoveLabel", "style": {"color": "$color-text", "size": 15, "weight": 600}, "text": "Choose new lines"}
-       ],
+       "component": "IOSPill",
        "name": "Move",
-       "style": {
-        "align": "center",
-        "border": {"color": "$color-text/24", "width": 1},
-        "height": 36,
-        "layout": "row",
-        "padding": [0, 14],
-        "radius": "$radius-full"
-       }
-      },
-      {"name": "Delete", "style": {"color": "$color-danger-text", "size": 15, "weight": 600}, "text": "Delete"}
+       "props": {"label": "Choose new lines", "size": "small", "variant": "primary"}
+      }
      ],
      "name": "Fix",
-     "style": {"align": "center", "gap": 20, "hidden": true, "layout": "row"}
+     "style": {"align": "center", "gap": 8, "hidden": true, "layout": "row", "width": "full"}
     },
     {
      "children": [
@@ -381,7 +373,7 @@
        "style": {"color": "$color-text-muted", "grow": 1, "size": 14},
        "text": "Tap a line for its new place."
       },
-      {"name": "Stop", "style": {"color": "$color-text", "size": 15, "weight": 600}, "text": "Cancel"}
+      {"component": "IOSPill", "name": "Stop", "props": {"label": "Cancel", "size": "small"}}
      ],
      "name": "Placing",
      "style": {"align": "center", "gap": 12, "hidden": true, "layout": "row", "width": "full"}
