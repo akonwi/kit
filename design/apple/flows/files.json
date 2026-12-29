@@ -2316,12 +2316,12 @@
         },
         {
          "id": "n1i8",
-         "name": "Pointer or keyboard  /  gutter action",
+         "name": "Gutter selection",
          "children": [
           {
            "id": "n1i9",
-           "name": "Pointer or keyboard  /  gutter a",
-           "text": "Pointer or keyboard  /  gutter action",
+           "name": "Caption",
+           "text": "Drag in the gutter  /  lines 12–13",
            "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
           },
           {
@@ -2368,7 +2368,7 @@
                "id": "n1ii",
                "name": "SourceLine",
                "component": "SourceLine",
-               "props": {"number": "+", "state": "hover"},
+               "props": {"number": "12", "state": "marked"},
                "children": [
                 {
                  "id": "n1ij",
@@ -2400,7 +2400,7 @@
                "id": "n1in",
                "name": "SourceLine",
                "component": "SourceLine",
-               "props": {"number": "13", "state": "normal"},
+               "props": {"number": "13", "state": "marked"},
                "children": [
                 {
                  "id": "n1io",
@@ -3080,8 +3080,8 @@
           },
           {
            "id": "n1lh",
-           "name": "Hover or focus replaces the numb",
-           "text": "Hover or focus replaces the number with +. Drag in the gutter to cover a range. With touch, tap the line, then move the handles.",
+           "name": "Gutter selection",
+           "text": "Click a line number or drag across numbers to select a range. On touch, tap the line, then move the handles.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
@@ -5114,8 +5114,8 @@
           },
           {
            "id": "n1vq",
-           "name": "Click + or drag in the gutter. O",
-           "text": "Click + or drag in the gutter. On touch, tap a line and adjust the handles. Keep the draft while changing the range.",
+           "name": "Choose lines",
+           "text": "Click a number or drag in the gutter. On touch, tap a line and adjust the handles. Keep the draft while changing the range.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",

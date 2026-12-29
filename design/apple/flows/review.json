@@ -168,22 +168,6 @@
        "slot": "n",
        "style": {"color": "$color-text-muted", "font": "$font-mono", "size": "$text-xs", "tabular": true},
        "text": "28"
-      },
-      {
-       "children": [
-        {"icon": "plus", "name": "PlusGlyph", "style": {"color": "$color-on-accent", "size": 10}}
-       ],
-       "name": "Plus",
-       "style": {
-        "align": "center",
-        "fill": "$color-accent",
-        "height": 16,
-        "hidden": true,
-        "justify": "center",
-        "layout": "row",
-        "radius": "$radius-full",
-        "width": 16
-       }
       }
      ],
      "name": "Gutter",
@@ -208,7 +192,7 @@
      "style": {"fill": "$color-danger-surface"},
      "when": {"kind": "removed"}
     },
-    {"parts": {"N": {"hidden": true}, "Plus": {"hidden": false}}, "when": {"hover": "yes"}},
+    {"parts": {"N": {"color": "$color-accent", "weight": 600}}, "when": {"hover": "yes"}},
     {
      "parts": {"N": {"color": "$color-accent", "weight": 600}},
      "style": {"fill": "$color-accent/14"},
@@ -441,7 +425,7 @@
        "id": "n26z",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": 1000, "wrap": true},
-       "text": "Hovering a line number shows +. Clicking it starts a comment on that line; dragging down the numbers covers up to 200 lines. In a split diff, the side clicked chooses old or new lines. Selecting text in the code and choosing Comment does the same for the lines it touches. A box opens under the lines with the mic for dictation: Return or Comment saves it to the session, Esc or Cancel drops it. One comment is written at a time; it goes with the next message, and every device on the session sees it."
+       "text": "Click a line number to comment on one line, or drag across the numbers to select up to 200 lines. In a split diff, the side clicked chooses old or new lines. Selecting text in the code and choosing Comment does the same for the lines it touches. A box opens under the lines with the mic for dictation: Return or Comment saves it to the session, Esc or Cancel drops it. One comment is written at a time; it goes with the next message, and every device on the session sees it."
       }
      ],
      "name": "Heading",
@@ -1362,7 +1346,7 @@
         "width": "full",
         "wrap": true
        },
-       "text": "Hover a line number for +; click or drag to choose lines"
+       "text": "Click a number for one line or drag across numbers for a range."
       }
      ],
      "name": "Gutter key",

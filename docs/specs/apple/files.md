@@ -106,9 +106,10 @@ owns where a file opens, [Review](review.md) owns comments and
 
 - A current, stable revision of a workspace **or server** file can take
   comments, per [ADR 0087](../../adrs/0087-annotate-files-outside-the-working-directory.md).
-  This Mac files, media and stale or unstable content don’t offer a **+**.
-- Hover or keyboard focus replaces a number with **+**. Click to comment;
-  drag in the gutter to cover a range. Selecting text and choosing Comment
+  This Mac files, media and stale or unstable content can’t take comments.
+- Keep line numbers visible on hover, focus and selection. Click a number
+  for one line or drag across numbers in the gutter to select a range.
+  Selecting text and choosing Comment
   uses the lines it covers. On touch, tap a line and drag the two handles.
   A swipe scrolls. Cap a range at 200 source lines.
 - Reuse Review’s `CommentBox`, `CommentNote` and `CommentChip`. Keep the

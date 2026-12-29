@@ -27,9 +27,9 @@ whether or not anything is typed. Nothing reaches the agent until you send.
 
 ### Comment on lines (Mac 1)
 
-- Hovering a line number in a diff or a file shows **+** in its place.
-  Clicking a number starts a comment on that line. Dragging down the
-  numbers selects a range of up to 200 lines.
+- In a diff or file, click a line number to comment on that line or drag
+  across the numbers to select up to 200 lines. Keep the numbers visible
+  on hover, focus and selection.
 - In a split diff, the side you click decides whether the comment is on the
   old or the new lines. A comment covers lines on one side only.
 - Selecting text in a diff or a file and choosing **Comment**, beside the

@@ -1,19 +1,23 @@
 {
  "comments": [
   {
-   "id": "cu39f",
-   "on": "n1i7",
+   "id": "casfq",
+   "on": "n1ii",
    "board": "n1fq",
-   "at": [12, 8],
+   "part": [0],
+   "at": [25, 12],
    "thread": [
-    {"by": "person", "at": "2026-12-29T22:16:34Z", "text": "remove this stuff"},
+    {
+     "by": "person",
+     "at": "2026-12-29T22:18:30Z",
+     "text": "the gutter action button can be removed. it's enough to just drag across lines in the gutter"
+    },
     {
      "by": "Kit",
-     "at": "2026-12-29T22:17:18Z",
-     "text": "Removed “Swift · 38 lines” from the Mac footer and iPhone toolbars on the source and comment boards. Updated the Files spec to match."
+     "at": "2026-12-29T22:19:32Z",
+     "text": "Removed the + from Files and Diff. Line numbers stay visible. Click a number for one line or drag across numbers to select a range."
     }
    ],
-   "was": [68, 768],
    "addressed": true
   }
  ]
