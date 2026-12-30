@@ -22,8 +22,8 @@ session and comes back when the session is reopened.
   selects that pane in whichever tile holds it; it never opens a second copy.
 - **Terminal** opens a submenu of live shells and **New Terminal** when
   the session's server supports them. Check individual open shells. Closing
-  the tab detaches it; only **End Terminal…** ends it for everyone. See
-  [Shell](shell.md).
+  a live terminal tab asks for confirmation, then stops the shell for
+  everyone. See [Shell](shell.md).
 - Open file… shows the file picker. Open File on This Mac… (⇧⌘O) opens a
   local file.
 - A new pane opens as the last tab of the focused tile and is selected. Opening

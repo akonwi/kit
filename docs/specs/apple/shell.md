@@ -166,24 +166,28 @@ row, open log, transcript reference and Workspace tab mark together.
   runs accessible after key reuse. A missing log leaves the recorded result
   intact. Session deletion follows [Sessions](sessions.md).
 
-## Detach or end (06)
+## Close a terminal (06)
 
-- Closing a shared tab, leaving its detail with Back, closing the window or
-  quitting the client detaches that view. Even the last viewer can leave.
-  Reopen the terminal from the list by ID. Moving a tab or restoring its
-  layout must never create a shell.
-- **End Terminal…** in the Mac tab menu or iPhone **More** asks **End this
-  terminal?** even at an idle prompt. Name the command when known, the
-  server and the effect on others: **This stops swift test on Studio and
-  closes the terminal for everyone.** Otherwise say **This closes the
-  terminal on Studio for everyone.** Cancel is safe. The destructive
-  **End Terminal** is on the right and never the Return default.
-- Bind the confirmation to that terminal. Disable input and repeat End
-  while waiting. On rejection keep the view, show the reason and restore
-  input only if still connected. If it exits elsewhere, dismiss the prompt.
-  After exit remove it from live terminals and keep the last grid readable
-  and copyable until closed. Show **Terminal exited** with status if known.
-  **New Terminal** explicitly starts a fresh shell.
+- Closing a live terminal stops its shell for everyone. On Mac, the tab’s
+  close button, ⌘W and **Close Terminal…** in the tab menu invoke the same
+  action. On iPhone use **More → Close Terminal…**.
+- Ask **Close this terminal?** once, even at an idle prompt. Name the
+  command when known, the server and the effect on others: **This stops
+  swift test on Studio and closes the terminal for everyone.** Otherwise
+  say **This closes the terminal on Studio for everyone.** Cancel keeps it
+  open. Put **Close Terminal** on the right, never as the Return default.
+- Bind the confirmation to the terminal ID. Disable input and repeat close
+  requests while waiting. On success remove the tab or return to the Shell
+  list. On rejection keep the view, show the reason and restore input only
+  if connected. After a lost reply, check that ID rather than retrying Close.
+- When the process exits or another device closes it, dismiss any pending
+  confirmation and remove the terminal from live lists. Keep the last grid
+  readable and copyable. Show **Terminal exited** with status if known.
+  Closing an exited tab needs no confirmation. **New Terminal** starts a
+  fresh shell.
+- Switching tabs, moving a tab, going back on iPhone, leaving a session or
+  quitting the client doesn’t close a shared terminal. Reopen it by ID.
+  Restoring a layout must never create a shell.
 - A Mac-only local process is different. Identify it as local and never
   list it on other devices. Closing its owner ends it; confirm first when a
   foreground process is running, including on quit. Never substitute one
@@ -197,8 +201,8 @@ row, open log, transcript reference and Workspace tab mark together.
   scrolling available, dismiss input and show `ShellNotice` with the retry
   countdown and **Retry now**. Other terminals and tasks remain usable.
   When the session goes offline, use Workspace’s single recovery banner
-  instead. Pause log reads and disable creation, input, paste, resize, End
-  and Stop for that session. Don’t buffer keys or replay actions.
+  instead. Pause log reads and disable creation, input, paste, resize,
+  Close Terminal and Stop for that session. Don’t buffer keys or replay actions.
 - On reconnect, reattach visible terminals by ID. Replace stale screens
   with fresh snapshots before accepting input. Ignore old callbacks,
   including a late exit from a previous attachment. Resume log reads by
@@ -227,14 +231,15 @@ row, open log, transcript reference and Workspace tab mark together.
 ## Accessibility and verification
 
 Expose the host, title, folder, run state and outcome in words. Give Stop
-and End accessible names that include their targets. Announce modifier
+and Close Terminal accessible names that include their targets. Announce modifier
 state, disconnection, recovery and completion once, not every tick or line.
 Let VoiceOver navigate text without sending input. Scale type and remeasure
 cells; wrap labels and stack actions before reducing hit targets. Preserve
 readable focus and selection in both appearances and with Increase Contrast.
 
-Verify with two devices on one shell: resize one, scroll the other, detach
-both, reattach, then end it while the other is reading. Repeat with a lost
-connection during paste confirmation. For tasks, stop a run as it exits,
-reuse its key and open the first result from Chat. Verify the final bytes,
-original ID and reading position survive a failed read and retry.
+Verify with two devices on one shell: resize one, scroll the other, leave
+both and reattach. Cancel a close, then confirm it while the other device
+is reading. Repeat with a lost connection during paste confirmation.
+For tasks, stop a run as it exits, reuse its key and open the first result
+from Chat. Verify the final bytes, original ID and reading position survive
+a failed read and retry.

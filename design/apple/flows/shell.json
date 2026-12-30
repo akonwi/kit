@@ -4859,7 +4859,7 @@
   },
   {
    "id": "nvl",
-   "name": "06 · Detach or end",
+   "name": "06 · Close a terminal",
    "style": {
     "layout": "column",
     "width": 1520,
@@ -4874,20 +4874,20 @@
      "children": [
       {
        "id": "nvn",
-       "name": "SHELL  /  06    ·    DETACH OR E",
-       "text": "SHELL  /  06    ·    DETACH OR END",
+       "name": "SHELL  /  06    ·    CLOSE A TER",
+       "text": "SHELL  /  06    ·    CLOSE A TERMINAL",
        "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono", "tracking": 0.07}
       },
       {
        "id": "nvo",
-       "name": "Leave a terminal running or end ",
-       "text": "Leave a terminal running or end it for everyone",
+       "name": "Closing a terminal stops the she",
+       "text": "Closing a terminal stops the shell for everyone",
        "style": {"size": 28, "color": "$color-text", "weight": 700}
       },
       {
        "id": "nvp",
-       "name": "Closing a shared tab or going ba",
-       "text": "Closing a shared tab or going back detaches this view. Only End Terminal asks the server to stop the shell.",
+       "name": "Close the tab on Mac or choose C",
+       "text": "Close the tab on Mac or choose Close Terminal on iPhone. Switching tabs or going back leaves the shell running.",
        "style": {
         "size": 15,
         "color": "$color-text-muted",
@@ -5039,30 +5039,24 @@
              "name": "MacMenu",
              "component": "MacMenu",
              "props": {},
+             "style": {"width": 218, "pin": {"left": 122, "top": 40}},
              "children": [
               {
                "id": "n11d",
-               "name": "Close Tab",
+               "name": "Close Terminal…",
                "component": "MacMenuItem",
                "props": {
                 "glyph": "xmark",
-                "label": "Close Tab",
+                "label": "Close Terminal…",
                 "lead": "glyph",
                 "shortcut": "⌘W",
                 "keyed": "yes",
                 "more": "none",
-                "state": "rest"
+                "state": "rest",
+                "variant": "danger"
                }
-              },
-              {"id": "n11e", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
-              {
-               "id": "n11f",
-               "name": "End Terminal…",
-               "component": "MacMenuItem",
-               "props": {"label": "End Terminal…", "glyph": "stop", "variant": "danger"}
               }
-             ],
-             "style": {"width": 202, "pin": {"left": 122, "top": 40}}
+             ]
             }
            ],
            "style": {
@@ -5080,12 +5074,12 @@
         },
         {
          "id": "n11g",
-         "name": "Mac  /  end a shared terminal",
+         "name": "Mac  /  confirm closing the tab",
          "children": [
           {
            "id": "n11h",
-           "name": "Mac  /  end a shared terminal",
-           "text": "Mac  /  end a shared terminal",
+           "name": "Mac  /  confirm closing the tab",
+           "text": "Mac  /  confirm closing the tab",
            "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
           },
           {
@@ -5210,10 +5204,10 @@
              "children": [
               {
                "id": "n127",
-               "name": "End this terminal?",
+               "name": "Close this terminal?",
                "component": "MacAlert",
                "props": {
-                "title": "End this terminal?",
+                "title": "Close this terminal?",
                 "message": "This stops swift test on Studio and closes the terminal for everyone.",
                 "iconed": "no"
                },
@@ -5227,9 +5221,9 @@
                 },
                 {
                  "id": "n129",
-                 "name": "End Terminal",
+                 "name": "Close Terminal",
                  "component": "MacButton",
-                 "props": {"label": "End Terminal", "variant": "danger", "size": "regular"},
+                 "props": {"label": "Close Terminal", "variant": "danger", "size": "regular"},
                  "style": {"grow": 1}
                 }
                ],
@@ -5423,12 +5417,12 @@
        "children": [
         {
          "id": "n16z",
-         "name": "iPhone  /  More → End Terminal…",
+         "name": "iPhone  /  More → Close Terminal…",
          "children": [
           {
            "id": "n170",
-           "name": "iPhone  /  More → End Terminal…",
-           "text": "iPhone  /  More → End Terminal…",
+           "name": "iPhone  /  More → Close Terminal",
+           "text": "iPhone  /  More → Close Terminal…",
            "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
           },
           {
@@ -5517,10 +5511,10 @@
              "children": [
               {
                "id": "n17k",
-               "name": "End this terminal?",
+               "name": "Close this terminal?",
                "component": "IOSAlert",
                "props": {
-                "title": "End this terminal?",
+                "title": "Close this terminal?",
                 "message": "This stops swift test on Studio and closes the terminal for everyone."
                },
                "children": [
@@ -5532,9 +5526,9 @@
                 },
                 {
                  "id": "n17m",
-                 "name": "End Terminal",
+                 "name": "Close Terminal",
                  "component": "IOSAlertButton",
-                 "props": {"role": "destructive", "label": "End Terminal"}
+                 "props": {"role": "destructive", "label": "Close Terminal"}
                 }
                ],
                "style": {"pin": {"center_x": 0, "top": 302}}
@@ -5679,7 +5673,7 @@
         },
         {
          "id": "n185",
-         "name": "Detach",
+         "name": "Close Terminal",
          "children": [
           {
            "id": "n186",
@@ -5689,14 +5683,14 @@
           },
           {
            "id": "n187",
-           "name": "Detach",
-           "text": "Detach",
+           "name": "Close Terminal",
+           "text": "Close Terminal",
            "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
           },
           {
            "id": "n188",
-           "name": "Keep the process on the server. ",
-           "text": "Keep the process on the server. Pick its current title under Terminals to reattach. Closing a task log never stops a task.",
+           "name": "The tab’s close button, ⌘W and C",
+           "text": "The tab’s close button, ⌘W and Close Terminal… all ask for the same confirmation. On iPhone, use More.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
@@ -5711,7 +5705,7 @@
         },
         {
          "id": "n189",
-         "name": "End Terminal",
+         "name": "Confirm once",
          "children": [
           {
            "id": "n18a",
@@ -5721,14 +5715,14 @@
           },
           {
            "id": "n18b",
-           "name": "End Terminal",
-           "text": "End Terminal",
+           "name": "Confirm once",
+           "text": "Confirm once",
            "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
           },
           {
            "id": "n18c",
-           "name": "Ask even at an idle prompt becau",
-           "text": "Ask even at an idle prompt because another device can be attached. Cancel does nothing. Never send End on Return.",
+           "name": "Ask even at an idle prompt. Canc",
+           "text": "Ask even at an idle prompt. Cancel keeps the terminal open. Close Terminal stops the shell on the server. Return never confirms.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
@@ -5743,7 +5737,7 @@
         },
         {
          "id": "n18d",
-         "name": "After exit",
+         "name": "After closing",
          "children": [
           {
            "id": "n18e",
@@ -5753,14 +5747,14 @@
           },
           {
            "id": "n18f",
-           "name": "After exit",
-           "text": "After exit",
+           "name": "After closing",
+           "text": "After closing",
            "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
           },
           {
            "id": "n18g",
-           "name": "Make the last grid read-only. Al",
-           "text": "Make the last grid read-only. Allow copying until the view closes. New Terminal creates a fresh shell; it never replays input.",
+           "name": "Remove the tab or return to the ",
+           "text": "Remove the tab or return to the Shell list. Other devices keep the last screen for copying. Closing an exited tab needs no confirmation.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
@@ -5775,7 +5769,7 @@
         },
         {
          "id": "n18h",
-         "name": "Local only",
+         "name": "Leave it running",
          "children": [
           {
            "id": "n18i",
@@ -5785,14 +5779,14 @@
           },
           {
            "id": "n18j",
-           "name": "Local only",
-           "text": "Local only",
+           "name": "Leave it running",
+           "text": "Leave it running",
            "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
           },
           {
            "id": "n18k",
-           "name": "A Mac-only shell cannot stay on ",
-           "text": "A Mac-only shell cannot stay on the server. Confirm before closing a busy local shell, including when quitting Kit.",
+           "name": "Switch tabs or go back on iPhone",
+           "text": "Switch tabs or go back on iPhone to leave the shell running. Closing a task log never stops the task.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
@@ -6525,7 +6519,7 @@
           {
            "id": "n1bb",
            "name": "Keep selection and scrolling loc",
-           "text": "Keep selection and scrolling local. Disable keys, paste, resize, New Terminal, End and Stop. Do not queue keystrokes.",
+           "text": "Keep selection and scrolling local. Disable keys, paste, resize, New Terminal, Close Terminal and Stop. Do not queue keystrokes.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
