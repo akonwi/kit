@@ -3658,12 +3658,12 @@
      "children": [
       {
        "id": "ns5",
-       "name": "studio  /  automatic default and two overrides",
+       "name": "studio  /  default model and two overrides",
        "children": [
         {
          "id": "ns6",
-         "name": "studio  /  automatic default and",
-         "text": "studio  /  automatic default and two overrides",
+         "name": "studio  /  default model and two",
+         "text": "studio  /  default model and two overrides",
          "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
         },
         {
@@ -3727,7 +3727,7 @@
                    "id": "nsi",
                    "name": "MacPopUp",
                    "component": "MacPopUp",
-                   "props": {"value": "Automatic · GPT-6 Luna"},
+                   "props": {"value": "GPT-6 Luna"},
                    "style": {"width": 220},
                    "fills": "trailing"
                   }
@@ -4268,7 +4268,7 @@
         },
         {
          "id": "n11h",
-         "name": "Automatic",
+         "name": "Default model",
          "children": [
           {
            "id": "n11i",
@@ -4278,14 +4278,14 @@
           },
           {
            "id": "n11j",
-           "name": "Automatic",
-           "text": "Automatic",
+           "name": "Default model",
+           "text": "Default model",
            "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
           },
           {
            "id": "n11k",
-           "name": "Include the model the server wou",
-           "text": "Include the model the server would choose when known. Show the provider alongside model names in the menu.",
+           "name": "Show the model new sessions will",
+           "text": "Show the model new sessions will use. Include the provider beside each model name in the menu.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",

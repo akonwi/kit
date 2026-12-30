@@ -153,8 +153,10 @@ responses. If the target disappears, ask for another rather than sending
 anything to a fallback.
 
 - **Default model** applies to new sessions without an explicit model.
-  **Automatic** clears the override. Show the server's current choice beside
-  Automatic when known. Existing sessions keep their model.
+  Show the model name directly. Without an override, show the model the
+  server would use now, or **No model available** if it has none. Offer
+  **Clear Override** in the menu only when an override is set. Existing
+  sessions keep their model.
 - **Compaction model** summarizes context. **Session’s own model** clears
   the override. Existing sessions pick up a change on Reload.
 - Both menus pair model names with providers. Save exact `provider/model`
