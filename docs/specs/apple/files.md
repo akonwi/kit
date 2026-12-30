@@ -146,21 +146,21 @@ owns where a file opens, [Review](review.md) owns comments and
 
 ### Jump between headings (10)
 
-- In Preview, use the [transcript’s floating section chooser](transcript.md#mac)
+- In Preview, use the [transcript’s section chooser](transcript.md#mac)
   when the document is taller than the reading area and has at least two
   destinations. Hide it in Source. Use rendered headings in document order,
   with **Overview** for content before the first heading. Index only loaded
   content. Identify headings by source location, not title.
-- Float `SectionChooser` at the top right of the reading column. Show the
+- Place `SectionChooser` in the file header between Preview/Source and
+  Find. Keep it there as the document scrolls. Show the
   current heading, position (e.g. **4 / 6**) and Previous and Next arrows.
   Disable the arrow at either end. The title opens the full outline with the
   current section checked. Choosing a section reveals its heading clear of
   the controls. Dismissing the outline leaves the reading position alone.
-- Never cover prose or move the document to make room. Shorten the title
-  first, then collapse to a **Sections** button in the trailing gutter. If
-  the gutter is too narrow, use the existing Preview toolbar, as on board
-  10. Keep a 44 pt touch target. VoiceOver announces the full heading and
-  position even when collapsed.
+- Fit the chooser to the available header space without adding a row or
+  moving the document. Shorten the title first, then collapse to a
+  **Sections** button in the same spot. Keep a 44 pt touch target.
+  VoiceOver announces the full heading and position even when collapsed.
 - Follow the heading at or above the top reading line. Scrolling, Find,
   links and comment jumps update the indicator without a second scroll.
   On refresh or return from Source, restore the nearest source line and

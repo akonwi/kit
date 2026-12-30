@@ -214,6 +214,7 @@
      "style": {"height": 34}
     },
     {"name": "Space", "children": [], "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}},
+    {"name": "Navigation", "children": [], "style": {"layout": "row", "align": "center"}, "slot": "children"},
     {
      "name": "magnifying-glass",
      "children": [
@@ -9308,7 +9309,27 @@
              ],
              "style": {"layout": "row", "align": "center", "gap": 14, "padding": [8, 14, 8, 8]}
             },
-            {"id": "n25e", "name": "FileMode", "component": "FileMode", "props": {"preview": "yes", "source": "no"}},
+            {
+             "id": "n25e",
+             "name": "FileMode",
+             "component": "FileMode",
+             "props": {"preview": "yes", "source": "no"},
+             "children": [
+              {
+               "id": "n25o",
+               "name": "Sections",
+               "children": [
+                {
+                 "id": "n25p",
+                 "name": "Offline drafts",
+                 "component": "SectionChooser",
+                 "props": {"title": "Offline drafts", "position": "4 / 6", "mode": "full"}
+                }
+               ],
+               "style": {"layout": "column", "align": "end", "gap": 6, "margin": [0, 10, 0, 0]}
+              }
+             ]
+            },
             {
              "id": "n25f",
              "name": "Rule",
@@ -9318,6 +9339,7 @@
             {
              "id": "n25g",
              "name": "Preview",
+             "style": {"layout": "column", "align": "stretch", "gap": 12, "padding": [14, 32, 24, 32]},
              "children": [
               {
                "id": "n25h",
@@ -9371,22 +9393,8 @@
                 "text": "Reopen the session to continue where you left off. Each session keeps its own draft.",
                 "role": "body"
                }
-              },
-              {
-               "id": "n25o",
-               "name": "Sections",
-               "children": [
-                {
-                 "id": "n25p",
-                 "name": "Offline drafts",
-                 "component": "SectionChooser",
-                 "props": {"title": "Offline drafts", "position": "4 / 6", "mode": "full"}
-                }
-               ],
-               "style": {"layout": "column", "align": "end", "pin": {"right": 32, "top": 12}, "gap": 6}
               }
-             ],
-             "style": {"layout": "column", "align": "stretch", "gap": 12, "padding": [14, 32, 24, 32]}
+             ]
             }
            ],
            "style": {
@@ -9414,6 +9422,14 @@
           {
            "id": "n25s",
            "name": "Surface",
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"width": 1, "color": "$color-accent"}
+           },
            "children": [
             {
              "id": "n25t",
@@ -9447,7 +9463,27 @@
              ],
              "style": {"layout": "row", "align": "center", "gap": 14, "padding": [8, 14, 8, 8]}
             },
-            {"id": "n25z", "name": "FileMode", "component": "FileMode", "props": {"preview": "yes", "source": "no"}},
+            {
+             "id": "n25z",
+             "name": "FileMode",
+             "component": "FileMode",
+             "props": {"preview": "yes", "source": "no"},
+             "children": [
+              {
+               "id": "n269",
+               "name": "Sections",
+               "style": {"layout": "column", "align": "end", "gap": 6, "margin": [0, 10, 0, 0]},
+               "children": [
+                {
+                 "id": "n26a",
+                 "name": "Offline drafts",
+                 "component": "SectionChooser",
+                 "props": {"title": "Offline drafts", "position": "4 / 6", "mode": "full"}
+                }
+               ]
+              }
+             ]
+            },
             {
              "id": "n260",
              "name": "Rule",
@@ -9457,6 +9493,7 @@
             {
              "id": "n261",
              "name": "Preview",
+             "style": {"layout": "column", "align": "stretch", "gap": 12, "padding": [14, 32, 24, 32]},
              "children": [
               {
                "id": "n262",
@@ -9510,77 +9547,55 @@
                 "text": "Reopen the session to continue where you left off. Each session keeps its own draft.",
                 "role": "body"
                }
+              }
+             ]
+            },
+            {
+             "id": "n26b",
+             "name": "MacMenu",
+             "component": "MacMenu",
+             "props": {},
+             "children": [
+              {
+               "id": "n26c",
+               "name": "Overview",
+               "component": "MacMenuItem",
+               "props": {"label": "Overview", "lead": "space"}
               },
               {
-               "id": "n269",
-               "name": "Sections",
-               "children": [
-                {
-                 "id": "n26a",
-                 "name": "Offline drafts",
-                 "component": "SectionChooser",
-                 "props": {"title": "Offline drafts", "position": "4 / 6", "mode": "full"}
-                },
-                {
-                 "id": "n26b",
-                 "name": "MacMenu",
-                 "component": "MacMenu",
-                 "props": {},
-                 "children": [
-                  {
-                   "id": "n26c",
-                   "name": "Overview",
-                   "component": "MacMenuItem",
-                   "props": {"label": "Overview", "lead": "space"}
-                  },
-                  {
-                   "id": "n26d",
-                   "name": "Saving drafts",
-                   "component": "MacMenuItem",
-                   "props": {"label": "Saving drafts", "lead": "space"}
-                  },
-                  {
-                   "id": "n26e",
-                   "name": "Attachments",
-                   "component": "MacMenuItem",
-                   "props": {"label": "Attachments", "lead": "space"}
-                  },
-                  {
-                   "id": "n26f",
-                   "name": "Offline drafts",
-                   "component": "MacMenuItem",
-                   "props": {"label": "Offline drafts", "lead": "check"}
-                  },
-                  {
-                   "id": "n26g",
-                   "name": "Restoring a session",
-                   "component": "MacMenuItem",
-                   "props": {"label": "Restoring a session", "lead": "space"}
-                  },
-                  {
-                   "id": "n26h",
-                   "name": "Troubleshooting",
-                   "component": "MacMenuItem",
-                   "props": {"label": "Troubleshooting", "lead": "space"}
-                  }
-                 ],
-                 "style": {"width": 242}
-                }
-               ],
-               "style": {"layout": "column", "align": "end", "pin": {"right": 32, "top": 12}, "gap": 6}
+               "id": "n26d",
+               "name": "Saving drafts",
+               "component": "MacMenuItem",
+               "props": {"label": "Saving drafts", "lead": "space"}
+              },
+              {
+               "id": "n26e",
+               "name": "Attachments",
+               "component": "MacMenuItem",
+               "props": {"label": "Attachments", "lead": "space"}
+              },
+              {
+               "id": "n26f",
+               "name": "Offline drafts",
+               "component": "MacMenuItem",
+               "props": {"label": "Offline drafts", "lead": "check"}
+              },
+              {
+               "id": "n26g",
+               "name": "Restoring a session",
+               "component": "MacMenuItem",
+               "props": {"label": "Restoring a session", "lead": "space"}
+              },
+              {
+               "id": "n26h",
+               "name": "Troubleshooting",
+               "component": "MacMenuItem",
+               "props": {"label": "Troubleshooting", "lead": "space"}
               }
              ],
-             "style": {"layout": "column", "align": "stretch", "gap": 12, "padding": [14, 32, 24, 32]}
+             "style": {"width": 242, "pin": {"right": 108, "top": 95}}
             }
-           ],
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "fill": "$color-surface",
-            "radius": 12,
-            "clip": true,
-            "border": {"width": 1, "color": "$color-accent"}
-           }
+           ]
           }
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 12}
@@ -9611,23 +9626,30 @@
             {
              "id": "n26m",
              "name": "Preview controls",
+             "style": {"layout": "column", "align": "stretch"},
              "children": [
-              {"id": "n26n", "name": "FileMode", "component": "FileMode", "props": {"preview": "yes", "source": "no"}},
               {
-               "id": "n26o",
-               "name": "Sections",
+               "id": "n26n",
+               "name": "FileMode",
+               "component": "FileMode",
+               "props": {"preview": "yes", "source": "no"},
                "children": [
                 {
-                 "id": "n26p",
-                 "name": "Offline drafts",
-                 "component": "SectionChooser",
-                 "props": {"title": "Offline drafts", "position": "4 / 6", "mode": "compact"}
+                 "id": "n26o",
+                 "name": "Sections",
+                 "children": [
+                  {
+                   "id": "n26p",
+                   "name": "Offline drafts",
+                   "component": "SectionChooser",
+                   "props": {"title": "Offline drafts", "position": "4 / 6", "mode": "compact"}
+                  }
+                 ],
+                 "style": {"layout": "column", "align": "end", "gap": 6, "margin": [0, 10, 0, 0]}
                 }
-               ],
-               "style": {"layout": "column", "align": "end", "pin": {"right": 110, "top": 10}, "gap": 6}
+               ]
               }
-             ],
-             "style": {"layout": "column", "align": "stretch"}
+             ]
             },
             {
              "id": "n26q",
@@ -9888,8 +9910,8 @@
           },
           {
            "id": "n2am",
-           "name": "Float the pill over unused space",
-           "text": "Float the pill over unused space at the top right. Shorten its title, then collapse to a menu button. Use the existing toolbar if the gutter is too narrow.",
+           "name": "Header placement",
+           "text": "Keep the chooser in the file header between Preview / Source and Find. Shorten the title, then use the Sections button at narrow widths.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
