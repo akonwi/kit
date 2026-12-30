@@ -91,9 +91,10 @@ page handling. The sample report is web content, not Kit styling.
   Keep the query on no match and show **No matches**. Escape restores page
   focus. Clear highlights when the document changes. **⌘+**, **⌘−** and
   **⌘0** change or reset page zoom, not Kit chrome or other tabs.
-- **Copy Address** copies the complete sanitized URL. Briefly confirm in
-  the field and announce once to VoiceOver. Never replace an active edit
-  with feedback. **Open in Default Browser** leaves the Kit tab intact.
+- **Copy Address** copies the complete sanitized URL. Show the shared
+  [copy glimmer](README.md#copy-feedback) across the address field without
+  replacing the URL or disturbing an edit. **Open in Default Browser**
+  leaves the Kit tab intact.
 
 ## Element comments (04)
 
@@ -102,7 +103,10 @@ page handling. The sample report is web content, not Kit styling.
   outlines a target and shows its label and dimensions. Hold ⌘ for the
   innermost element. A cross-origin frame selects as one element.
 - Click to select. Anchor the editor beside the selection, flipping and
-  clamping it to the visible pane. Keep the outline aligned on scroll,
+  clamping it to the visible pane. Use one glass surface behind the path,
+  screenshot toggle and comment controls. Maintain contrast over light and
+  dark sites. With Reduce Transparency, use an opaque surface instead.
+  Keep the outline aligned on scroll,
   resize and zoom. Use the breadcrumb or ↑ and ↓ to select a parent or
   child. Preserve typed text. Let the editor keep its own editing keys.
 - Use [Review’s](review.md) `CommentBox`, including dictation and multiline

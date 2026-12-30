@@ -21,6 +21,17 @@ For loading content, use skeletons rather than spinners. Reserve the final
 layout and replace placeholders in place as content arrives. Skip skeletons
 for instant loads and keep existing content visible during refresh.
 
+### Copy feedback
+
+On Mac and iPhone, after a successful copy of selected text, sweep one
+subtle accent glimmer across the visible selection over 350 ms. Clip it to
+selected text on each line. Keep the text legible and preserve the native
+selection, focus and scroll position. Don’t add a toast or replace the text.
+With Reduce Motion, fade the highlight in place. Announce success once to
+VoiceOver if the system hasn’t already done so. Never glimmer on failure.
+[Copy Address](browser.md#agent-and-page-tools-03) uses the whole URL field
+as the target. Copying an image or file is a separate action.
+
 ## Flows
 
 | Area | Spec |
