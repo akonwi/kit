@@ -890,13 +890,13 @@
                    }
                   }
                  ],
-                 "style": {"layout": "row", "align": "center", "fill": "$color-accent/19"}
+                 "style": {"layout": "row", "align": "center", "fill": "$color-accent/22", "radius": 2}
                 },
                 {
                  "id": "n4y",
                  "name": " before rounding.",
                  "text": " before rounding.",
-                 "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+                 "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono", "line_height": 22}
                 }
                ],
                "style": {"layout": "row", "align": "center"}
