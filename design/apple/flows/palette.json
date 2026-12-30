@@ -1264,16 +1264,22 @@
            "name": "Palette",
            "children": [
             {
-             "id": "n9z",
+             "id": "n6a",
+             "name": "Model",
+             "component": "PickerHeading",
+             "props": {"title": "Model", "detail": "Choose the model for this session."}
+            },
+            {
+             "id": "n7c",
              "children": [
               {
-               "id": "na0",
+               "id": "n7d",
                "icon": "magnifying-glass",
                "name": "G",
                "style": {"color": "$color-text-muted", "size": 14}
               },
               {
-               "id": "na1",
+               "id": "n7e",
                "name": "Query",
                "style": {"color": "$color-text-muted", "size": "$text-md"},
                "text": "Search models…"
@@ -1282,10 +1288,9 @@
              "name": "Search",
              "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
             },
-            {"id": "na2", "component": "MacMenuRule", "name": "Rule"},
-            {"id": "na3", "component": "MacMenuTitle", "name": "Title", "props": {"label": "Model"}},
+            {"id": "n7f", "component": "MacMenuRule", "name": "Rule"},
             {
-             "id": "na4",
+             "id": "n7g",
              "component": "MacMenuItem",
              "name": "M1",
              "props": {
@@ -1297,7 +1302,7 @@
              }
             },
             {
-             "id": "nac",
+             "id": "n7h",
              "component": "MacMenuItem",
              "name": "M2",
              "props": {
@@ -1308,7 +1313,7 @@
              }
             },
             {
-             "id": "nad",
+             "id": "n9z",
              "component": "MacMenuItem",
              "name": "M3",
              "props": {
@@ -1319,7 +1324,7 @@
              }
             },
             {
-             "id": "nae",
+             "id": "na0",
              "component": "MacMenuItem",
              "name": "M4",
              "props": {
@@ -1330,7 +1335,7 @@
              }
             },
             {
-             "id": "naf",
+             "id": "na1",
              "component": "MacMenuItem",
              "name": "M5",
              "props": {
@@ -1341,7 +1346,7 @@
              }
             },
             {
-             "id": "nag",
+             "id": "na2",
              "component": "MacMenuItem",
              "name": "M6",
              "props": {
@@ -1352,7 +1357,7 @@
              }
             },
             {
-             "id": "nah",
+             "id": "na3",
              "component": "MacMenuItem",
              "name": "M7",
              "props": {
@@ -1363,7 +1368,7 @@
              }
             },
             {
-             "id": "nai",
+             "id": "na4",
              "component": "MacMenuItem",
              "name": "M8",
              "props": {
@@ -1374,7 +1379,7 @@
              }
             },
             {
-             "id": "naj",
+             "id": "nac",
              "component": "MacMenuItem",
              "name": "M9",
              "props": {
@@ -1408,16 +1413,22 @@
            "props": {},
            "children": [
             {
-             "id": "nan",
+             "id": "nad",
+             "name": "Model",
+             "component": "PickerHeading",
+             "props": {"title": "Model", "detail": "Model can change when the turn ends."}
+            },
+            {
+             "id": "nae",
              "children": [
               {
-               "id": "nao",
+               "id": "naf",
                "icon": "magnifying-glass",
                "name": "G",
                "style": {"color": "$color-text-muted", "size": 14}
               },
               {
-               "id": "nap",
+               "id": "nag",
                "name": "Query",
                "style": {"color": "$color-text-muted", "size": "$text-md"},
                "text": "Search models…"
@@ -1426,23 +1437,9 @@
              "name": "Search",
              "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
             },
-            {"id": "naq", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
-            {"id": "nar", "name": "Model", "component": "MacMenuTitle", "props": {"label": "Model"}},
+            {"id": "nah", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
             {
-             "id": "nas",
-             "name": "Availability",
-             "children": [
-              {
-               "id": "nat",
-               "name": "Model can change when the turn e",
-               "text": "Model can change when the turn ends",
-               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
-              }
-             ],
-             "style": {"layout": "row", "align": "center", "padding": [5, 15, 9, 15]}
-            },
-            {
-             "id": "nau",
+             "id": "nai",
              "component": "MacMenuItem",
              "name": "M1",
              "props": {
@@ -1455,7 +1452,7 @@
              "parts": {"Label": {"opacity": 0.78}, "Shortcut": {"opacity": 0.78}, "Glyph": {"opacity": 0.78}}
             },
             {
-             "id": "nav",
+             "id": "naj",
              "component": "MacMenuItem",
              "name": "M2",
              "props": {
@@ -1468,7 +1465,7 @@
              "parts": {"Label": {"opacity": 0.78}, "Shortcut": {"opacity": 0.78}, "Glyph": {"opacity": 0.78}}
             },
             {
-             "id": "naw",
+             "id": "nan",
              "component": "MacMenuItem",
              "name": "M3",
              "props": {
@@ -1508,16 +1505,22 @@
            "name": "Palette",
            "children": [
             {
-             "id": "nb1",
+             "id": "nao",
+             "name": "Thinking",
+             "component": "PickerHeading",
+             "props": {"title": "Thinking", "detail": "Set how much reasoning GPT-6 Luna uses."}
+            },
+            {
+             "id": "nap",
              "children": [
               {
-               "id": "nb2",
+               "id": "naq",
                "icon": "magnifying-glass",
                "name": "G",
                "style": {"color": "$color-text-muted", "size": 14}
               },
               {
-               "id": "nb3",
+               "id": "nar",
                "name": "Query",
                "style": {"color": "$color-text-muted", "size": "$text-md"},
                "text": "Search thinking levels…"
@@ -1526,28 +1529,27 @@
              "name": "Search",
              "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
             },
-            {"id": "nb4", "component": "MacMenuRule", "name": "Rule"},
-            {"id": "nb5", "component": "MacMenuTitle", "name": "Title", "props": {"label": "Thinking · GPT-6 Luna"}},
+            {"id": "nas", "component": "MacMenuRule", "name": "Rule"},
             {
-             "id": "nb6",
+             "id": "nat",
              "component": "MacMenuItem",
              "name": "T1",
              "props": {"glyph": "lightbulb", "label": "minimal"}
             },
-            {"id": "nb7", "component": "MacMenuItem", "name": "T2", "props": {"glyph": "lightbulb", "label": "low"}},
+            {"id": "nau", "component": "MacMenuItem", "name": "T2", "props": {"glyph": "lightbulb", "label": "low"}},
             {
-             "id": "njf",
+             "id": "nav",
              "component": "MacMenuItem",
              "name": "T3",
              "props": {"glyph": "lightbulb", "keyed": "yes", "label": "medium", "shortcut": "✓"}
             },
             {
-             "id": "njg",
+             "id": "naw",
              "component": "MacMenuItem",
              "name": "T4",
              "props": {"glyph": "lightbulb", "label": "high", "state": "highlighted"}
             },
-            {"id": "njh", "component": "MacMenuItem", "name": "T5", "props": {"glyph": "lightbulb", "label": "xhigh"}}
+            {"id": "nb1", "component": "MacMenuItem", "name": "T5", "props": {"glyph": "lightbulb", "label": "xhigh"}}
            ],
            "component": "MacMenu",
            "style": {"width": "full"}
@@ -1572,16 +1574,22 @@
            "props": {},
            "children": [
             {
-             "id": "njz",
+             "id": "nb2",
+             "name": "Theme",
+             "component": "PickerHeading",
+             "props": {"title": "Theme", "detail": "Preview a theme for the current appearance."}
+            },
+            {
+             "id": "nb3",
              "children": [
               {
-               "id": "nmf",
+               "id": "nb4",
                "icon": "magnifying-glass",
                "name": "G",
                "style": {"color": "$color-text-muted", "size": 14}
               },
               {
-               "id": "nmg",
+               "id": "nb5",
                "name": "Query",
                "style": {"color": "$color-text-muted", "size": "$text-md"},
                "text": "Search themes…"
@@ -1590,10 +1598,9 @@
              "name": "Search",
              "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
             },
-            {"id": "nmh", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
-            {"id": "nmi", "name": "Theme", "component": "MacMenuTitle", "props": {"label": "Theme"}},
+            {"id": "nb6", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
             {
-             "id": "nmj",
+             "id": "nb7",
              "name": "Kit dark",
              "component": "MacMenuItem",
              "props": {
@@ -1606,7 +1613,7 @@
              }
             },
             {
-             "id": "nmk",
+             "id": "njf",
              "name": "Kit light",
              "component": "MacMenuItem",
              "props": {
@@ -1619,7 +1626,7 @@
              }
             },
             {
-             "id": "nml",
+             "id": "njg",
              "name": "Grove",
              "component": "MacMenuItem",
              "props": {
@@ -1632,7 +1639,7 @@
              }
             },
             {
-             "id": "nmm",
+             "id": "njh",
              "name": "Slate",
              "component": "MacMenuItem",
              "props": {
@@ -1667,16 +1674,22 @@
            "props": {},
            "children": [
             {
-             "id": "nmq",
+             "id": "njz",
+             "name": "Tabs",
+             "component": "PickerHeading",
+             "props": {"title": "Tabs", "detail": "Switch to an open tab in this workspace."}
+            },
+            {
+             "id": "nmf",
              "children": [
               {
-               "id": "nmr",
+               "id": "nmg",
                "icon": "magnifying-glass",
                "name": "G",
                "style": {"color": "$color-text-muted", "size": 14}
               },
               {
-               "id": "nms",
+               "id": "nmh",
                "name": "Query",
                "style": {"color": "$color-text-muted", "size": "$text-md"},
                "text": "Search tabs…"
@@ -1685,10 +1698,9 @@
              "name": "Search",
              "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
             },
-            {"id": "nmt", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
-            {"id": "nmu", "name": "Tabs", "component": "MacMenuTitle", "props": {"label": "Tabs"}},
+            {"id": "nmi", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
             {
-             "id": "nmv",
+             "id": "nmj",
              "name": "Agent",
              "component": "MacMenuItem",
              "props": {
@@ -1700,7 +1712,7 @@
              }
             },
             {
-             "id": "nmw",
+             "id": "nmk",
              "name": "Browser",
              "component": "MacMenuItem",
              "props": {
@@ -1712,7 +1724,7 @@
              }
             },
             {
-             "id": "nmx",
+             "id": "nml",
              "name": "Terminal",
              "component": "MacMenuItem",
              "props": {
@@ -1724,7 +1736,7 @@
              }
             },
             {
-             "id": "nmy",
+             "id": "nmm",
              "name": "Scratchpad",
              "component": "MacMenuItem",
              "props": {"label": "Scratchpad", "glyph": "note-pencil", "shortcut": "", "keyed": "no", "state": "rest"}

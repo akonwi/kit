@@ -445,6 +445,27 @@
      }
     }
    ]
+  },
+  "PickerHeading": {
+   "name": "PickerHeading",
+   "props": {"title": "Model", "detail": "Choose the model for this session."},
+   "children": [
+    {"name": "Title", "text": "Model", "style": {"size": 16, "color": "$color-text", "weight": 600}, "slot": "title"},
+    {
+     "name": "Description",
+     "text": "Choose the model for this session.",
+     "style": {
+      "size": 13,
+      "color": "$color-text-muted",
+      "weight": 400,
+      "width": "full",
+      "wrap": true,
+      "line_height": 18
+     },
+     "slot": "detail"
+    }
+   ],
+   "style": {"layout": "column", "align": "stretch", "gap": 3, "padding": [10, 14, 4, 14]}
   }
  },
  "boards": [
@@ -873,10 +894,16 @@
          "children": [
           {
            "id": "n18",
+           "name": "Model",
+           "component": "PickerHeading",
+           "props": {"title": "Model", "detail": "Choose the model for this session."}
+          },
+          {
+           "id": "n19",
            "children": [
-            {"id": "n19", "icon": "magnifying-glass", "name": "G", "style": {"color": "$color-text-muted", "size": 14}},
+            {"id": "n1a", "icon": "magnifying-glass", "name": "G", "style": {"color": "$color-text-muted", "size": 14}},
             {
-             "id": "n1a",
+             "id": "n1b",
              "name": "Query",
              "style": {"color": "$color-text-muted", "size": "$text-md"},
              "text": "Search models…"
@@ -885,8 +912,7 @@
            "name": "Search",
            "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
           },
-          {"id": "n1b", "component": "MacMenuRule", "name": "Rule"},
-          {"id": "n1c", "component": "MacMenuTitle", "name": "Title", "props": {"label": "Model"}},
+          {"id": "n1c", "component": "MacMenuRule", "name": "Rule"},
           {
            "id": "n1d",
            "component": "MacMenuItem",
@@ -1021,10 +1047,16 @@
          "children": [
           {
            "id": "n1m",
+           "name": "Thinking",
+           "component": "PickerHeading",
+           "props": {"title": "Thinking", "detail": "Set how much reasoning GPT-6 Luna uses."}
+          },
+          {
+           "id": "n1n",
            "children": [
-            {"id": "n1n", "icon": "magnifying-glass", "name": "G", "style": {"color": "$color-text-muted", "size": 14}},
+            {"id": "n1o", "icon": "magnifying-glass", "name": "G", "style": {"color": "$color-text-muted", "size": 14}},
             {
-             "id": "n1o",
+             "id": "n1p",
              "name": "Query",
              "style": {"color": "$color-text-muted", "size": "$text-md"},
              "text": "Search thinking levels…"
@@ -1033,8 +1065,7 @@
            "name": "Search",
            "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
           },
-          {"id": "n1p", "component": "MacMenuRule", "name": "Rule"},
-          {"id": "n1q", "component": "MacMenuTitle", "name": "Title", "props": {"label": "Thinking · GPT-6 Luna"}},
+          {"id": "n1q", "component": "MacMenuRule", "name": "Rule"},
           {"id": "n1r", "component": "MacMenuItem", "name": "T1", "props": {"glyph": "lightbulb", "label": "minimal"}},
           {"id": "n1s", "component": "MacMenuItem", "name": "T2", "props": {"glyph": "lightbulb", "label": "low"}},
           {

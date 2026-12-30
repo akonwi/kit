@@ -77,6 +77,11 @@ components. See the [Vellum export](../../../design/apple/flows/palette.json).
 
 ## Mac choices (03)
 
+Start each picker with `PickerHeading`: its title and a short description
+of what the choice affects. If the choice is locked, show the reason in
+place of the description. Put search directly below the heading, then the
+options. Keep the heading and search visible as the options scroll.
+
 Use the whole search string, including spaces. Reveal the current value on
 open. A checkmark identifies the saved value independently of the highlight.
 Return or a click commits the highlighted or clicked row and closes the list.
