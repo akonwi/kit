@@ -4436,6 +4436,16 @@
           {
            "id": "n12a",
            "name": "Add override",
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "gap": 14,
+            "padding": 16,
+            "fill": "$color-text/4",
+            "radius": 12,
+            "continuous": true,
+            "width": "full"
+           },
            "children": [
             {
              "id": "n12b",
@@ -4465,57 +4475,65 @@
             },
             {
              "id": "n12f",
-             "name": "Identifier",
+             "name": "Override fields",
              "children": [
               {
                "id": "n12u",
-               "name": "Model identifier",
-               "text": "Model identifier",
-               "style": {"size": 13, "color": "$color-text", "weight": 400}
+               "name": "Identifier",
+               "children": [
+                {
+                 "id": "n132",
+                 "name": "Model identifier",
+                 "text": "Model identifier",
+                 "style": {"size": 13, "color": "$color-text", "weight": 400}
+                },
+                {
+                 "id": "n1g4",
+                 "name": "MacField",
+                 "component": "MacField",
+                 "props": {"text": "openai/gpt-6-mini", "state": "filled"},
+                 "style": {"width": "full"},
+                 "parts": {"Text": {"font": "$font-mono", "size": 12}}
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 6, "width": 0, "grow": 1}
               },
               {
-               "id": "n132",
-               "name": "MacField",
-               "component": "MacField",
-               "props": {"text": "openai/gpt-6-mini", "state": "filled"},
-               "style": {"width": "full"},
-               "parts": {"Text": {"font": "$font-mono", "size": 12}}
+               "id": "n1g5",
+               "name": "Tokens",
+               "children": [
+                {
+                 "id": "n1g6",
+                 "name": "Context limit",
+                 "text": "Context limit",
+                 "style": {"size": 13, "color": "$color-text", "weight": 400}
+                },
+                {
+                 "id": "n1g7",
+                 "name": "Limit",
+                 "children": [
+                  {
+                   "id": "n1g8",
+                   "name": "MacField",
+                   "component": "MacField",
+                   "props": {"text": "128000", "state": "focused"},
+                   "style": {"width": 118},
+                   "parts": {"Text": {"font": "$font-mono", "size": 12}}
+                  },
+                  {
+                   "id": "n1g9",
+                   "name": "tokens",
+                   "text": "tokens",
+                   "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+                  }
+                 ],
+                 "style": {"layout": "row", "align": "center", "gap": 8}
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 6}
               }
              ],
-             "style": {"layout": "column", "align": "stretch", "gap": 6}
-            },
-            {
-             "id": "n13g",
-             "name": "Tokens",
-             "children": [
-              {
-               "id": "n13h",
-               "name": "Context limit",
-               "text": "Context limit",
-               "style": {"size": 13, "color": "$color-text", "weight": 400}
-              },
-              {
-               "id": "n13i",
-               "name": "Space",
-               "children": [],
-               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-              },
-              {
-               "id": "n13j",
-               "name": "MacField",
-               "component": "MacField",
-               "props": {"text": "128000", "state": "focused"},
-               "style": {"width": 118},
-               "parts": {"Text": {"font": "$font-mono", "size": 12}}
-              },
-              {
-               "id": "n13k",
-               "name": "tokens",
-               "text": "tokens",
-               "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
-              }
-             ],
-             "style": {"layout": "row", "align": "center", "gap": 8}
+             "style": {"layout": "row", "align": "start", "gap": 14, "width": "full"}
             },
             {
              "id": "n13l",
@@ -4542,17 +4560,7 @@
              ],
              "style": {"layout": "row", "align": "center", "gap": 8}
             }
-           ],
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "gap": 14,
-            "padding": 16,
-            "fill": "$color-text/4",
-            "radius": 12,
-            "continuous": true,
-            "width": "full"
-           }
+           ]
           },
           {
            "id": "n13p",
@@ -4617,6 +4625,16 @@
           {
            "id": "n175",
            "name": "Add override",
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "gap": 14,
+            "padding": 16,
+            "fill": "$color-text/4",
+            "radius": 12,
+            "continuous": true,
+            "width": "full"
+           },
            "children": [
             {
              "id": "n176",
@@ -4646,57 +4664,65 @@
             },
             {
              "id": "n17f",
-             "name": "Identifier",
+             "name": "Override fields",
              "children": [
               {
-               "id": "n17g",
-               "name": "Model identifier",
-               "text": "Model identifier",
-               "style": {"size": 13, "color": "$color-text", "weight": 400}
+               "id": "n1ga",
+               "name": "Identifier",
+               "children": [
+                {
+                 "id": "n1gb",
+                 "name": "Model identifier",
+                 "text": "Model identifier",
+                 "style": {"size": 13, "color": "$color-text", "weight": 400}
+                },
+                {
+                 "id": "n1gc",
+                 "name": "MacField",
+                 "component": "MacField",
+                 "props": {"text": "openai/gpt-6-mini", "state": "filled"},
+                 "style": {"width": "full"},
+                 "parts": {"Text": {"font": "$font-mono", "size": 12}}
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 6, "width": 0, "grow": 1}
               },
               {
-               "id": "n17h",
-               "name": "MacField",
-               "component": "MacField",
-               "props": {"text": "openai/gpt-6-mini", "state": "filled"},
-               "style": {"width": "full"},
-               "parts": {"Text": {"font": "$font-mono", "size": 12}}
+               "id": "n1gd",
+               "name": "Tokens",
+               "children": [
+                {
+                 "id": "n1ge",
+                 "name": "Context limit",
+                 "text": "Context limit",
+                 "style": {"size": 13, "color": "$color-text", "weight": 400}
+                },
+                {
+                 "id": "n1gf",
+                 "name": "Limit",
+                 "children": [
+                  {
+                   "id": "n1gg",
+                   "name": "MacField",
+                   "component": "MacField",
+                   "props": {"text": "0", "state": "error"},
+                   "style": {"width": 118},
+                   "parts": {"Text": {"font": "$font-mono", "size": 12}}
+                  },
+                  {
+                   "id": "n1gh",
+                   "name": "tokens",
+                   "text": "tokens",
+                   "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+                  }
+                 ],
+                 "style": {"layout": "row", "align": "center", "gap": 8}
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 6}
               }
              ],
-             "style": {"layout": "column", "align": "stretch", "gap": 6}
-            },
-            {
-             "id": "n17i",
-             "name": "Tokens",
-             "children": [
-              {
-               "id": "n17j",
-               "name": "Context limit",
-               "text": "Context limit",
-               "style": {"size": 13, "color": "$color-text", "weight": 400}
-              },
-              {
-               "id": "n17k",
-               "name": "Space",
-               "children": [],
-               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-              },
-              {
-               "id": "n17l",
-               "name": "MacField",
-               "component": "MacField",
-               "props": {"text": "0", "state": "error"},
-               "style": {"width": 118},
-               "parts": {"Text": {"font": "$font-mono", "size": 12}}
-              },
-              {
-               "id": "n17m",
-               "name": "tokens",
-               "text": "tokens",
-               "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
-              }
-             ],
-             "style": {"layout": "row", "align": "center", "gap": 8}
+             "style": {"layout": "row", "align": "start", "gap": 14, "width": "full"}
             },
             {
              "id": "n17n",
@@ -4722,7 +4748,7 @@
                }
               }
              ],
-             "style": {"layout": "row", "align": "center", "gap": 7}
+             "style": {"layout": "row", "align": "start", "gap": 7, "width": 164, "align_self": "end"}
             },
             {
              "id": "n17q",
@@ -4749,17 +4775,7 @@
              ],
              "style": {"layout": "row", "align": "center", "gap": 8}
             }
-           ],
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "gap": 14,
-            "padding": 16,
-            "fill": "$color-text/4",
-            "radius": 12,
-            "continuous": true,
-            "width": "full"
-           }
+           ]
           },
           {
            "id": "n17u",

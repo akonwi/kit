@@ -173,8 +173,10 @@ anything to a fallback.
 
 - **Add Model** opens an inline editor above the saved overrides. Choose
   a model without an override to fill its exact ID and suggested limit,
-  or type the ID. Omit the picker without a catalog. **Cancel** or Escape
-  discards the draft. Close on **Add** only after a successful save.
+  or type the ID. Omit the picker without a catalog. Place **Model identifier**
+  and **Context limit** side by side with labels above. Give the identifier
+  the remaining width. Stack the fields if they won't fit. **Cancel** or
+  Escape discards the draft. Close on **Add** only after a successful save.
 - Require a unique `provider/model` and a whole number from 1 through
   100,000,000 tokens. Disable Add and explain invalid input beside the
   field. At 256 overrides, disable Add Model until one is removed.
