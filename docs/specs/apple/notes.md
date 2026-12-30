@@ -160,9 +160,10 @@ keep review available and check the revision before retrying.
   as one undoable edit, including in the comparison. If nothing remains,
   keep the draft, selection and undo history unchanged. Never modify the
   clipboard.
-- If any characters were skipped, show one transient warning toast:
-  **Skipped unsupported characters in pasted text.** Announce it once to
-  VoiceOver. Keep focus in the editor and autosave normally.
+- If any characters were skipped, show one standard warning toast:
+  **Skipped unsupported characters in pasted text.** On Mac it appears at
+  the top right of the window, not inside the Scratchpad tile. Announce it
+  once to VoiceOver. Keep focus in the editor and autosave normally.
 - Check the resulting draft in UTF-8 bytes. Exactly 64 KiB fits. Above
   that limit, keep all supported text editable and show **Notes exceed
   64 KiB. Shorten the text to save.** Pause writes until the draft fits,

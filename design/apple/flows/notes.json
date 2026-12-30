@@ -3647,8 +3647,8 @@
           },
           {
            "id": "n1ey",
-           "name": "Keep an oversized draft editable. Paus",
-           "text": "Keep an oversized draft editable. Pause saving until the notes fit. Skipped characters on paste only need a toast.",
+           "name": "Keep an oversized draft editable. Pa",
+           "text": "Keep an oversized draft editable. Pause saving until the notes fit.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
@@ -4350,8 +4350,8 @@
       },
       {
        "id": "n82",
-       "name": "Skip unsupported characters and show o",
-       "text": "Skip unsupported characters and show one toast. If the notes exceed 64 KiB, keep the full draft available to shorten.",
+       "name": "Skip unsupported characters on paste",
+       "text": "Skip unsupported characters on paste. If the notes exceed 64 KiB, keep the full draft available to shorten.",
        "style": {
         "size": 15,
         "color": "$color-text-muted",
@@ -4385,6 +4385,14 @@
           {
            "id": "n89",
            "name": "Surface",
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"width": 1, "color": "$color-accent"}
+           },
            "children": [
             {
              "id": "n8a",
@@ -4430,39 +4438,8 @@
              "component": "NotesEditor",
              "props": {"text": "## Test names\n\ntheme_dark.png", "state": "text"},
              "style": {"height": 195}
-            },
-            {
-             "id": "nah",
-             "name": "Paste feedback",
-             "children": [
-              {
-               "id": "n4b",
-               "name": "MacToast",
-               "component": "MacToast",
-               "props": {
-                "message": "Skipped unsupported characters in pasted text.",
-                "act": "no",
-                "lead": "glyph",
-                "tone": "warn"
-               }
-              }
-             ],
-             "style": {
-              "layout": "row",
-              "align": "center",
-              "justify": "center",
-              "pin": {"left": 0, "right": 0, "bottom": 16}
-             }
             }
-           ],
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "fill": "$color-surface",
-            "radius": 12,
-            "clip": true,
-            "border": {"width": 1, "color": "$color-accent"}
-           }
+           ]
           }
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 12}
@@ -4918,8 +4895,8 @@
           },
           {
            "id": "nn7",
-           "name": "Insert the supported text as one edit.",
-           "text": "Insert the supported text as one edit. If nothing remains, keep the selection intact. Show one toast and leave the clipboard unchanged.",
+           "name": "Insert the supported text as one edi",
+           "text": "Insert the supported text as one edit. If nothing remains, keep the selection intact. Leave the clipboard unchanged.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
