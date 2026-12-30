@@ -840,6 +840,53 @@
      "when": {"lead": "spinner", "platform": "ios"}
     }
    ]
+  },
+  "SectionChooser": {
+   "name": "SectionChooser",
+   "props": {"title": "Regression test", "position": "2 / 3", "mode": "full"},
+   "children": [
+    {
+     "name": "Title",
+     "text": "Regression test",
+     "style": {"size": 12, "color": "$color-text", "weight": 500},
+     "slot": "title"
+    },
+    {"name": "caret-down", "icon": "caret-down", "style": {"size": 12, "color": "$color-text-muted"}},
+    {
+     "name": "Position",
+     "text": "2 / 3",
+     "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"},
+     "slot": "position"
+    },
+    {
+     "name": "Previous",
+     "component": "MacToolbarItem",
+     "props": {"glyph": "arrow-up"},
+     "style": {"min_width": 28, "width": 28, "height": 28, "padding": 0}
+    },
+    {
+     "name": "Next",
+     "component": "MacToolbarItem",
+     "props": {"glyph": "arrow-down"},
+     "style": {"min_width": 28, "width": 28, "height": 28, "padding": 0}
+    },
+    {"name": "List", "icon": "list", "style": {"size": 18, "color": "$color-text"}}
+   ],
+   "style": {"layout": "row", "align": "center", "gap": 8, "padding": [3, 6, 3, 12], "radius": 24, "glass": {}},
+   "variants": [
+    {"when": {"mode": "full"}, "parts": {"List": {"hidden": true}}},
+    {
+     "when": {"mode": "compact"},
+     "style": {"padding": 0, "width": 36, "height": 36, "justify": "center"},
+     "parts": {
+      "Title": {"hidden": true},
+      "caret-down": {"hidden": true},
+      "Position": {"hidden": true},
+      "Previous": {"hidden": true},
+      "Next": {"hidden": true}
+     }
+    }
+   ]
   }
  },
  "boards": [

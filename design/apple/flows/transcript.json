@@ -1424,52 +1424,7 @@
              "name": "Floating sections",
              "style": {"layout": "row", "align": "center", "pin": {"right": 32, "top": 9}, "width": 246},
              "children": [
-              {
-               "id": "naq",
-               "name": "Section chooser",
-               "children": [
-                {
-                 "id": "nar",
-                 "name": "Regression test",
-                 "text": "Regression test",
-                 "style": {"size": 12, "color": "$color-text", "weight": 500}
-                },
-                {
-                 "id": "nas",
-                 "name": "caret-down",
-                 "icon": "caret-down",
-                 "style": {"size": 12, "color": "$color-text-muted"}
-                },
-                {
-                 "id": "nat",
-                 "name": "2 / 3",
-                 "text": "2 / 3",
-                 "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
-                },
-                {
-                 "id": "nau",
-                 "name": "MacToolbarItem",
-                 "component": "MacToolbarItem",
-                 "props": {"glyph": "arrow-up"},
-                 "style": {"min_width": 28, "width": 28, "height": 28, "padding": 0}
-                },
-                {
-                 "id": "nav",
-                 "name": "MacToolbarItem",
-                 "component": "MacToolbarItem",
-                 "props": {"glyph": "arrow-down"},
-                 "style": {"min_width": 28, "width": 28, "height": 28, "padding": 0}
-                }
-               ],
-               "style": {
-                "layout": "row",
-                "align": "center",
-                "gap": 8,
-                "padding": [3, 6, 3, 12],
-                "radius": 24,
-                "glass": {}
-               }
-              }
+              {"id": "naq", "name": "SectionChooser", "component": "SectionChooser", "props": {}}
              ]
             },
             {
@@ -1714,52 +1669,7 @@
              "name": "Floating sections",
              "style": {"layout": "row", "align": "center", "pin": {"right": 32, "top": 9}, "width": 246},
              "children": [
-              {
-               "id": "nmg",
-               "name": "Section chooser",
-               "children": [
-                {
-                 "id": "nmh",
-                 "name": "Regression test",
-                 "text": "Regression test",
-                 "style": {"size": 12, "color": "$color-text", "weight": 500}
-                },
-                {
-                 "id": "nmi",
-                 "name": "caret-down",
-                 "icon": "caret-down",
-                 "style": {"size": 12, "color": "$color-text-muted"}
-                },
-                {
-                 "id": "nmj",
-                 "name": "2 / 3",
-                 "text": "2 / 3",
-                 "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
-                },
-                {
-                 "id": "nmk",
-                 "name": "MacToolbarItem",
-                 "component": "MacToolbarItem",
-                 "props": {"glyph": "arrow-up"},
-                 "style": {"min_width": 28, "width": 28, "height": 28, "padding": 0}
-                },
-                {
-                 "id": "nml",
-                 "name": "MacToolbarItem",
-                 "component": "MacToolbarItem",
-                 "props": {"glyph": "arrow-down"},
-                 "style": {"min_width": 28, "width": 28, "height": 28, "padding": 0}
-                }
-               ],
-               "style": {
-                "layout": "row",
-                "align": "center",
-                "gap": 8,
-                "padding": [3, 6, 3, 12],
-                "radius": 24,
-                "glass": {}
-               }
-              }
+              {"id": "nmg", "name": "SectionChooser", "component": "SectionChooser", "props": {}}
              ]
             },
             {

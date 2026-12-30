@@ -9210,6 +9210,771 @@
    ],
    "at": [3280, 2840],
    "theme": "light"
+  },
+  {
+   "id": "n24y",
+   "name": "10 · Markdown sections",
+   "style": {
+    "layout": "column",
+    "width": 1520,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n24z",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n250",
+       "name": "FILES  /  10    ·    MARKDOWN SE",
+       "text": "FILES  /  10    ·    MARKDOWN SECTIONS",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono", "tracking": 0.07}
+      },
+      {
+       "id": "n251",
+       "name": "Jump to a heading in a long file",
+       "text": "Jump to a heading in a long file",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n252",
+       "name": "Preview shares the transcript’s ",
+       "text": "Preview shares the transcript’s section chooser. Follow the current heading as you scroll, step through sections with the arrows or open the outline to jump directly.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": 1120,
+        "wrap": true,
+        "line_height": 22
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8}
+    },
+    {
+     "id": "n253",
+     "name": "States",
+     "children": [
+      {
+       "id": "n254",
+       "name": "States",
+       "children": [
+        {
+         "id": "n255",
+         "name": "Mac  /  reading section 4 of 6",
+         "children": [
+          {
+           "id": "n256",
+           "name": "Mac  /  reading section 4 of 6",
+           "text": "Mac  /  reading section 4 of 6",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n257",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n258",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "n259",
+               "name": "drafts.md",
+               "component": "PaneTab",
+               "props": {"glyph": "file", "label": "drafts.md", "state": "focused"}
+              },
+              {"id": "n25a", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "n25b",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n25c",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "n25d",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 14, "padding": [8, 14, 8, 8]}
+            },
+            {"id": "n25e", "name": "FileMode", "component": "FileMode", "props": {"preview": "yes", "source": "no"}},
+            {
+             "id": "n25f",
+             "name": "Rule",
+             "children": [],
+             "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+            },
+            {
+             "id": "n25g",
+             "name": "Preview",
+             "children": [
+              {
+               "id": "n25h",
+               "name": "MarkdownText",
+               "component": "MarkdownText",
+               "props": {"text": "Offline drafts", "role": "h2"}
+              },
+              {
+               "id": "n25i",
+               "name": "MarkdownText",
+               "component": "MarkdownText",
+               "props": {
+                "text": "You can keep writing while the server is offline. The draft stays on this device until you send it.",
+                "role": "body"
+               }
+              },
+              {
+               "id": "n25j",
+               "name": "MarkdownText",
+               "component": "MarkdownText",
+               "props": {
+                "text": "When the connection returns, check the attachments and send the message once.",
+                "role": "body"
+               }
+              },
+              {
+               "id": "n25k",
+               "name": "Note",
+               "component": "MarkdownCallout",
+               "props": {"title": "Note"},
+               "children": [
+                {
+                 "id": "n25l",
+                 "name": "MarkdownText",
+                 "component": "MarkdownText",
+                 "props": {"text": "A timeout leaves the draft intact.", "role": "body"}
+                }
+               ]
+              },
+              {
+               "id": "n25m",
+               "name": "MarkdownText",
+               "component": "MarkdownText",
+               "props": {"text": "Restoring a session", "role": "h2"}
+              },
+              {
+               "id": "n25n",
+               "name": "MarkdownText",
+               "component": "MarkdownText",
+               "props": {
+                "text": "Reopen the session to continue where you left off. Each session keeps its own draft.",
+                "role": "body"
+               }
+              },
+              {
+               "id": "n25o",
+               "name": "Sections",
+               "children": [
+                {
+                 "id": "n25p",
+                 "name": "Offline drafts",
+                 "component": "SectionChooser",
+                 "props": {"title": "Offline drafts", "position": "4 / 6", "mode": "full"}
+                }
+               ],
+               "style": {"layout": "column", "align": "end", "pin": {"right": 32, "top": 12}, "gap": 6}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 12, "padding": [14, 32, 24, 32]}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"width": 1, "color": "$color-accent"}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "n25q",
+         "name": "Choose a section  /  current heading checked",
+         "children": [
+          {
+           "id": "n25r",
+           "name": "Choose a section  /  current hea",
+           "text": "Choose a section  /  current heading checked",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n25s",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n25t",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "n25u",
+               "name": "drafts.md",
+               "component": "PaneTab",
+               "props": {"glyph": "file", "label": "drafts.md", "state": "focused"}
+              },
+              {"id": "n25v", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "n25w",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n25x",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "n25y",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 14, "padding": [8, 14, 8, 8]}
+            },
+            {"id": "n25z", "name": "FileMode", "component": "FileMode", "props": {"preview": "yes", "source": "no"}},
+            {
+             "id": "n260",
+             "name": "Rule",
+             "children": [],
+             "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+            },
+            {
+             "id": "n261",
+             "name": "Preview",
+             "children": [
+              {
+               "id": "n262",
+               "name": "MarkdownText",
+               "component": "MarkdownText",
+               "props": {"text": "Offline drafts", "role": "h2"}
+              },
+              {
+               "id": "n263",
+               "name": "MarkdownText",
+               "component": "MarkdownText",
+               "props": {
+                "text": "You can keep writing while the server is offline. The draft stays on this device until you send it.",
+                "role": "body"
+               }
+              },
+              {
+               "id": "n264",
+               "name": "MarkdownText",
+               "component": "MarkdownText",
+               "props": {
+                "text": "When the connection returns, check the attachments and send the message once.",
+                "role": "body"
+               }
+              },
+              {
+               "id": "n265",
+               "name": "Note",
+               "component": "MarkdownCallout",
+               "props": {"title": "Note"},
+               "children": [
+                {
+                 "id": "n266",
+                 "name": "MarkdownText",
+                 "component": "MarkdownText",
+                 "props": {"text": "A timeout leaves the draft intact.", "role": "body"}
+                }
+               ]
+              },
+              {
+               "id": "n267",
+               "name": "MarkdownText",
+               "component": "MarkdownText",
+               "props": {"text": "Restoring a session", "role": "h2"}
+              },
+              {
+               "id": "n268",
+               "name": "MarkdownText",
+               "component": "MarkdownText",
+               "props": {
+                "text": "Reopen the session to continue where you left off. Each session keeps its own draft.",
+                "role": "body"
+               }
+              },
+              {
+               "id": "n269",
+               "name": "Sections",
+               "children": [
+                {
+                 "id": "n26a",
+                 "name": "Offline drafts",
+                 "component": "SectionChooser",
+                 "props": {"title": "Offline drafts", "position": "4 / 6", "mode": "full"}
+                },
+                {
+                 "id": "n26b",
+                 "name": "MacMenu",
+                 "component": "MacMenu",
+                 "props": {},
+                 "children": [
+                  {
+                   "id": "n26c",
+                   "name": "Overview",
+                   "component": "MacMenuItem",
+                   "props": {"label": "Overview", "lead": "space"}
+                  },
+                  {
+                   "id": "n26d",
+                   "name": "Saving drafts",
+                   "component": "MacMenuItem",
+                   "props": {"label": "Saving drafts", "lead": "space"}
+                  },
+                  {
+                   "id": "n26e",
+                   "name": "Attachments",
+                   "component": "MacMenuItem",
+                   "props": {"label": "Attachments", "lead": "space"}
+                  },
+                  {
+                   "id": "n26f",
+                   "name": "Offline drafts",
+                   "component": "MacMenuItem",
+                   "props": {"label": "Offline drafts", "lead": "check"}
+                  },
+                  {
+                   "id": "n26g",
+                   "name": "Restoring a session",
+                   "component": "MacMenuItem",
+                   "props": {"label": "Restoring a session", "lead": "space"}
+                  },
+                  {
+                   "id": "n26h",
+                   "name": "Troubleshooting",
+                   "component": "MacMenuItem",
+                   "props": {"label": "Troubleshooting", "lead": "space"}
+                  }
+                 ],
+                 "style": {"width": 242}
+                }
+               ],
+               "style": {"layout": "column", "align": "end", "pin": {"right": 32, "top": 12}, "gap": 6}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 12, "padding": [14, 32, 24, 32]}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"width": 1, "color": "$color-accent"}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "gap": 26, "width": 676}
+      },
+      {
+       "id": "n26i",
+       "name": "States",
+       "children": [
+        {
+         "id": "n26j",
+         "name": "iPhone  /  compact chooser",
+         "children": [
+          {
+           "id": "n26k",
+           "name": "iPhone  /  compact chooser",
+           "text": "iPhone  /  compact chooser",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n26l",
+           "name": "drafts.md",
+           "component": "Phone",
+           "props": {"title": "drafts.md", "subtitle": "docs/features"},
+           "children": [
+            {
+             "id": "n26m",
+             "name": "Preview controls",
+             "children": [
+              {"id": "n26n", "name": "FileMode", "component": "FileMode", "props": {"preview": "yes", "source": "no"}},
+              {
+               "id": "n26o",
+               "name": "Sections",
+               "children": [
+                {
+                 "id": "n26p",
+                 "name": "Offline drafts",
+                 "component": "SectionChooser",
+                 "props": {"title": "Offline drafts", "position": "4 / 6", "mode": "compact"}
+                }
+               ],
+               "style": {"layout": "column", "align": "end", "pin": {"right": 110, "top": 10}, "gap": 6}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch"}
+            },
+            {
+             "id": "n26q",
+             "name": "Rule",
+             "children": [],
+             "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+            },
+            {
+             "id": "n26r",
+             "name": "Preview",
+             "children": [
+              {
+               "id": "n26s",
+               "name": "MarkdownText",
+               "component": "MarkdownText",
+               "props": {"text": "Offline drafts", "role": "h2"}
+              },
+              {
+               "id": "n26t",
+               "name": "MarkdownText",
+               "component": "MarkdownText",
+               "props": {
+                "text": "You can keep writing while the server is offline. The draft stays on this device until you send it.",
+                "role": "body"
+               }
+              },
+              {
+               "id": "n26u",
+               "name": "MarkdownText",
+               "component": "MarkdownText",
+               "props": {
+                "text": "When the connection returns, check the attachments and send the message once.",
+                "role": "body"
+               }
+              },
+              {
+               "id": "n29m",
+               "name": "Note",
+               "component": "MarkdownCallout",
+               "props": {"title": "Note"},
+               "children": [
+                {
+                 "id": "n29n",
+                 "name": "MarkdownText",
+                 "component": "MarkdownText",
+                 "props": {"text": "A timeout leaves the draft intact.", "role": "body"}
+                }
+               ]
+              },
+              {
+               "id": "n29o",
+               "name": "MarkdownText",
+               "component": "MarkdownText",
+               "props": {"text": "Restoring a session", "role": "h2"}
+              },
+              {
+               "id": "n29p",
+               "name": "MarkdownText",
+               "component": "MarkdownText",
+               "props": {
+                "text": "Reopen the session to continue where you left off. Each session keeps its own draft.",
+                "role": "body"
+               }
+              },
+              {
+               "id": "n29q",
+               "name": "MarkdownText",
+               "component": "MarkdownText",
+               "props": {"text": "Troubleshooting", "role": "h2"}
+              },
+              {
+               "id": "n29r",
+               "name": "MarkdownText",
+               "component": "MarkdownText",
+               "props": {"text": "If an upload failed, retry it before sending the message.", "role": "body"}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 12, "padding": [14, 16, 24, 16]}
+            },
+            {"id": "n29s", "name": "PhoneComposer", "component": "PhoneComposer", "props": {}, "fills": "bottom"},
+            {
+             "id": "n29t",
+             "name": "IOSTabBar",
+             "component": "IOSTabBar",
+             "props": {},
+             "children": [
+              {
+               "id": "n29u",
+               "name": "Chat",
+               "component": "IOSTab",
+               "props": {"label": "Chat", "current": "no"},
+               "children": [
+                {
+                 "id": "n29v",
+                 "name": "Icon",
+                 "children": [
+                  {
+                   "id": "n29w",
+                   "name": "chat-circle",
+                   "icon": "chat-circle",
+                   "style": {"size": 24, "color": "$color-text"}
+                  }
+                 ],
+                 "style": {"layout": "row", "align": "center", "width": 24, "height": 24, "justify": "center"},
+                 "fills": "icon"
+                }
+               ]
+              },
+              {
+               "id": "n29x",
+               "name": "Diff",
+               "component": "IOSTab",
+               "props": {"label": "Diff", "current": "no"},
+               "children": [
+                {
+                 "id": "n2a2",
+                 "name": "Icon",
+                 "children": [
+                  {
+                   "id": "n2a3",
+                   "name": "arrows-left-right",
+                   "icon": "arrows-left-right",
+                   "style": {"size": 24, "color": "$color-text"}
+                  }
+                 ],
+                 "style": {"layout": "row", "align": "center", "width": 24, "height": 24, "justify": "center"},
+                 "fills": "icon"
+                }
+               ]
+              },
+              {
+               "id": "n2a4",
+               "name": "Files",
+               "component": "IOSTab",
+               "props": {"label": "Files", "current": "yes"},
+               "children": [
+                {
+                 "id": "n2a5",
+                 "name": "Icon",
+                 "children": [
+                  {"id": "n2a6", "name": "files", "icon": "files", "style": {"size": 24, "color": "$color-accent"}}
+                 ],
+                 "style": {"layout": "row", "align": "center", "width": 24, "height": 24, "justify": "center"},
+                 "fills": "icon"
+                }
+               ]
+              },
+              {
+               "id": "n2a7",
+               "name": "Notes",
+               "component": "IOSTab",
+               "props": {"label": "Notes", "current": "no"},
+               "children": [
+                {
+                 "id": "n2a8",
+                 "name": "Icon",
+                 "children": [
+                  {"id": "n2a9", "name": "note", "icon": "note", "style": {"size": 24, "color": "$color-text"}}
+                 ],
+                 "style": {"layout": "row", "align": "center", "width": 24, "height": 24, "justify": "center"},
+                 "fills": "icon"
+                }
+               ]
+              },
+              {
+               "id": "n2aa",
+               "name": "Shell",
+               "component": "IOSTab",
+               "props": {"label": "Shell", "current": "no"},
+               "children": [
+                {
+                 "id": "n2ab",
+                 "name": "Icon",
+                 "children": [
+                  {
+                   "id": "n2ac",
+                   "name": "terminal-window",
+                   "icon": "terminal-window",
+                   "style": {"size": 24, "color": "$color-text"}
+                  }
+                 ],
+                 "style": {"layout": "row", "align": "center", "width": 24, "height": 24, "justify": "center"},
+                 "fills": "icon"
+                }
+               ]
+              }
+             ],
+             "fills": "bottom",
+             "style": {"width": "full"}
+            }
+           ],
+           "style": {"fill": "$color-surface"},
+           "parts": {"Content": {"padding": 0, "gap": 0}, "Sub": {"padding": 0}}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "gap": 26, "width": 402}
+      },
+      {
+       "id": "n2ad",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n2ae",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n2af",
+         "name": "When to show it",
+         "children": [
+          {
+           "id": "n2ag",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n2ah",
+           "name": "When to show it",
+           "text": "When to show it",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n2ai",
+           "name": "Only in a Preview taller than th",
+           "text": "Only in a Preview taller than the reading area with at least two destinations. Count text before the first heading as Overview.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n2aj",
+         "name": "Keep the text clear",
+         "children": [
+          {
+           "id": "n2ak",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n2al",
+           "name": "Keep the text clear",
+           "text": "Keep the text clear",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n2am",
+           "name": "Float the pill over unused space",
+           "text": "Float the pill over unused space at the top right. Shorten its title, then collapse to a menu button. Use the existing toolbar if the gutter is too narrow.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n2an",
+         "name": "Move by heading",
+         "children": [
+          {
+           "id": "n2ao",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n2ap",
+           "name": "Move by heading",
+           "text": "Move by heading",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n2aq",
+           "name": "Choose a heading to reveal it. P",
+           "text": "Choose a heading to reveal it. Previous and Next stop at the ends. Scrolling, Find and line links update the same position.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n2ar",
+         "name": "Switch views",
+         "children": [
+          {
+           "id": "n2as",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n2at",
+           "name": "Switch views",
+           "text": "Switch views",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n2au",
+           "name": "Source keeps the nearest line. R",
+           "text": "Source keeps the nearest line. Return to Preview at that line and update the current section without a second jump.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "gap": 18, "width": 290}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 36}
+    }
+   ],
+   "at": [0, 4260],
+   "theme": "light"
   }
  ]
 }
