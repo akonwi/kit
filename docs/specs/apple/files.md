@@ -151,9 +151,10 @@ owns where a file opens, [Review](review.md) owns comments and
   destinations. Hide it in Source. Use rendered headings in document order,
   with **Overview** for content before the first heading. Index only loaded
   content. Identify headings by source location, not title.
-- Place `SectionChooser` in the file header between Preview/Source and
-  Find. Keep it there as the document scrolls. Show the
-  current heading, position (e.g. **4 / 6**) and Previous and Next arrows.
+- Place `SectionChooser` on the left of the file header. Keep Preview/Source,
+  Find and Refresh together on the right, even when the chooser is hidden.
+  The chooser stays visible as the document scrolls. Show the current
+  heading, position (e.g. **4 / 6**) and Previous and Next arrows.
   Disable the arrow at either end. The title opens the full outline with the
   current section checked. Choosing a section reveals its heading clear of
   the controls. Dismissing the outline leaves the reading position alone.
