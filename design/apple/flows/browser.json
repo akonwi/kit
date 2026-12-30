@@ -1781,25 +1781,30 @@
                "style": {
                 "layout": "row",
                 "align": "center",
-                "width": 36,
-                "height": 36,
-                "radius": 18,
-                "border": {"width": 2, "color": "$color-accent"},
-                "pin": {"top": 87, "right": 81}
+                "width": 16,
+                "height": 16,
+                "radius": 8,
+                "border": {"width": 1.5, "color": "$color-accent/65"},
+                "pin": {"top": 97, "right": 91}
                }
               },
               {
                "id": "n7v",
                "name": "Agent pointer",
-               "style": {"width": 22, "height": 28, "pin": {"right": 79, "top": 103}},
+               "style": {
+                "width": 18,
+                "height": 22,
+                "pin": {"top": 103, "right": 83},
+                "shadow": {"x": 0, "y": 1, "blur": 2, "color": "#00000059"}
+               },
                "vector": {
-                "view": [0, 0, 22, 28],
+                "view": [0, 0, 18, 22],
                 "paths": [
                  {
-                  "path": "M2 2 L2 21 L7 17 L11 26 L15 24 L11 15 L19 15 Z",
+                  "path": "M1.6130 3.2160 C1.6130 2.2107 2.7607 1.6368 3.5650 2.2400 L13.2737 9.5215 C13.9159 10.0032 13.8267 10.9924 13.1086 11.3515 L10.1727 12.8195 C9.8664 12.9726 9.7423 13.3450 9.8954 13.6513 L11.3623 16.5850 C11.7698 17.4001 11.4394 18.3912 10.6244 18.7987 L10.6244 18.7987 C9.8093 19.2062 8.8182 18.8759 8.4106 18.0608 L6.9438 15.1271 C6.7907 14.8208 6.4182 14.6967 6.1120 14.8498 L3.1760 16.3178 C2.4579 16.6768 1.6130 16.1547 1.6130 15.3518 Z",
                   "fill": "$color-accent",
                   "stroke": "#ffffff",
-                  "stroke_width": 1.5,
+                  "stroke_width": 1.2,
                   "join": "round"
                  }
                 ]
@@ -2149,7 +2154,7 @@
           {
            "id": "nb4",
            "name": "Glide to the target, show a ring",
-           "text": "Glide to the target, show a ring on press and fade when done. The pointer never intercepts input or appears in captures.",
+           "text": "Glide the 14 × 18 pt rounded arrow to the target. On press, expand a ring from 8 to 24 pt over 300 ms as it fades. Exclude the overlay from input and captures.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",

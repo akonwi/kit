@@ -81,11 +81,15 @@ page handling. The sample report is web content, not Kit styling.
 - An agent action can reveal the target tab in its tile. Don’t activate a
   hidden session, bring a window forward or take focus from the draft.
   Preserve the page’s own focus for form input. Serialize actions per tab.
-- On a visible page, draw the accent pointer above the site with a light
-  outline and shadow. Its tip lands at the target. Glide for 0.4 s, ring
-  on press and fade after the last action. With Reduce Motion, place it
-  directly. Never intercept clicks, move the system pointer or include the
-  overlay in screenshots. A read alone needs no pointer.
+- On a visible page, use the compact 14 × 18 pt arrow from board 03. Its
+  rounded tip, shoulders and tail are symmetric about the stem before the
+  26.6° left tilt. Keep the accent fill, 1.2 pt white outline and soft
+  shadow. The tip lands on the target, independent of page zoom.
+- Glide for 400 ms. On press, expand a 1.5 pt accent ring around the tip
+  from 8 to 24 pt in diameter as it fades over 300 ms. With Reduce Motion,
+  place the pointer directly and fade the ring in place. Fade the pointer
+  after the last action. Never intercept clicks, move the system pointer
+  or include the overlay in screenshots. A read alone needs no pointer.
 - **⌘F** opens Find below the toolbar for this document. Show the current
   match, count, previous, next and close. Step with Return and Shift-Return.
   Keep the query on no match and show **No matches**. Escape restores page
