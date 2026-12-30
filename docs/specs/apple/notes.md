@@ -1,6 +1,6 @@
 # Notes: Mac and iPhone
 
-One Markdown scratchpad for a session, its forks and the agent. The eight
+One Markdown scratchpad for a session, its forks and the agent. The seven
 boards on `Kit/apple/flows/notes` are exported to
 [design/apple/flows/notes.json](../../../design/apple/flows/notes.json).
 [Workspace](workspace.md) owns navigation and reconnecting;
@@ -59,7 +59,7 @@ text. No preview switch, file toolbar or permanent size counter.
   newer edits. Never bypass a conflict, validation error or disconnection.
   Keep the Mac tab open if the draft still needs attention.
 
-## Shared edits (03)
+## Shared edits and conflict review (03)
 
 Apply a newer record from a read, a save response or `scratchpad.changed`
 once. Ignore stale replies, duplicate revisions and events for another
@@ -74,7 +74,7 @@ session's document. Reconcile hidden tabs without selecting them.
   place immediately. Keep the draft editable. The event identifies the
   document, not the writer.
 
-## Review changes (04–05)
+### Editing in the comparison
 
 Show the diff in the existing editor, without a prompt or navigation step.
 On iPhone the title becomes **Review changes**. Keep focus, the keyboard,
@@ -105,6 +105,8 @@ for Return, which still inserts a newline:
   during the write. On success clear the comparison, preserving any later
   typing as unsaved edits against the new revision.
 
+## New changes during review (04)
+
 If another edit arrives during review, or a replacement returns HTTP 409,
 keep the draft and refresh the comparison. Show **Shared notes changed
 again. Review the new comparison.** Announce the change and require a new
@@ -112,11 +114,18 @@ choice. Never retry the previous replacement against a newer revision. If
 both versions now match, return to the saved editor. For a transport error,
 keep review available and check the revision before retrying.
 
-## Loading and errors (06)
+## Loading and errors (05)
 
-- Before the first read finishes, show a spinner and **Loading…** instead
-  of an editable empty page. On failure, **Couldn’t open notes** and
-  **Try Again** repeat the read. Ignore repeated taps while loading.
+- On Mac and iPhone, reserve the editor viewport on first open. If the
+  notes aren't ready, show `NotesSkeleton` there. Use `IOSSkeleton` bars
+  of varied widths with blank lines between groups. Match the editor’s
+  insets and scaled line height. Reduce Motion stops the pulse. VoiceOver
+  announces loading once and skips the individual bars.
+- Replace the skeleton in place with the first confirmed text or the empty
+  placeholder. Skip it for immediate reads. Never cover a loaded draft on
+  refresh or reconnect. Only enable editing after a successful read.
+- On failure, replace the skeleton with **Couldn’t open notes** and
+  **Try Again**. Ignore repeated taps while retrying.
 - After a failed save, keep the text editable. Show **Couldn’t save notes.**
   and **Retry** in the footer or phone notice. Retry submits the current
   draft with its revision, not an old snapshot. When a write may have
@@ -124,7 +133,7 @@ keep review available and check the revision before retrying.
 - If closing failed, leave the editor and error in place. A later save
   clears the error without closing a tab the person is using again.
 
-## Reconnecting (07)
+## Reconnecting (06)
 
 - Preserve the last page, draft and review state. Mac follows Workspace's
   read-only offline policy; selection and copying still work. On iPhone
@@ -142,7 +151,7 @@ keep review available and check the revision before retrying.
 - Unsaved edits survive tab changes in the live session. There is no durable
   local draft or guarantee of recovery after a crash or forced quit.
 
-## Text limits and narrow views (08)
+## Text limits and narrow views (07)
 
 - Check the UTF-8 size after normalizing line endings to LF. Exactly 64 KiB
   fits. Over that limit show **Notes exceed 64 KiB. Shorten the text to

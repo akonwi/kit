@@ -74,6 +74,88 @@
     {"when": {"tone": "warn"}, "parts": {"Warning": {"color": "$color-warn-text"}}},
     {"when": {"tone": "error"}, "parts": {"Warning": {"color": "$color-danger-text"}}}
    ]
+  },
+  "NotesSkeleton": {
+   "name": "NotesSkeleton",
+   "props": {},
+   "children": [
+    {
+     "name": "Line",
+     "children": [
+      {
+       "name": "IOSSkeleton",
+       "component": "IOSSkeleton",
+       "props": {},
+       "style": {"width": "31%", "height": 8, "radius": 5, "fill": "$color-text/9"}
+      }
+     ],
+     "style": {"layout": "row", "align": "center", "height": 22}
+    },
+    {"name": "Line", "children": [], "style": {"layout": "row", "align": "center", "height": 22}},
+    {
+     "name": "Line",
+     "children": [
+      {
+       "name": "IOSSkeleton",
+       "component": "IOSSkeleton",
+       "props": {},
+       "style": {"width": "63%", "height": 8, "radius": 5, "fill": "$color-text/9"}
+      }
+     ],
+     "style": {"layout": "row", "align": "center", "height": 22}
+    },
+    {
+     "name": "Line",
+     "children": [
+      {
+       "name": "IOSSkeleton",
+       "component": "IOSSkeleton",
+       "props": {},
+       "style": {"width": "48%", "height": 8, "radius": 5, "fill": "$color-text/9"}
+      }
+     ],
+     "style": {"layout": "row", "align": "center", "height": 22}
+    },
+    {
+     "name": "Line",
+     "children": [
+      {
+       "name": "IOSSkeleton",
+       "component": "IOSSkeleton",
+       "props": {},
+       "style": {"width": "53%", "height": 8, "radius": 5, "fill": "$color-text/9"}
+      }
+     ],
+     "style": {"layout": "row", "align": "center", "height": 22}
+    },
+    {"name": "Line", "children": [], "style": {"layout": "row", "align": "center", "height": 22}},
+    {
+     "name": "Line",
+     "children": [
+      {
+       "name": "IOSSkeleton",
+       "component": "IOSSkeleton",
+       "props": {},
+       "style": {"width": "26%", "height": 8, "radius": 5, "fill": "$color-text/9"}
+      }
+     ],
+     "style": {"layout": "row", "align": "center", "height": 22}
+    },
+    {"name": "Line", "children": [], "style": {"layout": "row", "align": "center", "height": 22}},
+    {
+     "name": "Line",
+     "children": [
+      {
+       "name": "IOSSkeleton",
+       "component": "IOSSkeleton",
+       "props": {},
+       "style": {"width": "74%", "height": 8, "radius": 5, "fill": "$color-text/9"}
+      }
+     ],
+     "style": {"layout": "row", "align": "center", "height": 22}
+    }
+   ],
+   "style": {"layout": "column", "align": "stretch", "padding": [16, 20, 6, 20]}
   }
  },
  "boards": [
@@ -1107,623 +1189,8 @@
    "theme": "light"
   },
   {
-   "id": "n5t",
-   "name": "03 · Shared edits",
-   "style": {
-    "layout": "column",
-    "width": 1520,
-    "gap": 30,
-    "padding": [40, 40, 48, 40],
-    "fill": "$color-surface-raised"
-   },
-   "children": [
-    {
-     "id": "n5u",
-     "name": "Heading",
-     "children": [
-      {
-       "id": "n5v",
-       "name": "NOTES  /  03    ·    SHARED EDIT",
-       "text": "NOTES  /  03    ·    SHARED EDITS",
-       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono", "tracking": 0.07}
-      },
-      {
-       "id": "n5w",
-       "name": "Keep the draft when edits overla",
-       "text": "Keep the draft when edits overlap",
-       "style": {"size": 28, "color": "$color-text", "weight": 700}
-      },
-      {
-       "id": "n5x",
-       "name": "The shared copy now has “Test both the",
-       "text": "The shared copy now has “Test both themes” checked. If your draft differs, the comparison appears where you’re typing.",
-       "style": {
-        "size": 15,
-        "color": "$color-text-muted",
-        "weight": 400,
-        "width": 1120,
-        "wrap": true,
-        "line_height": 22
-       }
-      }
-     ],
-     "style": {"layout": "column", "align": "stretch", "gap": 8}
-    },
-    {
-     "id": "n5y",
-     "name": "States",
-     "children": [
-      {
-       "id": "n5z",
-       "name": "States",
-       "children": [
-        {
-         "id": "n60",
-         "name": "Mac  /  no local edits · update silently",
-         "children": [
-          {
-           "id": "n61",
-           "name": "Mac  /  no local edits · update ",
-           "text": "Mac  /  no local edits · update silently",
-           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
-          },
-          {
-           "id": "n62",
-           "name": "Surface",
-           "children": [
-            {
-             "id": "n63",
-             "name": "Tabs",
-             "children": [
-              {
-               "id": "n64",
-               "name": "Agent",
-               "component": "PaneTab",
-               "props": {"glyph": "chat-circle", "label": "Agent"}
-              },
-              {
-               "id": "n65",
-               "name": "Scratchpad",
-               "component": "PaneTab",
-               "props": {"glyph": "note", "label": "Scratchpad", "state": "focused"}
-              },
-              {"id": "n66", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
-              {
-               "id": "n67",
-               "name": "Space",
-               "children": [],
-               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-              },
-              {
-               "id": "n68",
-               "name": "square-split-horizontal",
-               "icon": "square-split-horizontal",
-               "style": {"size": 16, "color": "$color-text-muted"}
-              },
-              {
-               "id": "n69",
-               "name": "arrows-out-simple",
-               "icon": "arrows-out-simple",
-               "style": {"size": 16, "color": "$color-text-muted"}
-              }
-             ],
-             "style": {"layout": "row", "align": "center", "gap": 14, "padding": [8, 14, 8, 8]}
-            },
-            {
-             "id": "n6a",
-             "name": "NotesEditor",
-             "component": "NotesEditor",
-             "props": {
-              "text": "## Theme refresh\n\n- [x] Document the OKLCH helper\n- [ ] Check the P3 sample\n- [x] Test both themes\n\n## Test case\n\nUse the same swatch on both devices.\nCheck the blue channel before rounding.\n\n`MicaTheme.swift`",
-              "state": "text"
-             }
-            }
-           ],
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "fill": "$color-surface",
-            "radius": 12,
-            "clip": true,
-            "border": {"width": 1, "color": "$color-accent"}
-           }
-          }
-         ],
-         "style": {"layout": "column", "align": "stretch", "gap": 12}
-        },
-        {
-         "id": "n6b",
-         "name": "Mac  /  unsaved edits · pause autosave",
-         "children": [
-          {
-           "id": "n6c",
-           "name": "Mac  /  unsaved edits · pause au",
-           "text": "Mac  /  unsaved edits · pause autosave",
-           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
-          },
-          {
-           "id": "n6d",
-           "name": "Surface",
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "fill": "$color-surface",
-            "radius": 12,
-            "clip": true,
-            "border": {"width": 1, "color": "$color-accent"}
-           },
-           "children": [
-            {
-             "id": "n6e",
-             "name": "Tabs",
-             "children": [
-              {
-               "id": "n6f",
-               "name": "Agent",
-               "component": "PaneTab",
-               "props": {"glyph": "chat-circle", "label": "Agent"}
-              },
-              {
-               "id": "n6g",
-               "name": "Scratchpad",
-               "component": "PaneTab",
-               "props": {"glyph": "note", "label": "Scratchpad", "state": "focused"}
-              },
-              {"id": "n6h", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
-              {
-               "id": "n6i",
-               "name": "Space",
-               "children": [],
-               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-              },
-              {
-               "id": "n6j",
-               "name": "square-split-horizontal",
-               "icon": "square-split-horizontal",
-               "style": {"size": 16, "color": "$color-text-muted"}
-              },
-              {
-               "id": "n6k",
-               "name": "arrows-out-simple",
-               "icon": "arrows-out-simple",
-               "style": {"size": 16, "color": "$color-text-muted"}
-              }
-             ],
-             "style": {"layout": "row", "align": "center", "gap": 14, "padding": [8, 14, 8, 8]}
-            },
-            {
-             "id": "n4b",
-             "name": "Comparison",
-             "children": [
-              {
-               "id": "n4c",
-               "name": "− Shared copy   + Your draft",
-               "text": "− Shared copy   + Your draft",
-               "style": {"size": 15, "color": "$color-text", "weight": 600}
-              }
-             ],
-             "style": {"layout": "row", "align": "center", "padding": [12, 16]}
-            },
-            {
-             "id": "n4d",
-             "name": "Shared to draft",
-             "children": [
-              {
-               "id": "n4e",
-               "name": "DiffLine",
-               "component": "DiffLine",
-               "props": {"n": " ", "code": "## Theme refresh", "kind": "context"},
-               "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-               "parts": {
-                "Gutter": {"width": 14},
-                "N": {"size": 14, "line_height": 22},
-                "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
-               }
-              },
-              {
-               "id": "n50",
-               "name": "DiffLine",
-               "component": "DiffLine",
-               "props": {"n": " ", "code": " ", "kind": "context"},
-               "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-               "parts": {
-                "Gutter": {"width": 14},
-                "N": {"size": 14, "line_height": 22},
-                "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
-               }
-              },
-              {
-               "id": "n51",
-               "name": "DiffLine",
-               "component": "DiffLine",
-               "props": {"n": " ", "code": "- [x] Document the OKLCH helper", "kind": "context"},
-               "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-               "parts": {
-                "Gutter": {"width": 14},
-                "N": {"size": 14, "line_height": 22},
-                "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
-               }
-              },
-              {
-               "id": "n53",
-               "name": "DiffLine",
-               "component": "DiffLine",
-               "props": {"n": " ", "code": "- [ ] Check the P3 sample", "kind": "context"},
-               "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-               "parts": {
-                "Gutter": {"width": 14},
-                "N": {"size": 14, "line_height": 22},
-                "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
-               }
-              },
-              {
-               "id": "n6l",
-               "name": "DiffLine",
-               "component": "DiffLine",
-               "props": {"n": "−", "code": "- [x] Test both themes", "kind": "removed"},
-               "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-               "parts": {
-                "Gutter": {"width": 14},
-                "N": {"size": 14, "line_height": 22},
-                "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
-               }
-              },
-              {
-               "id": "n6m",
-               "name": "DiffLine",
-               "component": "DiffLine",
-               "props": {"n": "+", "code": "- [ ] Compare on iPhone", "kind": "added"},
-               "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-               "parts": {
-                "Gutter": {"width": 14},
-                "N": {"size": 14, "line_height": 22},
-                "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
-               }
-              }
-             ],
-             "style": {"layout": "column", "align": "stretch", "padding": [10, 0]}
-            },
-            {
-             "id": "n6n",
-             "name": "Review choices",
-             "children": [
-              {
-               "id": "n6s",
-               "name": "Rule",
-               "children": [],
-               "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
-              },
-              {
-               "id": "n6t",
-               "name": "Actions",
-               "style": {"layout": "row", "align": "center", "gap": 8, "padding": 14, "justify": "end"},
-               "children": [
-                {
-                 "id": "nji",
-                 "name": "Use shared",
-                 "component": "MacButton",
-                 "props": {"label": "Use shared", "variant": "default", "size": "regular"},
-                 "style": {"justify": "center"}
-                },
-                {
-                 "id": "nnh",
-                 "name": "Replace shared with mine",
-                 "component": "MacButton",
-                 "props": {"label": "Replace shared with mine", "variant": "danger", "size": "regular"}
-                }
-               ]
-              }
-             ],
-             "style": {"layout": "column", "align": "stretch"}
-            }
-           ]
-          }
-         ],
-         "style": {"layout": "column", "align": "stretch", "gap": 12}
-        }
-       ],
-       "style": {"layout": "column", "align": "stretch", "gap": 26, "width": 676}
-      },
-      {
-       "id": "n6o",
-       "name": "States",
-       "children": [
-        {
-         "id": "n6p",
-         "name": "iPhone  /  same text · already saved",
-         "children": [
-          {
-           "id": "n6q",
-           "name": "iPhone  /  same text · already saved",
-           "text": "iPhone  /  same text · already saved",
-           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
-          },
-          {
-           "id": "n6r",
-           "name": "Notes",
-           "component": "Phone",
-           "props": {"title": "Notes", "subtitle": "", "subtitled": "no"},
-           "style": {"fill": "$color-surface"},
-           "parts": {"Content": {"padding": 0, "gap": 0}, "Sub": {"padding": 0}},
-           "children": [
-            {
-             "id": "n6u",
-             "name": "NotesEditor",
-             "component": "NotesEditor",
-             "props": {
-              "text": "## Theme refresh\n\n- [x] Document the OKLCH helper\n- [ ] Check the P3 sample\n- [x] Test both themes\n\n## Test case\n\nUse the same swatch on both devices.\nCheck the blue channel before rounding.\n\n`MicaTheme.swift`",
-              "state": "text"
-             }
-            },
-            {
-             "id": "n6v",
-             "name": "IOSTabBar",
-             "component": "IOSTabBar",
-             "props": {},
-             "children": [
-              {
-               "id": "n6w",
-               "name": "Chat",
-               "component": "IOSTab",
-               "props": {"label": "Chat", "current": "no"},
-               "children": [
-                {
-                 "id": "n6x",
-                 "name": "Icon",
-                 "children": [
-                  {
-                   "id": "n6y",
-                   "name": "chat-circle",
-                   "icon": "chat-circle",
-                   "style": {"size": 24, "color": "$color-text"}
-                  }
-                 ],
-                 "style": {"layout": "row", "align": "center", "width": 24, "height": 24, "justify": "center"},
-                 "fills": "icon"
-                }
-               ]
-              },
-              {
-               "id": "n6z",
-               "name": "Diff",
-               "component": "IOSTab",
-               "props": {"label": "Diff", "current": "no"},
-               "children": [
-                {
-                 "id": "n70",
-                 "name": "Icon",
-                 "children": [
-                  {
-                   "id": "n71",
-                   "name": "arrows-left-right",
-                   "icon": "arrows-left-right",
-                   "style": {"size": 24, "color": "$color-text"}
-                  }
-                 ],
-                 "style": {"layout": "row", "align": "center", "width": 24, "height": 24, "justify": "center"},
-                 "fills": "icon"
-                }
-               ]
-              },
-              {
-               "id": "n72",
-               "name": "Files",
-               "component": "IOSTab",
-               "props": {"label": "Files", "current": "no"},
-               "children": [
-                {
-                 "id": "n73",
-                 "name": "Icon",
-                 "children": [
-                  {"id": "n74", "name": "files", "icon": "files", "style": {"size": 24, "color": "$color-text"}}
-                 ],
-                 "style": {"layout": "row", "align": "center", "width": 24, "height": 24, "justify": "center"},
-                 "fills": "icon"
-                }
-               ]
-              },
-              {
-               "id": "n75",
-               "name": "Notes",
-               "component": "IOSTab",
-               "props": {"label": "Notes", "current": "yes"},
-               "children": [
-                {
-                 "id": "n76",
-                 "name": "Icon",
-                 "children": [
-                  {"id": "n77", "name": "note", "icon": "note", "style": {"size": 24, "color": "$color-accent"}}
-                 ],
-                 "style": {"layout": "row", "align": "center", "width": 24, "height": 24, "justify": "center"},
-                 "fills": "icon"
-                }
-               ]
-              },
-              {
-               "id": "n78",
-               "name": "Shell",
-               "component": "IOSTab",
-               "props": {"label": "Shell", "current": "no"},
-               "children": [
-                {
-                 "id": "n79",
-                 "name": "Icon",
-                 "children": [
-                  {
-                   "id": "n7a",
-                   "name": "terminal-window",
-                   "icon": "terminal-window",
-                   "style": {"size": 24, "color": "$color-text"}
-                  }
-                 ],
-                 "style": {"layout": "row", "align": "center", "width": 24, "height": 24, "justify": "center"},
-                 "fills": "icon"
-                }
-               ]
-              }
-             ],
-             "fills": "bottom",
-             "style": {"width": "full"}
-            }
-           ]
-          }
-         ],
-         "style": {"layout": "column", "align": "stretch", "gap": 12}
-        }
-       ],
-       "style": {"layout": "column", "align": "stretch", "gap": 26, "width": 402}
-      },
-      {
-       "id": "n7b",
-       "name": "Behaviour",
-       "children": [
-        {
-         "id": "n7c",
-         "name": "Interaction notes",
-         "text": "Interaction notes",
-         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
-        },
-        {
-         "id": "n7d",
-         "name": "No local changes",
-         "children": [
-          {
-           "id": "n7e",
-           "name": "Rule",
-           "children": [],
-           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
-          },
-          {
-           "id": "n7f",
-           "name": "No local changes",
-           "text": "No local changes",
-           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
-          },
-          {
-           "id": "n7g",
-           "name": "Update the text in place, keepin",
-           "text": "Update the text in place, keeping the selection and scroll position where possible. Do not switch tabs or show a toast.",
-           "style": {
-            "size": 14,
-            "color": "$color-text-muted",
-            "weight": 400,
-            "width": "full",
-            "wrap": true,
-            "line_height": 19
-           }
-          }
-         ],
-         "style": {"layout": "column", "align": "stretch", "gap": 7}
-        },
-        {
-         "id": "n7h",
-         "name": "Same text",
-         "children": [
-          {
-           "id": "n7i",
-           "name": "Rule",
-           "children": [],
-           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
-          },
-          {
-           "id": "n7j",
-           "name": "Same text",
-           "text": "Same text",
-           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
-          },
-          {
-           "id": "n7k",
-           "name": "If the saved version matches the",
-           "text": "If the saved version matches the draft, mark it saved. An echo of your earlier save cannot erase the next edit.",
-           "style": {
-            "size": 14,
-            "color": "$color-text-muted",
-            "weight": 400,
-            "width": "full",
-            "wrap": true,
-            "line_height": 19
-           }
-          }
-         ],
-         "style": {"layout": "column", "align": "stretch", "gap": 7}
-        },
-        {
-         "id": "n7l",
-         "name": "Different text",
-         "children": [
-          {
-           "id": "n7m",
-           "name": "Rule",
-           "children": [],
-           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
-          },
-          {
-           "id": "n7n",
-           "name": "Different text",
-           "text": "Different text",
-           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
-          },
-          {
-           "id": "n7o",
-           "name": "Pause autosave and show the comparison",
-           "text": "Pause autosave and show the comparison immediately, even after reconnecting. Keep the draft editable.",
-           "style": {
-            "size": 14,
-            "color": "$color-text-muted",
-            "weight": 400,
-            "width": "full",
-            "wrap": true,
-            "line_height": 19
-           }
-          }
-         ],
-         "style": {"layout": "column", "align": "stretch", "gap": 7}
-        },
-        {
-         "id": "n7p",
-         "name": "Stay in Notes",
-         "children": [
-          {
-           "id": "n7q",
-           "name": "Rule",
-           "children": [],
-           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
-          },
-          {
-           "id": "n7r",
-           "name": "Stay in Notes",
-           "text": "Stay in Notes",
-           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
-          },
-          {
-           "id": "n7s",
-           "name": "Keep the caret, keyboard and scroll po",
-           "text": "Keep the caret, keyboard and scroll position. Switching tabs leaves the conflict unresolved. The Diff tab stays on its own target.",
-           "style": {
-            "size": 14,
-            "color": "$color-text-muted",
-            "weight": 400,
-            "width": "full",
-            "wrap": true,
-            "line_height": 19
-           }
-          }
-         ],
-         "style": {"layout": "column", "align": "stretch", "gap": 7}
-        }
-       ],
-       "style": {"layout": "column", "align": "stretch", "gap": 18, "width": 290}
-      }
-     ],
-     "style": {"layout": "row", "align": "start", "gap": 36}
-    }
-   ],
-   "at": [3280, 0],
-   "theme": "light"
-  },
-  {
    "id": "n7v",
-   "name": "04 · Review changes",
+   "name": "03 · Shared edits and conflict review",
    "style": {
     "layout": "column",
     "width": 1520,
@@ -1738,8 +1205,8 @@
      "children": [
       {
        "id": "n12f",
-       "name": "NOTES  /  04    ·    REVIEW CHAN",
-       "text": "NOTES  /  04    ·    REVIEW CHANGES",
+       "name": "NOTES  /  03    ·    SHARED EDIT",
+       "text": "NOTES  /  03    ·    SHARED EDITS AND CONFLICT REVIEW",
        "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono", "tracking": 0.07}
       },
       {
@@ -2469,12 +1936,77 @@
       {
        "id": "n197",
        "name": "Behaviour",
+       "style": {"layout": "column", "align": "stretch", "gap": 18, "width": 290},
        "children": [
         {
          "id": "n198",
          "name": "Interaction notes",
          "text": "Interaction notes",
          "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "no2",
+         "name": "Silent updates",
+         "children": [
+          {
+           "id": "no3",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "no4",
+           "name": "Silent updates",
+           "text": "Silent updates",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "no5",
+           "name": "Without local edits, update in p",
+           "text": "Without local edits, update in place. If the shared text matches the draft, mark it saved. Keep the selection and scroll position.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "no6",
+         "name": "Conflicting edits",
+         "children": [
+          {
+           "id": "no7",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "no8",
+           "name": "Conflicting edits",
+           "text": "Conflicting edits",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "no9",
+           "name": "Pause autosave and show the diff",
+           "text": "Pause autosave and show the diff immediately. Keep the keyboard and caret in place. Switching tabs leaves the draft unresolved.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
         },
         {
          "id": "n199",
@@ -2604,19 +2136,18 @@
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 7}
         }
-       ],
-       "style": {"layout": "column", "align": "stretch", "gap": 18, "width": 290}
+       ]
       }
      ],
      "style": {"layout": "row", "align": "start", "gap": 36}
     }
    ],
-   "at": [0, 1420],
+   "at": [3280, 0],
    "theme": "light"
   },
   {
    "id": "nnr",
-   "name": "05 · New changes during review",
+   "name": "04 · New changes during review",
    "style": {
     "layout": "column",
     "width": 1520,
@@ -2631,8 +2162,8 @@
      "children": [
       {
        "id": "n19p",
-       "name": "NOTES  /  05    ·    NEW CHANGES",
-       "text": "NOTES  /  05    ·    NEW CHANGES DURING REVIEW",
+       "name": "NOTES  /  04    ·    NEW CHANGES",
+       "text": "NOTES  /  04    ·    NEW CHANGES DURING REVIEW",
        "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono", "tracking": 0.07}
       },
       {
@@ -3484,12 +3015,12 @@
      "style": {"layout": "row", "align": "start", "gap": 36}
     }
    ],
-   "at": [1640, 1420],
+   "at": [0, 1420],
    "theme": "light"
   },
   {
    "id": "nsh",
-   "name": "06 · Loading and errors",
+   "name": "05 · Loading and errors",
    "style": {
     "layout": "column",
     "width": 1520,
@@ -3504,8 +3035,8 @@
      "children": [
       {
        "id": "n1cj",
-       "name": "NOTES  /  06    ·    LOADING AND",
-       "text": "NOTES  /  06    ·    LOADING AND ERRORS",
+       "name": "NOTES  /  05    ·    LOADING AND",
+       "text": "NOTES  /  05    ·    LOADING AND ERRORS",
        "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono", "tracking": 0.07}
       },
       {
@@ -3590,20 +3121,7 @@
              ],
              "style": {"layout": "row", "align": "center", "gap": 14, "padding": [8, 14, 8, 8]}
             },
-            {
-             "id": "n1cx",
-             "name": "Opening",
-             "children": [
-              {"id": "n1cy", "name": "MacSpinner", "component": "MacSpinner", "props": {}},
-              {
-               "id": "n1cz",
-               "name": "Loading…",
-               "text": "Loading…",
-               "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
-              }
-             ],
-             "style": {"layout": "column", "align": "center", "height": 220, "justify": "center", "gap": 16}
-            }
+            {"id": "n1cx", "name": "NotesSkeleton", "component": "NotesSkeleton", "props": {}}
            ],
            "style": {
             "layout": "column",
@@ -3987,12 +3505,45 @@
       {
        "id": "n1eh",
        "name": "Behaviour",
+       "style": {"layout": "column", "align": "stretch", "gap": 18, "width": 290},
        "children": [
         {
          "id": "n1ei",
          "name": "Interaction notes",
          "text": "Interaction notes",
          "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "nng",
+         "name": "Loading on Mac and iPhone",
+         "children": [
+          {
+           "id": "nny",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "no0",
+           "name": "Loading on Mac and iPhone",
+           "text": "Loading on Mac and iPhone",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "no1",
+           "name": "Match the editor’s margins and l",
+           "text": "Match the editor’s margins and line height. Replace the skeleton in place when the notes arrive. Skip it for instant loads and never cover a draft.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
         },
         {
          "id": "n1ej",
@@ -4013,7 +3564,7 @@
           {
            "id": "n1em",
            "name": "Wait for the first shared copy. ",
-           "text": "Wait for the first shared copy. Try Again loads it. Only a successful empty response opens a blank editor.",
+           "text": "Try Again repeats the read. Show the empty placeholder only after the server returns an empty page.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
@@ -4122,19 +3673,18 @@
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 7}
         }
-       ],
-       "style": {"layout": "column", "align": "stretch", "gap": 18, "width": 290}
+       ]
       }
      ],
      "style": {"layout": "row", "align": "start", "gap": 36}
     }
    ],
-   "at": [3280, 1420],
+   "at": [1640, 1420],
    "theme": "light"
   },
   {
    "id": "nv0",
-   "name": "07 · Reconnecting",
+   "name": "06 · Reconnecting",
    "style": {
     "layout": "column",
     "width": 1520,
@@ -4149,8 +3699,8 @@
      "children": [
       {
        "id": "nv2",
-       "name": "NOTES  /  07    ·    RECONNECTIN",
-       "text": "NOTES  /  07    ·    RECONNECTING",
+       "name": "NOTES  /  06    ·    RECONNECTIN",
+       "text": "NOTES  /  06    ·    RECONNECTING",
        "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono", "tracking": 0.07}
       },
       {
@@ -4793,12 +4343,12 @@
      "style": {"layout": "row", "align": "start", "gap": 36}
     }
    ],
-   "at": [0, 2840],
+   "at": [3280, 1420],
    "theme": "light"
   },
   {
    "id": "n7x",
-   "name": "08 · Text limits and narrow views",
+   "name": "07 · Text limits and narrow views",
    "style": {
     "layout": "column",
     "width": 1520,
@@ -4813,8 +4363,8 @@
      "children": [
       {
        "id": "n7z",
-       "name": "NOTES  /  08    ·    TEXT LIMITS",
-       "text": "NOTES  /  08    ·    TEXT LIMITS AND NARROW VIEWS",
+       "name": "NOTES  /  07    ·    TEXT LIMITS",
+       "text": "NOTES  /  07    ·    TEXT LIMITS AND NARROW VIEWS",
        "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono", "tracking": 0.07}
       },
       {
@@ -5559,7 +5109,7 @@
      "style": {"layout": "row", "align": "start", "gap": 36}
     }
    ],
-   "at": [1640, 2840],
+   "at": [0, 2840],
    "theme": "light"
   }
  ]
