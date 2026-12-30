@@ -79,7 +79,7 @@
  "boards": [
   {
    "id": "n18",
-   "name": "01 · Open notes",
+   "name": "01 · Shared scratchpad",
    "style": {
     "layout": "column",
     "width": 1520,
@@ -94,20 +94,20 @@
      "children": [
       {
        "id": "n1a",
-       "name": "NOTES  /  01    ·    OPEN NOTES",
-       "text": "NOTES  /  01    ·    OPEN NOTES",
+       "name": "NOTES  /  01    ·    SHARED SCRATCHPAD",
+       "text": "NOTES  /  01    ·    SHARED SCRATCHPAD",
        "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono", "tracking": 0.07}
       },
       {
        "id": "n1b",
-       "name": "One scratchpad for a session and",
-       "text": "One scratchpad for a session and its forks",
+       "name": "Scratchpad on Mac is Notes on iPhone",
+       "text": "Scratchpad on Mac is Notes on iPhone",
        "style": {"size": 28, "color": "$color-text", "weight": 700}
       },
       {
        "id": "n1c",
-       "name": "The agent and everyone working i",
-       "text": "The agent and everyone working in a fork read and edit the same Markdown. Start typing in the empty page or pick up where you left off.",
+       "name": "Open Scratchpad from the + menu on Mac or tap Notes on iPhone. Both show the same page, shared with the agent and this session’s forks.",
+       "text": "Open Scratchpad from the + menu on Mac or tap Notes on iPhone. Both show the same page, shared with the agent and this session’s forks.",
        "style": {
         "size": 15,
         "color": "$color-text-muted",
@@ -127,87 +127,16 @@
       {
        "id": "n1e",
        "name": "States",
+       "style": {"layout": "column", "align": "stretch", "gap": 26, "width": 676},
        "children": [
-        {
-         "id": "n1f",
-         "name": "Mac  /  + → Scratchpad",
-         "children": [
-          {
-           "id": "n1g",
-           "name": "Mac  /  + → Scratchpad",
-           "text": "Mac  /  + → Scratchpad",
-           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
-          },
-          {
-           "id": "n1h",
-           "name": "Surface",
-           "children": [
-            {
-             "id": "n1i",
-             "name": "Tabs",
-             "children": [
-              {
-               "id": "n1j",
-               "name": "Agent",
-               "component": "PaneTab",
-               "props": {"glyph": "chat-circle", "label": "Agent"}
-              },
-              {
-               "id": "n1k",
-               "name": "Scratchpad",
-               "component": "PaneTab",
-               "props": {"glyph": "note", "label": "Scratchpad", "state": "focused"}
-              },
-              {"id": "n1l", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
-              {
-               "id": "n1m",
-               "name": "Space",
-               "children": [],
-               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-              },
-              {
-               "id": "n1n",
-               "name": "square-split-horizontal",
-               "icon": "square-split-horizontal",
-               "style": {"size": 16, "color": "$color-text-muted"}
-              },
-              {
-               "id": "n1o",
-               "name": "arrows-out-simple",
-               "icon": "arrows-out-simple",
-               "style": {"size": 16, "color": "$color-text-muted"}
-              }
-             ],
-             "style": {"layout": "row", "align": "center", "gap": 14, "padding": [8, 14, 8, 8]}
-            },
-            {
-             "id": "n1p",
-             "name": "NotesEditor",
-             "component": "NotesEditor",
-             "props": {"text": "Notes you and the agent share", "state": "empty"},
-             "style": {"height": 220}
-            }
-           ],
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "fill": "$color-surface",
-            "radius": 12,
-            "clip": true,
-            "border": {"width": 1, "color": "$color-accent"}
-           }
-          }
-         ],
-         "style": {"layout": "column", "align": "stretch", "gap": 12}
-        },
         {
          "id": "n1q",
          "name": "Mac  /  saved",
          "children": [
           {
            "id": "n1r",
-           "name": "Mac  /  saved",
-           "text": "Mac  /  saved",
+           "name": "Mac  /  Scratchpad",
+           "text": "Mac  /  Scratchpad",
            "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
           },
           {
@@ -274,9 +203,80 @@
           }
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "n1f",
+         "name": "Mac  /  + → Scratchpad",
+         "children": [
+          {
+           "id": "n1g",
+           "name": "Mac  /  empty scratchpad",
+           "text": "Mac  /  empty scratchpad",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n1h",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n1i",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "n1j",
+               "name": "Agent",
+               "component": "PaneTab",
+               "props": {"glyph": "chat-circle", "label": "Agent"}
+              },
+              {
+               "id": "n1k",
+               "name": "Scratchpad",
+               "component": "PaneTab",
+               "props": {"glyph": "note", "label": "Scratchpad", "state": "focused"}
+              },
+              {"id": "n1l", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "n1m",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n1n",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "n1o",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 14, "padding": [8, 14, 8, 8]}
+            },
+            {
+             "id": "n1p",
+             "name": "NotesEditor",
+             "component": "NotesEditor",
+             "props": {"text": "Notes you and the agent share", "state": "empty"},
+             "style": {"height": 220}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"width": 1, "color": "$color-accent"}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
         }
-       ],
-       "style": {"layout": "column", "align": "stretch", "gap": 26, "width": 676}
+       ]
       },
       {
        "id": "n22",

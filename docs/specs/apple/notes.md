@@ -7,7 +7,7 @@ boards on `Kit/apple/flows/notes` are exported to
 [ADR 0025](../../adrs/0025-share-database-backed-scratchpads-across-session-families.md)
 owns sharing, revisions and persistence.
 
-## Open notes (01)
+## Shared scratchpad (01)
 
 - **Mac:** choose **+ → Scratchpad** in a tile. If already open, select it
   where it is. The note icon and tab label supply the title. Opening it
