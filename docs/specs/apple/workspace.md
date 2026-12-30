@@ -139,12 +139,12 @@ first.
 - Segments choose what's compared: Uncommitted or Branch, as on the Mac. A
   switch dims the shown diff until the new one arrives.
 - Diff checks for changes while it's shown.
-- Notes is the scratchpad the session shares with its forks and the agent.
-  The subtitle says who shares it. It saves a moment after typing stops, and
-  when the app leaves the screen or the foreground.
-- When the agent changes the shared notes under unsaved edits, the subtitle
-  reads Conflict, the draft stays, and a notice offers Review changes, which
-  compares the two versions so you can choose what to keep.
+- [Notes](notes.md) is the scratchpad the session shares with its forks and
+  the agent. The subtitle says who shares it. It saves five seconds after
+  typing stops and when leaving the screen or the foreground.
+- Shared edits arrive without a tab badge. If they conflict with unsaved
+  edits, the subtitle reads Conflict, the draft stays, and Review changes
+  compares the two versions in Notes.
 
 ### Losing the server (iPhone 3)
 
@@ -185,4 +185,3 @@ first.
 - Where the iPhone's Diff names a target other than Uncommitted or Branch,
   such as a commit a comment was written on.
 - Whether the iPhone shows a session's browser tabs, and where.
-- Whether Notes shows a badge on its tab when the agent changes it.

@@ -8274,7 +8274,7 @@
          "id": "n235",
          "component": "Phone",
          "name": "Phone",
-         "props": {"subtitle": "Conflict · your draft is kept", "title": "Notes"},
+         "props": {"subtitle": "Conflict", "title": "Notes"},
          "children": [
           {
            "id": "n25j",
@@ -8287,7 +8287,7 @@
                "id": "n25m",
                "name": "T",
                "style": {"color": "$color-text", "grow": 1, "line_height": 20, "size": 15, "wrap": true},
-               "text": "The agent changed the shared notes. Your draft is kept."
+               "text": "Shared notes changed. Your draft is still here."
               }
              ],
              "name": "Line",
@@ -8297,12 +8297,12 @@
              "id": "n25n",
              "component": "IOSPill",
              "name": "Review",
-             "props": {"label": "Review changes", "size": "small", "variant": "primary"}
+             "props": {"label": "Review changes", "size": "large", "variant": "primary"}
             }
            ],
            "name": "Conflict",
            "style": {
-            "align": "start",
+            "align": "end",
             "border": {"color": "$color-border", "width": 1},
             "continuous": true,
             "fill": "$color-surface-raised",

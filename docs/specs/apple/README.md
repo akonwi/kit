@@ -30,3 +30,4 @@ In a row of action buttons, place the primary action on the right.
 | Transcript: reading replies, tool calls, message actions, participants and failures | [transcript.md](transcript.md) |
 | Markdown: typography, tables, callouts, code, figures and Mermaid | [markdown.md](markdown.md) |
 | Files: path search, source, Find, comments, previews and recovery | [files.md](files.md) |
+| Notes: the shared scratchpad, autosave, conflict review and recovery | [notes.md](notes.md) |
