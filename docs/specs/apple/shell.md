@@ -116,10 +116,11 @@ from the terminal. Don’t draw an additional input field or a second title.
   Read the session’s task list for history; the snapshot isn’t a complete
   list. Load more with its next cursor. Keep the visible row anchored as
   runs start, settle or move. Don’t list foreground commands as tasks.
-- The tab or navigation title is the task key. `TaskHeader` shows the
-  command, state and elapsed time, with **Stop** trailing while running.
-  Let the command wrap. On a narrow surface move actions to the next row
-  before clipping them. Keep the header visible as the log scrolls.
+- The tab or navigation title is the task key. In `TaskHeader`, let the
+  command wrap on the left. Align state and elapsed time on the right,
+  just before **Stop** while running. If space is too tight, move the
+  right-hand group together below the command. Keep the header visible
+  as the log scrolls.
 - Open at the latest output. Follow new text until scrolling away, selecting
   or opening Find. **Latest output** resumes following. Use the grid’s type
   and margins but wrap long log lines, preserving original text for Copy.

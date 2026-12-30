@@ -321,15 +321,15 @@
           "line_height": 21
          },
          "slot": "command"
-        },
-        {
-         "name": "Detail",
-         "text": "Running · 0:42",
-         "style": {"size": 13, "color": "$color-text-muted", "weight": 400, "width": "full", "wrap": true},
-         "slot": "detail"
         }
        ],
        "style": {"layout": "column", "align": "stretch", "gap": 4, "grow": 1, "basis": 0}
+      },
+      {
+       "name": "Detail",
+       "text": "Running · 0:42",
+       "style": {"size": 13, "color": "$color-text-muted", "weight": 400},
+       "slot": "detail"
       },
       {"name": "Action", "children": [], "style": {"layout": "row", "align": "center"}, "slot": "action"}
      ],
