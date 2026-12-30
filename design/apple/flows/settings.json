@@ -4993,8 +4993,8 @@
       },
       {
        "id": "n18o",
-       "name": "Sign In replaces the list with t",
-       "text": "Sign In replaces the list with the provider’s steps. A provider with only one sign-in method goes straight to that step.",
+       "name": "Sign In opens a menu when the pr",
+       "text": "Sign In opens a menu when the provider offers several methods. With one method, go straight to sign-in.",
        "style": {
         "size": 15,
         "color": "$color-text-muted",
@@ -5283,125 +5283,223 @@
          "props": {},
          "children": [
           {
-           "id": "n1a0",
+           "id": "n13g",
            "name": "Settings",
            "children": [
             {
-             "id": "n1a1",
+             "id": "n13h",
              "name": "SettingsSidebar",
              "component": "SettingsSidebar",
              "props": {"section": "Providers"}
             },
             {
-             "id": "n1a2",
+             "id": "n13i",
              "name": "Providers",
              "children": [
               {
-               "id": "n1a3",
+               "id": "n13j",
                "name": "Header",
                "children": [
                 {
-                 "id": "n1a4",
+                 "id": "n13k",
                  "name": "Providers",
                  "text": "Providers",
                  "style": {"size": 23, "color": "$color-text", "weight": 600}
                 },
                 {
-                 "id": "n1a5",
+                 "id": "n17g",
                  "name": "Space",
                  "children": [],
                  "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
                 },
                 {
-                 "id": "n1a6",
+                 "id": "n17h",
                  "name": "SettingsTarget",
                  "component": "SettingsTarget",
-                 "props": {"server": "studio", "state": "disabled"}
+                 "props": {"server": "studio", "state": "rest"}
                 }
                ],
                "style": {"layout": "row", "align": "center"}
               },
               {
-               "id": "n1a7",
-               "name": "Sign in to Anthropic",
+               "id": "n17i",
+               "name": "Sign-ins apply to all sessions o",
+               "text": "Sign-ins apply to all sessions on studio.",
+               "style": {
+                "size": 13,
+                "color": "$color-text-muted",
+                "weight": 400,
+                "width": "full",
+                "wrap": true,
+                "line_height": 18
+               }
+              },
+              {
+               "id": "n17j",
+               "name": "MacSection",
+               "component": "MacSection",
+               "props": {"header": "", "headed": "no"},
                "children": [
                 {
-                 "id": "n1a8",
-                 "name": "Sign in to Anthropic",
-                 "text": "Sign in to Anthropic",
-                 "style": {"size": 17, "color": "$color-text", "weight": 600}
-                },
-                {
-                 "id": "n1a9",
-                 "name": "MacSection",
-                 "component": "MacSection",
-                 "props": {"header": "", "headed": "no"},
+                 "id": "n17k",
+                 "name": "OpenAI Codex",
+                 "component": "MacFormRow",
+                 "props": {
+                  "label": "OpenAI Codex",
+                  "detail": "ChatGPT plan · device code",
+                  "lines": "two",
+                  "edge": "inner"
+                 },
+                 "style": {"padding": [9, 14]},
                  "children": [
                   {
-                   "id": "n1aa",
-                   "name": "Claude Pro or Max",
-                   "component": "MacFormRow",
-                   "props": {
-                    "label": "Claude Pro or Max",
-                    "detail": "Continue in your browser",
-                    "lines": "two",
-                    "edge": "inner"
-                   },
+                   "id": "n17l",
+                   "name": "Action",
                    "children": [
                     {
-                     "id": "n1ab",
-                     "name": "arrow-square-out",
-                     "icon": "arrow-square-out",
-                     "style": {"size": 16, "color": "$color-text-muted"},
-                     "fills": "trailing"
+                     "id": "n17m",
+                     "name": "Sign In",
+                     "component": "MacButton",
+                     "props": {"label": "Sign In", "variant": "default", "size": "small"}
                     }
                    ],
-                   "style": {"padding": [9, 14]}
-                  },
-                  {
-                   "id": "n1ac",
-                   "name": "API key",
-                   "component": "MacFormRow",
-                   "props": {
-                    "label": "API key",
-                    "detail": "Use an Anthropic Console key",
-                    "lines": "two",
-                    "edge": "last"
-                   },
-                   "children": [
-                    {
-                     "id": "n1ad",
-                     "name": "caret-right",
-                     "icon": "caret-right",
-                     "style": {"size": 16, "color": "$color-text-muted"},
-                     "fills": "trailing"
-                    }
-                   ],
-                   "style": {"padding": [9, 14]}
+                   "style": {"layout": "row", "align": "center", "width": 78, "justify": "end"},
+                   "fills": "trailing"
                   }
                  ]
                 },
                 {
-                 "id": "n1ae",
-                 "name": "Actions",
+                 "id": "n17n",
+                 "name": "Anthropic",
+                 "component": "MacFormRow",
+                 "props": {
+                  "label": "Anthropic",
+                  "detail": "Claude Pro or Max, or an API key",
+                  "lines": "two",
+                  "edge": "inner"
+                 },
+                 "style": {"padding": [9, 14]},
                  "children": [
                   {
-                   "id": "n1af",
-                   "name": "Space",
-                   "children": [],
-                   "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-                  },
-                  {
-                   "id": "n1ag",
-                   "name": "Cancel",
-                   "component": "MacButton",
-                   "props": {"label": "Cancel", "variant": "default", "size": "regular"}
+                   "id": "n17o",
+                   "name": "Action",
+                   "children": [
+                    {
+                     "id": "n17p",
+                     "name": "Sign In",
+                     "component": "MacButton",
+                     "props": {"label": "Sign In", "variant": "default", "size": "small", "state": "pressed"}
+                    }
+                   ],
+                   "style": {"layout": "row", "align": "center", "width": 78, "justify": "end"},
+                   "fills": "trailing"
                   }
-                 ],
-                 "style": {"layout": "row", "align": "center", "gap": 8}
+                 ]
+                },
+                {
+                 "id": "n193",
+                 "name": "OpenAI",
+                 "component": "MacFormRow",
+                 "props": {"label": "OpenAI", "detail": "API key", "lines": "two", "edge": "inner"},
+                 "style": {"padding": [9, 14]},
+                 "children": [
+                  {
+                   "id": "n194",
+                   "name": "Action",
+                   "children": [
+                    {
+                     "id": "n198",
+                     "name": "Sign Out",
+                     "component": "MacButton",
+                     "props": {"label": "Sign Out", "variant": "default", "size": "small"}
+                    }
+                   ],
+                   "style": {"layout": "row", "align": "center", "width": 78, "justify": "end"},
+                   "fills": "trailing"
+                  }
+                 ]
+                },
+                {
+                 "id": "n199",
+                 "name": "OpenCode Zen",
+                 "component": "MacFormRow",
+                 "props": {"label": "OpenCode Zen", "detail": "API key", "lines": "two", "edge": "inner"},
+                 "style": {"padding": [9, 14]},
+                 "children": [
+                  {
+                   "id": "n19d",
+                   "name": "Action",
+                   "children": [
+                    {
+                     "id": "n19e",
+                     "name": "Sign In",
+                     "component": "MacButton",
+                     "props": {"label": "Sign In", "variant": "default", "size": "small"}
+                    }
+                   ],
+                   "style": {"layout": "row", "align": "center", "width": 78, "justify": "end"},
+                   "fills": "trailing"
+                  }
+                 ]
+                },
+                {
+                 "id": "n19f",
+                 "name": "OpenCode Go",
+                 "component": "MacFormRow",
+                 "props": {"label": "OpenCode Go", "detail": "API key", "lines": "two", "edge": "inner"},
+                 "style": {"padding": [9, 14]},
+                 "children": [
+                  {
+                   "id": "n19j",
+                   "name": "Action",
+                   "children": [
+                    {
+                     "id": "n19k",
+                     "name": "Sign In",
+                     "component": "MacButton",
+                     "props": {"label": "Sign In", "variant": "default", "size": "small"}
+                    }
+                   ],
+                   "style": {"layout": "row", "align": "center", "width": 78, "justify": "end"},
+                   "fills": "trailing"
+                  }
+                 ]
+                },
+                {
+                 "id": "n19o",
+                 "name": "Google Gemini",
+                 "component": "MacFormRow",
+                 "props": {
+                  "label": "Google Gemini",
+                  "detail": "Managed by the server’s environment",
+                  "lines": "two",
+                  "edge": "last"
+                 },
+                 "style": {"padding": [9, 14]},
+                 "children": [
+                  {
+                   "id": "n19p",
+                   "name": "Status",
+                   "children": [
+                    {
+                     "id": "n19w",
+                     "name": "check-circle",
+                     "icon": "check-circle",
+                     "style": {"size": 15, "color": "$color-success-text"}
+                    },
+                    {
+                     "id": "n1a0",
+                     "name": "Connected",
+                     "text": "Connected",
+                     "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+                    }
+                   ],
+                   "style": {"layout": "row", "align": "center", "gap": 5, "width": 98, "justify": "end"},
+                   "fills": "trailing"
+                  }
+                 ]
                 }
-               ],
-               "style": {"layout": "column", "align": "stretch", "gap": 15, "width": "full"}
+               ]
               }
              ],
              "style": {
@@ -5413,6 +5511,32 @@
               "fill": "$color-surface",
               "padding": [24, 26]
              }
+            },
+            {
+             "id": "n1a1",
+             "name": "MacMenu",
+             "component": "MacMenu",
+             "props": {},
+             "children": [
+              {
+               "id": "n1a2",
+               "name": "Claude Pro or Max",
+               "component": "MacMenuItem",
+               "props": {
+                "label": "Claude Pro or Max",
+                "lead": "glyph",
+                "glyph": "arrow-square-out",
+                "state": "highlighted"
+               }
+              },
+              {
+               "id": "n1a3",
+               "name": "API Key",
+               "component": "MacMenuItem",
+               "props": {"label": "API Key", "lead": "glyph", "glyph": "key"}
+              }
+             ],
+             "style": {"width": 210, "pin": {"right": 40, "top": 210}}
             }
            ],
            "style": {"layout": "row", "align": "stretch", "fill": "$mac-window", "width": "full", "height": "full"}
@@ -5547,8 +5671,8 @@
           },
           {
            "id": "n1ay",
-           "name": "Lock the server menu until the f",
-           "text": "Lock the server menu until the flow ends. Claude and Anthropic use the same credential.",
+           "name": "Escape or a click outside closes",
+           "text": "Escape or a click outside closes the menu without starting a login. Choosing a method locks the server until sign-in ends.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",

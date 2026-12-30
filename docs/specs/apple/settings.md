@@ -199,9 +199,12 @@ anything to a fallback.
   together. Refresh on opening the list, returning to the app and
   after credential changes. A failed fetch offers **Retry**, not a list of
   disconnected providers.
-- **Sign In** replaces the list with the methods the server offers. Skip
-  the chooser for a single method. Claude Pro or Max and an Anthropic API
-  key are alternatives for one credential, not separate connections.
+- If the server offers several methods, **Sign In** opens a `MacMenu`
+  anchored to the button. Keep the provider list in place. Escape or a
+  click outside dismisses the menu and returns focus to the button without
+  starting a login. Choosing a method opens its sign-in step. With one
+  method, skip the menu. Anthropic's **Claude Pro or Max** and **API Key**
+  are alternatives for one credential, not separate connections.
 - **Sign Out** removes a stored credential for all sessions on that server.
   Disable repeat actions while pending. On failure keep the last confirmed
   status and show the reason beside the provider. Refresh before retrying.
