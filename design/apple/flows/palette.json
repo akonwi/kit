@@ -1,0 +1,4178 @@
+{
+ "vellum": 2,
+ "target": "web",
+ "uses": ["composer.json"],
+ "icons": "../../icons-mica",
+ "tokens": {},
+ "themes": {},
+ "components": {},
+ "boards": [
+  {
+   "id": "n1w",
+   "name": "01 · Mac search",
+   "style": {
+    "layout": "column",
+    "width": 1514,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n1x",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n2d",
+       "name": "COMMAND PALETTE   /   01    ·   ",
+       "text": "COMMAND PALETTE   /   01    ·    MAC SEARCH",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "n2s",
+       "name": "Find a command without leaving t",
+       "text": "Find a command without leaving the draft",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n2t",
+       "name": "⌘P opens a glass palette over th",
+       "text": "⌘P opens a glass palette over the workspace. The search field takes the keyboard, not the text from the composer.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1434}
+    },
+    {
+     "id": "n2u",
+     "name": "States",
+     "children": [
+      {
+       "id": "n2v",
+       "name": "MacCell",
+       "component": "MacCell",
+       "props": {"caption": "⌘P  /  session in focus", "mark": "none"},
+       "children": [
+        {
+         "id": "n2w",
+         "name": "Added the comment above oklch(_:",
+         "text": "Added the comment above oklch(_:_:_:). The session tests pass.",
+         "style": {"size": 15, "color": "$color-text", "weight": 400, "width": "full", "wrap": true, "line_height": 20},
+         "fills": "children"
+        },
+        {
+         "id": "n2x",
+         "name": "Composer",
+         "component": "Composer",
+         "props": {"state": "idle"},
+         "children": [
+          {
+           "id": "n2y",
+           "name": "Check contrast in dark mode.",
+           "text": "Check contrast in dark mode.",
+           "style": {"size": 15, "color": "$color-text", "weight": 400},
+           "fills": "draft"
+          }
+         ],
+         "fills": "bottom"
+        },
+        {
+         "id": "n2z",
+         "name": "MacMenu",
+         "component": "MacMenu",
+         "props": {},
+         "children": [
+          {
+           "id": "n30",
+           "children": [
+            {"id": "n31", "icon": "magnifying-glass", "name": "G", "style": {"color": "$color-text-muted", "size": 14}},
+            {
+             "id": "n32",
+             "name": "Query",
+             "style": {"color": "$color-text-muted", "size": "$text-md"},
+             "text": "Search commands…"
+            }
+           ],
+           "name": "Search",
+           "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
+          },
+          {"id": "n33", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+          {"id": "n34", "name": "Commands", "component": "MacMenuTitle", "props": {"label": "Commands"}},
+          {
+           "id": "n35",
+           "name": "browser [url] — Open a web page",
+           "component": "MacMenuItem",
+           "props": {
+            "label": "browser [url] — Open a web page",
+            "glyph": "browser",
+            "shortcut": "",
+            "keyed": "no",
+            "state": "highlighted"
+           }
+          },
+          {
+           "id": "n36",
+           "name": "cd [path] — Change working directory",
+           "component": "MacMenuItem",
+           "props": {
+            "label": "cd [path] — Change working directory",
+            "glyph": "folder",
+            "shortcut": "",
+            "keyed": "no",
+            "state": "rest"
+           }
+          },
+          {
+           "id": "n37",
+           "name": "compact — Compact session context",
+           "component": "MacMenuItem",
+           "props": {
+            "label": "compact — Compact session context",
+            "glyph": "arrows-in-line-vertical",
+            "shortcut": "",
+            "keyed": "no",
+            "state": "rest"
+           }
+          },
+          {
+           "id": "n38",
+           "name": "debug — Show session diagnostics",
+           "component": "MacMenuItem",
+           "props": {
+            "label": "debug — Show session diagnostics",
+            "glyph": "info",
+            "shortcut": "",
+            "keyed": "no",
+            "state": "rest"
+           }
+          },
+          {
+           "id": "n39",
+           "name": "diff — Review working-tree changes",
+           "component": "MacMenuItem",
+           "props": {
+            "label": "diff — Review working-tree changes",
+            "glyph": "git-diff",
+            "shortcut": "",
+            "keyed": "no",
+            "state": "rest"
+           }
+          },
+          {
+           "id": "n3a",
+           "name": "files — Open a workspace file",
+           "component": "MacMenuItem",
+           "props": {
+            "label": "files — Open a workspace file",
+            "glyph": "file",
+            "shortcut": "",
+            "keyed": "no",
+            "state": "rest"
+           }
+          },
+          {
+           "id": "n3b",
+           "name": "fork [message] — Fork this session",
+           "component": "MacMenuItem",
+           "props": {
+            "label": "fork [message] — Fork this session",
+            "glyph": "git-fork",
+            "shortcut": "",
+            "keyed": "no",
+            "state": "rest"
+           }
+          },
+          {
+           "id": "n3c",
+           "name": "join-tabs — Gather every tab into one tile",
+           "component": "MacMenuItem",
+           "props": {
+            "label": "join-tabs — Gather every tab into one tile",
+            "glyph": "plus",
+            "shortcut": "",
+            "keyed": "no",
+            "state": "rest"
+           }
+          },
+          {
+           "id": "n3d",
+           "name": "local-file — View a file on this Mac",
+           "component": "MacMenuItem",
+           "props": {
+            "label": "local-file — View a file on this Mac",
+            "glyph": "file",
+            "shortcut": "",
+            "keyed": "no",
+            "state": "rest"
+           }
+          },
+          {
+           "id": "n3e",
+           "name": "login — Connect another provider",
+           "component": "MacMenuItem",
+           "props": {
+            "label": "login — Connect another provider",
+            "glyph": "person",
+            "shortcut": "",
+            "keyed": "no",
+            "state": "rest"
+           }
+          },
+          {"id": "n3f", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+          {
+           "id": "n3g",
+           "name": "Completion",
+           "children": [
+            {
+             "id": "n3h",
+             "name": "Tab",
+             "text": "Tab",
+             "style": {"size": 11, "color": "$color-text", "weight": 500, "font": "$font-mono"}
+            },
+            {
+             "id": "n3i",
+             "name": "complete",
+             "text": "complete",
+             "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+            }
+           ],
+           "style": {"layout": "row", "align": "center", "gap": 6, "padding": [3, 16, 6, 16]}
+          }
+         ],
+         "style": {"pin": {"left": 24, "right": 24, "top": 98}},
+         "fills": "overlay"
+        }
+       ],
+       "style": {"width": 600}
+      },
+      {
+       "id": "n3j",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "n3k",
+         "name": "Type  /  ranked matches",
+         "children": [
+          {
+           "id": "n47",
+           "name": "Type  /  ranked matches",
+           "text": "Type  /  ranked matches",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n48",
+           "name": "MacMenu",
+           "component": "MacMenu",
+           "props": {},
+           "children": [
+            {
+             "id": "n49",
+             "children": [
+              {
+               "id": "n4a",
+               "icon": "magnifying-glass",
+               "name": "G",
+               "style": {"color": "$color-text-muted", "size": 14}
+              },
+              {"id": "n4b", "name": "Query", "style": {"color": "$color-text", "size": "$text-md"}, "text": "rev"},
+              {"id": "n4c", "name": "Caret", "style": {"fill": "$color-accent", "height": 16, "width": 1.5}}
+             ],
+             "name": "Search",
+             "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
+            },
+            {"id": "n4d", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+            {"id": "n4e", "name": "Commands", "component": "MacMenuTitle", "props": {"label": "Commands"}},
+            {
+             "id": "n4f",
+             "name": "review — Review recent changes in <scope>",
+             "component": "MacMenuItem",
+             "props": {
+              "label": "review — Review recent changes in <scope>",
+              "glyph": "chat-centered-text",
+              "shortcut": "project",
+              "keyed": "yes",
+              "state": "highlighted"
+             }
+            },
+            {
+             "id": "n4g",
+             "name": "review-loop — Review the working tree",
+             "component": "MacMenuItem",
+             "props": {
+              "label": "review-loop — Review the working tree",
+              "glyph": "puzzle-piece",
+              "shortcut": "checks",
+              "keyed": "yes",
+              "state": "rest"
+             }
+            },
+            {
+             "id": "n4h",
+             "name": "review-pr — Review a pull request",
+             "component": "MacMenuItem",
+             "props": {
+              "label": "review-pr — Review a pull request",
+              "glyph": "chat-centered-text",
+              "shortcut": "claude",
+              "keyed": "yes",
+              "state": "rest"
+             }
+            },
+            {
+             "id": "n4i",
+             "name": "diff — Review working-tree changes",
+             "component": "MacMenuItem",
+             "props": {
+              "label": "diff — Review working-tree changes",
+              "glyph": "git-diff",
+              "shortcut": "",
+              "keyed": "no",
+              "state": "rest"
+             }
+            },
+            {"id": "n4j", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+            {
+             "id": "n4k",
+             "name": "Completion",
+             "children": [
+              {
+               "id": "n4l",
+               "name": "Tab",
+               "text": "Tab",
+               "style": {"size": 11, "color": "$color-text", "weight": 500, "font": "$font-mono"}
+              },
+              {
+               "id": "n4m",
+               "name": "complete",
+               "text": "complete",
+               "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 6, "padding": [3, 16, 6, 16]}
+            }
+           ],
+           "style": {"width": "full"}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "n4n",
+         "name": "No matches  /  keep editing",
+         "children": [
+          {
+           "id": "n4o",
+           "name": "No matches  /  keep editing",
+           "text": "No matches  /  keep editing",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n4p",
+           "name": "MacMenu",
+           "component": "MacMenu",
+           "props": {},
+           "children": [
+            {
+             "id": "n4q",
+             "children": [
+              {
+               "id": "n4r",
+               "icon": "magnifying-glass",
+               "name": "G",
+               "style": {"color": "$color-text-muted", "size": 14}
+              },
+              {
+               "id": "n4s",
+               "name": "Query",
+               "style": {"color": "$color-text", "size": "$text-md"},
+               "text": "revise-all"
+              },
+              {"id": "n4t", "name": "Caret", "style": {"fill": "$color-accent", "height": 16, "width": 1.5}}
+             ],
+             "name": "Search",
+             "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
+            },
+            {"id": "n4u", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+            {
+             "id": "n4v",
+             "name": "Empty",
+             "children": [
+              {
+               "id": "n4w",
+               "name": "No commands match “revise-all”",
+               "text": "No commands match “revise-all”",
+               "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "height": 152.5, "justify": "center"}
+            }
+           ],
+           "style": {"width": "full"}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 490, "gap": 30}
+      },
+      {
+       "id": "n4x",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n4y",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n4z",
+         "name": "Open",
+         "children": [
+          {
+           "id": "n50",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n51",
+           "name": "Open",
+           "text": "Open",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n52",
+           "name": "Use ⌘P, + → Commands or / in an ",
+           "text": "Use ⌘P, + → Commands or / in an empty composer. Keep the workspace readable without a scrim.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n53",
+         "name": "Search",
+         "children": [
+          {
+           "id": "n54",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n55",
+           "name": "Search",
+           "text": "Search",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n56",
+           "name": "Give names extra weight over ali",
+           "text": "Give names extra weight over aliases and descriptions. Ignore an opening slash. Keep the source visible when two names look alike.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n57",
+         "name": "Choose",
+         "children": [
+          {
+           "id": "n58",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n59",
+           "name": "Choose",
+           "text": "Choose",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n5a",
+           "name": "↑ and ↓ move the highlight. Retu",
+           "text": "↑ and ↓ move the highlight. Return or a click chooses it. Tab completes the name and adds a space.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n5b",
+         "name": "Dismiss",
+         "children": [
+          {
+           "id": "n5c",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n5d",
+           "name": "Dismiss",
+           "text": "Dismiss",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n5e",
+           "name": "Escape or a click outside closes",
+           "text": "Escape or a click outside closes the palette. Return focus to the previous editor unless the command opened another surface.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 34}
+    }
+   ],
+   "at": [0, 0],
+   "theme": "light"
+  },
+  {
+   "id": "n5g",
+   "name": "02 · Mac arguments",
+   "style": {
+    "layout": "column",
+    "width": 1470,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n5h",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n5f",
+       "name": "COMMAND PALETTE   /   02    ·   ",
+       "text": "COMMAND PALETTE   /   02    ·    MAC ARGUMENTS",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "n5i",
+       "name": "Complete a command, then enter i",
+       "text": "Complete a command, then enter its arguments",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n5j",
+       "name": "The first space separates the co",
+       "text": "The first space separates the command from its input. Editing the rest of the line keeps the chosen command selected.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1390}
+    },
+    {
+     "id": "n5l",
+     "name": "States",
+     "children": [
+      {
+       "id": "n5k",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "n5m",
+         "name": "Prompt  /  Tab, then type the scope",
+         "children": [
+          {
+           "id": "n5n",
+           "name": "Prompt  /  Tab, then type the sc",
+           "text": "Prompt  /  Tab, then type the scope",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n5o",
+           "name": "MacMenu",
+           "component": "MacMenu",
+           "props": {},
+           "children": [
+            {
+             "id": "n5p",
+             "children": [
+              {
+               "id": "n5q",
+               "icon": "magnifying-glass",
+               "name": "G",
+               "style": {"color": "$color-text-muted", "size": 14}
+              },
+              {
+               "id": "n5r",
+               "name": "Query",
+               "style": {"color": "$color-text", "size": "$text-md"},
+               "text": "review apps/apple",
+               "runs": [{"text": "review "}, {"text": "apps/apple", "style": {"color": "$color-text-muted"}}]
+              },
+              {"id": "n5s", "name": "Caret", "style": {"fill": "$color-accent", "height": 16, "width": 1.5}}
+             ],
+             "name": "Search",
+             "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
+            },
+            {"id": "n5t", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+            {"id": "n5u", "name": "Commands", "component": "MacMenuTitle", "props": {"label": "Commands"}},
+            {
+             "id": "n5v",
+             "name": "review — Review recent changes in <scope>",
+             "component": "MacMenuItem",
+             "props": {
+              "label": "review — Review recent changes in <scope>",
+              "glyph": "chat-centered-text",
+              "shortcut": "project",
+              "keyed": "yes",
+              "state": "highlighted"
+             }
+            },
+            {
+             "id": "n5w",
+             "name": "review-loop — Review the working tree",
+             "component": "MacMenuItem",
+             "props": {
+              "label": "review-loop — Review the working tree",
+              "glyph": "puzzle-piece",
+              "shortcut": "checks",
+              "keyed": "yes",
+              "state": "rest"
+             }
+            },
+            {
+             "id": "n5x",
+             "name": "review-pr — Review a pull request",
+             "component": "MacMenuItem",
+             "props": {
+              "label": "review-pr — Review a pull request",
+              "glyph": "chat-centered-text",
+              "shortcut": "claude",
+              "keyed": "yes",
+              "state": "rest"
+             }
+            },
+            {
+             "id": "n5y",
+             "name": "diff — Review working-tree changes",
+             "component": "MacMenuItem",
+             "props": {
+              "label": "diff — Review working-tree changes",
+              "glyph": "git-diff",
+              "shortcut": "",
+              "keyed": "no",
+              "state": "rest"
+             }
+            },
+            {"id": "n5z", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+            {
+             "id": "n60",
+             "name": "Completion",
+             "children": [
+              {
+               "id": "n61",
+               "name": "Tab",
+               "text": "Tab",
+               "style": {"size": 11, "color": "$color-text", "weight": 500, "font": "$font-mono"}
+              },
+              {
+               "id": "n62",
+               "name": "complete",
+               "text": "complete",
+               "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 6, "padding": [3, 16, 6, 16]}
+            }
+           ],
+           "style": {"width": "full"}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "n63",
+         "name": "Invalid arguments  /  keep the input",
+         "children": [
+          {
+           "id": "n64",
+           "name": "Invalid arguments  /  keep the i",
+           "text": "Invalid arguments  /  keep the input",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n65",
+           "name": "MacMenu",
+           "component": "MacMenu",
+           "props": {},
+           "children": [
+            {
+             "id": "n66",
+             "children": [
+              {
+               "id": "n67",
+               "icon": "magnifying-glass",
+               "name": "G",
+               "style": {"color": "$color-text-muted", "size": 14}
+              },
+              {
+               "id": "n68",
+               "name": "Query",
+               "style": {"color": "$color-text", "size": "$text-md"},
+               "text": "review apps/apple…",
+               "runs": [{"text": "review "}, {"text": "apps/apple…", "style": {"color": "$color-text-muted"}}]
+              },
+              {"id": "n69", "name": "Caret", "style": {"fill": "$color-accent", "height": 16, "width": 1.5}}
+             ],
+             "name": "Search",
+             "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
+            },
+            {"id": "n6a", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+            {
+             "id": "n6b",
+             "name": "Problem",
+             "children": [
+              {
+               "id": "n6c",
+               "name": "warning-circle",
+               "icon": "warning-circle",
+               "style": {"size": 16, "color": "$color-danger"}
+              },
+              {
+               "id": "n6d",
+               "name": "Arguments must fit within 128 Ki",
+               "text": "Arguments must fit within 128 KiB.",
+               "style": {"size": 13, "color": "$color-danger-text", "weight": 400}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 8, "padding": [6, 14]}
+            },
+            {"id": "n6e", "name": "Commands", "component": "MacMenuTitle", "props": {"label": "Commands"}},
+            {
+             "id": "n6f",
+             "name": "review — Review recent changes in <scope>",
+             "component": "MacMenuItem",
+             "props": {
+              "label": "review — Review recent changes in <scope>",
+              "glyph": "chat-centered-text",
+              "shortcut": "project",
+              "keyed": "yes",
+              "state": "highlighted"
+             }
+            }
+           ],
+           "style": {"width": "full"}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 542, "gap": 30}
+      },
+      {
+       "id": "n6g",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "n6h",
+         "name": "Built-in  /  submit directly",
+         "children": [
+          {
+           "id": "n6i",
+           "name": "Built-in  /  submit directly",
+           "text": "Built-in  /  submit directly",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n6j",
+           "name": "MacMenu",
+           "component": "MacMenu",
+           "props": {},
+           "children": [
+            {
+             "id": "n6k",
+             "children": [
+              {
+               "id": "n6l",
+               "icon": "magnifying-glass",
+               "name": "G",
+               "style": {"color": "$color-text-muted", "size": 14}
+              },
+              {
+               "id": "n6m",
+               "name": "Query",
+               "style": {"color": "$color-text", "size": "$text-md"},
+               "text": "cd ~/kit-old",
+               "runs": [{"text": "cd "}, {"text": "~/kit-old", "style": {"color": "$color-text-muted"}}]
+              },
+              {"id": "n6n", "name": "Caret", "style": {"fill": "$color-accent", "height": 16, "width": 1.5}}
+             ],
+             "name": "Search",
+             "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
+            },
+            {"id": "n6o", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+            {"id": "n6p", "name": "Commands", "component": "MacMenuTitle", "props": {"label": "Commands"}},
+            {
+             "id": "n6q",
+             "name": "cd [path] — Change working directory",
+             "component": "MacMenuItem",
+             "props": {
+              "label": "cd [path] — Change working directory",
+              "glyph": "folder",
+              "shortcut": "",
+              "keyed": "no",
+              "state": "highlighted"
+             }
+            },
+            {"id": "n6r", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+            {
+             "id": "n6s",
+             "name": "Completion",
+             "children": [
+              {
+               "id": "n6t",
+               "name": "Tab",
+               "text": "Tab",
+               "style": {"size": 11, "color": "$color-text", "weight": 500, "font": "$font-mono"}
+              },
+              {
+               "id": "n6u",
+               "name": "complete",
+               "text": "complete",
+               "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 6, "padding": [3, 16, 6, 16]}
+            }
+           ],
+           "style": {"width": "full"}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "n6v",
+         "name": "Directory not found  /  correct and retry",
+         "children": [
+          {
+           "id": "n6w",
+           "name": "Directory not found  /  correct ",
+           "text": "Directory not found  /  correct and retry",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n6x",
+           "name": "MacMenu",
+           "component": "MacMenu",
+           "props": {},
+           "children": [
+            {
+             "id": "n6y",
+             "name": "Title",
+             "children": [
+              {
+               "id": "n6z",
+               "name": "Change working directory",
+               "text": "Change working directory",
+               "style": {"size": 15, "color": "$color-text", "weight": 600}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "height": 44, "padding": [0, 16]}
+            },
+            {"id": "n70", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+            {
+             "id": "n71",
+             "name": "Path",
+             "children": [
+              {
+               "id": "n72",
+               "name": "MacField",
+               "component": "MacField",
+               "props": {"text": "~/kit-old", "state": "filled"}
+              },
+              {
+               "id": "n73",
+               "name": "No such directory: ~/kit-old",
+               "text": "No such directory: ~/kit-old",
+               "style": {
+                "size": 13,
+                "color": "$color-danger-text",
+                "weight": 400,
+                "width": "full",
+                "wrap": true,
+                "line_height": 18
+               }
+              },
+              {
+               "id": "n74",
+               "name": "Actions",
+               "children": [
+                {
+                 "id": "n75",
+                 "name": "Space",
+                 "children": [],
+                 "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                },
+                {
+                 "id": "n76",
+                 "name": "Cancel",
+                 "component": "MacButton",
+                 "props": {"label": "Cancel", "variant": "default", "size": "regular"}
+                },
+                {
+                 "id": "n77",
+                 "name": "Change",
+                 "component": "MacButton",
+                 "props": {"label": "Change", "variant": "primary", "size": "regular"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center", "gap": 8}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 14, "padding": 16}
+            }
+           ],
+           "style": {"width": "full"}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "n78",
+         "name": "Turn in progress  /  unavailable",
+         "children": [
+          {
+           "id": "n79",
+           "name": "Turn in progress  /  unavailable",
+           "text": "Turn in progress  /  unavailable",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n7a",
+           "name": "MacMenu",
+           "component": "MacMenu",
+           "props": {},
+           "children": [
+            {
+             "id": "n7b",
+             "children": [
+              {
+               "id": "n7c",
+               "icon": "magnifying-glass",
+               "name": "G",
+               "style": {"color": "$color-text-muted", "size": 14}
+              },
+              {"id": "n7d", "name": "Query", "style": {"color": "$color-text", "size": "$text-md"}, "text": "compact"},
+              {"id": "n7e", "name": "Caret", "style": {"fill": "$color-accent", "height": 16, "width": 1.5}}
+             ],
+             "name": "Search",
+             "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
+            },
+            {"id": "n7f", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+            {"id": "n7g", "name": "Commands", "component": "MacMenuTitle", "props": {"label": "Commands"}},
+            {
+             "id": "n7h",
+             "name": "compact — idle only · Compact session context",
+             "component": "MacMenuItem",
+             "props": {
+              "label": "compact — idle only · Compact session context",
+              "glyph": "arrows-in-line-vertical",
+              "shortcut": "",
+              "keyed": "no",
+              "state": "disabled"
+             },
+             "parts": {"Label": {"opacity": 0.78}, "Glyph": {"opacity": 0.78}}
+            }
+           ],
+           "style": {"width": "full"}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 504, "gap": 30}
+      },
+      {
+       "id": "n7i",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n7j",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n7k",
+         "name": "Arguments",
+         "children": [
+          {
+           "id": "n7l",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n7m",
+           "name": "Arguments",
+           "text": "Arguments",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n7n",
+           "name": "Pass the text after the first sp",
+           "text": "Pass the text after the first space literally to a prompt or plugin. Explain invalid input under the search field.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n7o",
+         "name": "Forms",
+         "children": [
+          {
+           "id": "n7p",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n7q",
+           "name": "Forms",
+           "text": "Forms",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n7r",
+           "name": "cd, name and fork open a form. W",
+           "text": "cd, name and fork open a form. With an argument, submit it immediately. Keep the form open for progress and errors.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n7s",
+         "name": "Unavailable",
+         "children": [
+          {
+           "id": "n7v",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n7w",
+           "name": "Unavailable",
+           "text": "Unavailable",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n7x",
+           "name": "Keep the reason ahead of the des",
+           "text": "Keep the reason ahead of the description. Return briefly emphasizes it in place. Don’t run the command or show a toast.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n7y",
+         "name": "Scope",
+         "children": [
+          {
+           "id": "n7z",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n80",
+           "name": "Scope",
+           "text": "Scope",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n81",
+           "name": "Use the session’s server for dir",
+           "text": "Use the session’s server for directories and prompt commands. Opening a local file is a separate Mac action.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 34}
+    }
+   ],
+   "at": [1770, 0],
+   "theme": "light"
+  },
+  {
+   "id": "n86",
+   "name": "03 · Mac choices",
+   "style": {
+    "layout": "column",
+    "width": 1436,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n87",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n82",
+       "name": "COMMAND PALETTE   /   03    ·   ",
+       "text": "COMMAND PALETTE   /   03    ·    MAC CHOICES",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "n85",
+       "name": "Choose a value or switch tabs",
+       "text": "Choose a value or switch tabs",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n88",
+       "name": "The composer pill and the corres",
+       "text": "The composer pill and the corresponding command open the same list. A highlight shows where Return will land, not what’s saved.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1356}
+    },
+    {
+     "id": "n8f",
+     "name": "States",
+     "children": [
+      {
+       "id": "n89",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "n8a",
+         "name": "Model  /  current choice",
+         "children": [
+          {
+           "id": "n9w",
+           "name": "Model  /  current choice",
+           "text": "Model  /  current choice",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n9y",
+           "name": "Palette",
+           "children": [
+            {
+             "id": "n9z",
+             "children": [
+              {
+               "id": "na0",
+               "icon": "magnifying-glass",
+               "name": "G",
+               "style": {"color": "$color-text-muted", "size": 14}
+              },
+              {
+               "id": "na1",
+               "name": "Query",
+               "style": {"color": "$color-text-muted", "size": "$text-md"},
+               "text": "Search models…"
+              }
+             ],
+             "name": "Search",
+             "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
+            },
+            {"id": "na2", "component": "MacMenuRule", "name": "Rule"},
+            {"id": "na3", "component": "MacMenuTitle", "name": "Title", "props": {"label": "Model"}},
+            {
+             "id": "na4",
+             "component": "MacMenuItem",
+             "name": "M1",
+             "props": {
+              "glyph": "open-ai-logo",
+              "keyed": "yes",
+              "label": "GPT-6 Luna — 400K context",
+              "shortcut": "openai    ✓",
+              "state": "highlighted"
+             }
+            },
+            {
+             "id": "nac",
+             "component": "MacMenuItem",
+             "name": "M2",
+             "props": {
+              "glyph": "open-ai-logo",
+              "keyed": "yes",
+              "label": "GPT-6 Mini — 400K context",
+              "shortcut": "openai"
+             }
+            },
+            {
+             "id": "nad",
+             "component": "MacMenuItem",
+             "name": "M3",
+             "props": {
+              "glyph": "anthropic-logo",
+              "keyed": "yes",
+              "label": "Claude Opus 5 — 1M context",
+              "shortcut": "anthropic"
+             }
+            },
+            {
+             "id": "nae",
+             "component": "MacMenuItem",
+             "name": "M4",
+             "props": {
+              "glyph": "anthropic-logo",
+              "keyed": "yes",
+              "label": "Claude Sonnet 5 — 1M context",
+              "shortcut": "anthropic"
+             }
+            },
+            {
+             "id": "naf",
+             "component": "MacMenuItem",
+             "name": "M5",
+             "props": {
+              "glyph": "google-logo",
+              "keyed": "yes",
+              "label": "Gemini 3 Pro — 1M context",
+              "shortcut": "google"
+             }
+            },
+            {
+             "id": "nag",
+             "component": "MacMenuItem",
+             "name": "M6",
+             "props": {
+              "glyph": "google-logo",
+              "keyed": "yes",
+              "label": "Gemini 3 Flash — 1M context",
+              "shortcut": "google"
+             }
+            },
+            {
+             "id": "nah",
+             "component": "MacMenuItem",
+             "name": "M7",
+             "props": {
+              "glyph": "opencode-logo",
+              "keyed": "yes",
+              "label": "Kimi K3 — 256K context",
+              "shortcut": "opencode"
+             }
+            },
+            {
+             "id": "nai",
+             "component": "MacMenuItem",
+             "name": "M8",
+             "props": {
+              "glyph": "opencode-logo",
+              "keyed": "yes",
+              "label": "GLM 5 — 200K context",
+              "shortcut": "opencode"
+             }
+            },
+            {
+             "id": "naj",
+             "component": "MacMenuItem",
+             "name": "M9",
+             "props": {
+              "glyph": "opencode-logo",
+              "keyed": "yes",
+              "label": "Qwen 4 Coder — 256K context",
+              "shortcut": "opencode"
+             }
+            }
+           ],
+           "component": "MacMenu",
+           "style": {"width": "full"}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "nak",
+         "name": "Model  /  running turn",
+         "children": [
+          {
+           "id": "nal",
+           "name": "Model  /  running turn",
+           "text": "Model  /  running turn",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "nam",
+           "name": "MacMenu",
+           "component": "MacMenu",
+           "props": {},
+           "children": [
+            {
+             "id": "nan",
+             "children": [
+              {
+               "id": "nao",
+               "icon": "magnifying-glass",
+               "name": "G",
+               "style": {"color": "$color-text-muted", "size": 14}
+              },
+              {
+               "id": "nap",
+               "name": "Query",
+               "style": {"color": "$color-text-muted", "size": "$text-md"},
+               "text": "Search models…"
+              }
+             ],
+             "name": "Search",
+             "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
+            },
+            {"id": "naq", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+            {"id": "nar", "name": "Model", "component": "MacMenuTitle", "props": {"label": "Model"}},
+            {
+             "id": "nas",
+             "name": "Availability",
+             "children": [
+              {
+               "id": "nat",
+               "name": "Model can change when the turn e",
+               "text": "Model can change when the turn ends",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [5, 15, 9, 15]}
+            },
+            {
+             "id": "nau",
+             "component": "MacMenuItem",
+             "name": "M1",
+             "props": {
+              "glyph": "open-ai-logo",
+              "keyed": "yes",
+              "label": "GPT-6 Luna — 400K context",
+              "shortcut": "openai    ✓",
+              "state": "disabled"
+             },
+             "parts": {"Label": {"opacity": 0.78}, "Shortcut": {"opacity": 0.78}, "Glyph": {"opacity": 0.78}}
+            },
+            {
+             "id": "nav",
+             "component": "MacMenuItem",
+             "name": "M2",
+             "props": {
+              "glyph": "open-ai-logo",
+              "keyed": "yes",
+              "label": "GPT-6 Mini — 400K context",
+              "shortcut": "openai",
+              "state": "disabled"
+             },
+             "parts": {"Label": {"opacity": 0.78}, "Shortcut": {"opacity": 0.78}, "Glyph": {"opacity": 0.78}}
+            },
+            {
+             "id": "naw",
+             "component": "MacMenuItem",
+             "name": "M3",
+             "props": {
+              "glyph": "anthropic-logo",
+              "keyed": "yes",
+              "label": "Claude Opus 5 — 1M context",
+              "shortcut": "anthropic",
+              "state": "disabled"
+             },
+             "parts": {"Label": {"opacity": 0.78}, "Shortcut": {"opacity": 0.78}, "Glyph": {"opacity": 0.78}}
+            }
+           ],
+           "style": {"width": "full"}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 512, "gap": 30}
+      },
+      {
+       "id": "nax",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "nay",
+         "name": "Thinking  /  available mid-turn",
+         "children": [
+          {
+           "id": "naz",
+           "name": "Thinking  /  available mid-turn",
+           "text": "Thinking  /  available mid-turn",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "nb0",
+           "name": "Palette",
+           "children": [
+            {
+             "id": "nb1",
+             "children": [
+              {
+               "id": "nb2",
+               "icon": "magnifying-glass",
+               "name": "G",
+               "style": {"color": "$color-text-muted", "size": 14}
+              },
+              {
+               "id": "nb3",
+               "name": "Query",
+               "style": {"color": "$color-text-muted", "size": "$text-md"},
+               "text": "Search thinking levels…"
+              }
+             ],
+             "name": "Search",
+             "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
+            },
+            {"id": "nb4", "component": "MacMenuRule", "name": "Rule"},
+            {"id": "nb5", "component": "MacMenuTitle", "name": "Title", "props": {"label": "Thinking · GPT-6 Luna"}},
+            {
+             "id": "nb6",
+             "component": "MacMenuItem",
+             "name": "T1",
+             "props": {"glyph": "lightbulb", "label": "minimal"}
+            },
+            {"id": "nb7", "component": "MacMenuItem", "name": "T2", "props": {"glyph": "lightbulb", "label": "low"}},
+            {
+             "id": "njf",
+             "component": "MacMenuItem",
+             "name": "T3",
+             "props": {"glyph": "lightbulb", "keyed": "yes", "label": "medium", "shortcut": "✓"}
+            },
+            {
+             "id": "njg",
+             "component": "MacMenuItem",
+             "name": "T4",
+             "props": {"glyph": "lightbulb", "label": "high", "state": "highlighted"}
+            },
+            {"id": "njh", "component": "MacMenuItem", "name": "T5", "props": {"glyph": "lightbulb", "label": "xhigh"}}
+           ],
+           "component": "MacMenu",
+           "style": {"width": "full"}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "nji",
+         "name": "Theme  /  preview Grove",
+         "children": [
+          {
+           "id": "njw",
+           "name": "Theme  /  preview Grove",
+           "text": "Theme  /  preview Grove",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "njx",
+           "name": "MacMenu",
+           "component": "MacMenu",
+           "props": {},
+           "children": [
+            {
+             "id": "njz",
+             "children": [
+              {
+               "id": "nmf",
+               "icon": "magnifying-glass",
+               "name": "G",
+               "style": {"color": "$color-text-muted", "size": 14}
+              },
+              {
+               "id": "nmg",
+               "name": "Query",
+               "style": {"color": "$color-text-muted", "size": "$text-md"},
+               "text": "Search themes…"
+              }
+             ],
+             "name": "Search",
+             "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
+            },
+            {"id": "nmh", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+            {"id": "nmi", "name": "Theme", "component": "MacMenuTitle", "props": {"label": "Theme"}},
+            {
+             "id": "nmj",
+             "name": "Kit dark",
+             "component": "MacMenuItem",
+             "props": {
+              "label": "Kit dark",
+              "glyph": "chat-centered-text",
+              "shortcut": "",
+              "keyed": "no",
+              "state": "rest",
+              "lead": "space"
+             }
+            },
+            {
+             "id": "nmk",
+             "name": "Kit light",
+             "component": "MacMenuItem",
+             "props": {
+              "label": "Kit light",
+              "glyph": "chat-centered-text",
+              "shortcut": "",
+              "keyed": "no",
+              "state": "rest",
+              "lead": "check"
+             }
+            },
+            {
+             "id": "nml",
+             "name": "Grove",
+             "component": "MacMenuItem",
+             "props": {
+              "label": "Grove",
+              "glyph": "chat-centered-text",
+              "shortcut": "",
+              "keyed": "no",
+              "state": "highlighted",
+              "lead": "space"
+             }
+            },
+            {
+             "id": "nmm",
+             "name": "Slate",
+             "component": "MacMenuItem",
+             "props": {
+              "label": "Slate",
+              "glyph": "chat-centered-text",
+              "shortcut": "",
+              "keyed": "no",
+              "state": "rest",
+              "lead": "space"
+             }
+            }
+           ],
+           "style": {"width": "full"}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "nmn",
+         "name": "Tabs  /  reveal an open pane",
+         "children": [
+          {
+           "id": "nmo",
+           "name": "Tabs  /  reveal an open pane",
+           "text": "Tabs  /  reveal an open pane",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "nmp",
+           "name": "MacMenu",
+           "component": "MacMenu",
+           "props": {},
+           "children": [
+            {
+             "id": "nmq",
+             "children": [
+              {
+               "id": "nmr",
+               "icon": "magnifying-glass",
+               "name": "G",
+               "style": {"color": "$color-text-muted", "size": 14}
+              },
+              {
+               "id": "nms",
+               "name": "Query",
+               "style": {"color": "$color-text-muted", "size": "$text-md"},
+               "text": "Search tabs…"
+              }
+             ],
+             "name": "Search",
+             "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
+            },
+            {"id": "nmt", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+            {"id": "nmu", "name": "Tabs", "component": "MacMenuTitle", "props": {"label": "Tabs"}},
+            {
+             "id": "nmv",
+             "name": "Agent",
+             "component": "MacMenuItem",
+             "props": {
+              "label": "Agent",
+              "glyph": "chat-circle",
+              "shortcut": "current",
+              "keyed": "yes",
+              "state": "rest"
+             }
+            },
+            {
+             "id": "nmw",
+             "name": "Browser",
+             "component": "MacMenuItem",
+             "props": {
+              "label": "Browser",
+              "glyph": "browser",
+              "shortcut": "example.org/report",
+              "keyed": "yes",
+              "state": "highlighted"
+             }
+            },
+            {
+             "id": "nmx",
+             "name": "Terminal",
+             "component": "MacMenuItem",
+             "props": {
+              "label": "Terminal",
+              "glyph": "terminal-window",
+              "shortcut": "~/kit",
+              "keyed": "yes",
+              "state": "rest"
+             }
+            },
+            {
+             "id": "nmy",
+             "name": "Scratchpad",
+             "component": "MacMenuItem",
+             "props": {"label": "Scratchpad", "glyph": "note-pencil", "shortcut": "", "keyed": "no", "state": "rest"}
+            }
+           ],
+           "style": {"width": "full"}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 500, "gap": 30}
+      },
+      {
+       "id": "nmz",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "nn0",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "nn1",
+         "name": "Models",
+         "children": [
+          {
+           "id": "nn2",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nn3",
+           "name": "Models",
+           "text": "Models",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nn4",
+           "name": "Refresh the session’s catalog on",
+           "text": "Refresh the session’s catalog on open. Search names, IDs and providers. Keep the current model marked when the highlight moves.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "nn5",
+         "name": "Thinking",
+         "children": [
+          {
+           "id": "nn6",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nn7",
+           "name": "Thinking",
+           "text": "Thinking",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nn8",
+           "name": "Show the levels this model suppo",
+           "text": "Show the levels this model supports. The current choice stays marked. Return applies the highlighted level.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "nn9",
+         "name": "Theme",
+         "children": [
+          {
+           "id": "nna",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nnb",
+           "name": "Theme",
+           "text": "Theme",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nnc",
+           "name": "Moving the highlight previews th",
+           "text": "Moving the highlight previews the theme across the app. Save only for the current appearance. Dismiss to revert.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "nnd",
+         "name": "Tabs",
+         "children": [
+          {
+           "id": "nne",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nnf",
+           "name": "Tabs",
+           "text": "Tabs",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nng",
+           "name": "Select the existing tab in its t",
+           "text": "Select the existing tab in its tile. Match by title and keep distinct tabs separate, even when their names match.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 34}
+    }
+   ],
+   "at": [3540, 0],
+   "theme": "light"
+  },
+  {
+   "id": "nnj",
+   "name": "04 · iPhone commands",
+   "style": {
+    "layout": "column",
+    "width": 1664,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "nnk",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "nnh",
+       "name": "COMMAND PALETTE   /   04    ·   ",
+       "text": "COMMAND PALETTE   /   04    ·    IPHONE COMMANDS",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "nni",
+       "name": "Search above the keyboard",
+       "text": "Search above the keyboard",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "nnl",
+       "name": "Search in the composer. Pick a p",
+       "text": "Search in the composer. Pick a prompt to put its name in a card and edit its arguments in the field.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1584}
+    },
+    {
+     "id": "nno",
+     "name": "States",
+     "children": [
+      {
+       "id": "nnm",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "nnn",
+         "name": "1  /  + → Commands",
+         "children": [
+          {
+           "id": "nnp",
+           "name": "1  /  + → Commands",
+           "text": "1  /  + → Commands",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "nnq",
+           "children": [
+            {
+             "id": "nnr",
+             "children": [
+              {
+               "id": "nns",
+               "component": "Participant",
+               "name": "Agent",
+               "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+              },
+              {
+               "id": "nnt",
+               "component": "Participant",
+               "name": "reviewer",
+               "props": {"label": "reviewer", "status": "done"}
+              }
+             ],
+             "fills": "sub",
+             "name": "Participants",
+             "style": {"gap": 2, "layout": "row"}
+            },
+            {
+             "id": "nnu",
+             "name": "Prose",
+             "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+             "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+            },
+            {
+             "id": "nnv",
+             "children": [
+              {
+               "id": "nnw",
+               "children": [
+                {
+                 "id": "nnx",
+                 "children": [
+                  {
+                   "id": "nny",
+                   "name": "Head",
+                   "style": {"color": "$color-text-muted", "margin": [4, 14, 2, 14], "size": 13, "weight": 600},
+                   "text": "Recent"
+                  },
+                  {
+                   "id": "nnz",
+                   "name": "review",
+                   "component": "CmdRow",
+                   "props": {
+                    "name": "review",
+                    "detail": "Review recent changes in <scope>",
+                    "glyph": "chat-centered-text",
+                    "value": "project",
+                    "checked": "no"
+                   },
+                   "style": {"opacity": 1}
+                  },
+                  {
+                   "id": "no0",
+                   "name": "model",
+                   "component": "CmdRow",
+                   "props": {
+                    "name": "model",
+                    "detail": "Change session model",
+                    "glyph": "sparkle",
+                    "value": "GPT-6 Luna",
+                    "checked": "no"
+                   },
+                   "style": {"opacity": 1}
+                  },
+                  {
+                   "id": "no1",
+                   "name": "Session",
+                   "text": "Session",
+                   "style": {"size": 13, "color": "$color-text-muted", "weight": 600, "margin": [10, 14, 3, 14]}
+                  },
+                  {
+                   "id": "no2",
+                   "name": "diff",
+                   "component": "CmdRow",
+                   "props": {
+                    "name": "diff",
+                    "detail": "Review working-tree changes",
+                    "glyph": "git-diff",
+                    "value": "2 files",
+                    "checked": "no"
+                   },
+                   "style": {"opacity": 1}
+                  },
+                  {
+                   "id": "no3",
+                   "name": "files",
+                   "component": "CmdRow",
+                   "props": {
+                    "name": "files",
+                    "detail": "Open a workspace file",
+                    "glyph": "file",
+                    "value": "",
+                    "checked": "no"
+                   },
+                   "style": {"opacity": 1}
+                  }
+                 ],
+                 "name": "Panel",
+                 "style": {
+                  "align": "stretch",
+                  "continuous": true,
+                  "glass": {},
+                  "layout": "column",
+                  "padding": 6,
+                  "radius": 26
+                 }
+                },
+                {
+                 "id": "no4",
+                 "children": [
+                  {
+                   "id": "no5",
+                   "children": [
+                    {
+                     "id": "no6",
+                     "children": [
+                      {"id": "no7", "component": "CmdGlyph", "name": "Cmd"}
+                     ],
+                     "fills": "chip",
+                     "name": "Lead",
+                     "style": {"align": "center", "layout": "row"}
+                    }
+                   ],
+                   "component": "PhoneComposer",
+                   "name": "Composer",
+                   "parts": {"Mic": {"hidden": true}, "Send": {"hidden": true}},
+                   "props": {"lead": "none", "state": "idle", "text": "Search commands"},
+                   "style": {"grow": 1, "shrink": 1, "width": null}
+                  },
+                  {
+                   "id": "no8",
+                   "component": "IOSCircle",
+                   "name": "Close",
+                   "parts": {"Glyph": {"size": 18}},
+                   "props": {"glyph": "xmark", "kind": "glass"},
+                   "style": {"height": 48, "width": 48}
+                  }
+                 ],
+                 "name": "Row",
+                 "style": {"align": "center", "gap": 8, "layout": "row"}
+                }
+               ],
+               "name": "Above keys",
+               "style": {"align": "stretch", "gap": 10, "layout": "column", "padding": [0, 16, 8, 16]}
+              },
+              {"id": "no9", "component": "IOSKeyboard", "name": "Keyboard"}
+             ],
+             "fills": "overlay",
+             "name": "Typing",
+             "style": {"align": "stretch", "layout": "column"}
+            }
+           ],
+           "component": "Phone",
+           "name": "Phone",
+           "parts": {"Home": {"hidden": true}}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 30}
+      },
+      {
+       "id": "noa",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "nob",
+         "name": "2  /  search for rev",
+         "children": [
+          {
+           "id": "noc",
+           "name": "2  /  search for rev",
+           "text": "2  /  search for rev",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "nod",
+           "children": [
+            {
+             "id": "noe",
+             "children": [
+              {
+               "id": "nof",
+               "component": "Participant",
+               "name": "Agent",
+               "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+              },
+              {
+               "id": "nog",
+               "component": "Participant",
+               "name": "reviewer",
+               "props": {"label": "reviewer", "status": "done"}
+              }
+             ],
+             "fills": "sub",
+             "name": "Participants",
+             "style": {"gap": 2, "layout": "row"}
+            },
+            {
+             "id": "noh",
+             "name": "Prose",
+             "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+             "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+            },
+            {
+             "id": "noi",
+             "children": [
+              {
+               "id": "noj",
+               "children": [
+                {
+                 "id": "nok",
+                 "children": [
+                  {
+                   "id": "nol",
+                   "component": "CmdRow",
+                   "name": "C1",
+                   "props": {
+                    "detail": "Review recent changes in <scope>",
+                    "glyph": "chat-centered-text",
+                    "name": "review",
+                    "state": "pressed",
+                    "value": "project"
+                   }
+                  },
+                  {
+                   "id": "nom",
+                   "component": "CmdRow",
+                   "name": "C2",
+                   "props": {
+                    "detail": "Review a pull request",
+                    "glyph": "chat-centered-text",
+                    "name": "review-pr",
+                    "value": "claude"
+                   }
+                  },
+                  {
+                   "id": "non",
+                   "component": "CmdRow",
+                   "name": "C4",
+                   "props": {
+                    "detail": "Review the working tree",
+                    "glyph": "puzzle-piece",
+                    "name": "review-loop",
+                    "value": "checks"
+                   }
+                  },
+                  {
+                   "id": "noo",
+                   "component": "CmdRow",
+                   "name": "C3",
+                   "props": {
+                    "detail": "Review working-tree changes",
+                    "glyph": "git-diff",
+                    "name": "diff",
+                    "value": "2 files"
+                   }
+                  }
+                 ],
+                 "name": "Panel",
+                 "style": {
+                  "align": "stretch",
+                  "continuous": true,
+                  "glass": {},
+                  "layout": "column",
+                  "padding": 6,
+                  "radius": 26
+                 }
+                },
+                {
+                 "id": "nop",
+                 "children": [
+                  {
+                   "id": "noq",
+                   "children": [
+                    {
+                     "id": "nor",
+                     "children": [
+                      {"id": "nos", "component": "CmdGlyph", "name": "Cmd"}
+                     ],
+                     "fills": "chip",
+                     "name": "Lead",
+                     "style": {"align": "center", "layout": "row"}
+                    }
+                   ],
+                   "component": "PhoneComposer",
+                   "name": "Composer",
+                   "parts": {"Mic": {"hidden": true}, "Send": {"hidden": true}},
+                   "props": {"lead": "none", "state": "typing", "text": "rev"},
+                   "style": {"grow": 1, "shrink": 1, "width": null}
+                  },
+                  {
+                   "id": "not",
+                   "component": "IOSCircle",
+                   "name": "Close",
+                   "parts": {"Glyph": {"size": 18}},
+                   "props": {"glyph": "xmark", "kind": "glass"},
+                   "style": {"height": 48, "width": 48}
+                  }
+                 ],
+                 "name": "Row",
+                 "style": {"align": "center", "gap": 8, "layout": "row"}
+                }
+               ],
+               "name": "Above keys",
+               "style": {"align": "stretch", "gap": 10, "layout": "column", "padding": [0, 16, 8, 16]}
+              },
+              {"id": "nou", "component": "IOSKeyboard", "name": "Keyboard"}
+             ],
+             "fills": "overlay",
+             "name": "Typing",
+             "style": {"align": "stretch", "layout": "column"}
+            }
+           ],
+           "component": "Phone",
+           "name": "Phone",
+           "parts": {"Home": {"hidden": true}}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 30}
+      },
+      {
+       "id": "nov",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "now",
+         "name": "3  /  review selected",
+         "children": [
+          {
+           "id": "nox",
+           "name": "3  /  review selected",
+           "text": "3  /  review selected",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "noy",
+           "children": [
+            {
+             "id": "noz",
+             "children": [
+              {
+               "id": "np0",
+               "component": "Participant",
+               "name": "Agent",
+               "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+              },
+              {
+               "id": "np1",
+               "component": "Participant",
+               "name": "reviewer",
+               "props": {"label": "reviewer", "status": "done"}
+              }
+             ],
+             "fills": "sub",
+             "name": "Participants",
+             "style": {"gap": 2, "layout": "row"}
+            },
+            {
+             "id": "np2",
+             "name": "Prose",
+             "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+             "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+            },
+            {
+             "id": "np3",
+             "children": [
+              {
+               "id": "np4",
+               "children": [
+                {
+                 "id": "np5",
+                 "children": [
+                  {
+                   "id": "np6",
+                   "children": [
+                    {
+                     "id": "np7",
+                     "name": "T",
+                     "style": {"color": "$color-accent", "size": 13, "weight": 500},
+                     "text": "review"
+                    }
+                   ],
+                   "name": "Picked",
+                   "style": {
+                    "align": "center",
+                    "fill": "$color-accent/12",
+                    "height": 26,
+                    "layout": "row",
+                    "padding": [0, 8],
+                    "radius": "$radius-full"
+                   }
+                  },
+                  {
+                   "id": "np8",
+                   "children": [
+                    {
+                     "id": "np9",
+                     "name": "D",
+                     "style": {"color": "$color-text", "size": 15},
+                     "text": "Review recent changes in <scope>"
+                    },
+                    {
+                     "id": "npa",
+                     "name": "U",
+                     "style": {"color": "$color-text-muted", "size": 13},
+                     "text": "Prompt · type <scope>"
+                    }
+                   ],
+                   "name": "Words",
+                   "style": {"gap": 2, "grow": 1, "layout": "column"}
+                  }
+                 ],
+                 "name": "Hint",
+                 "style": {
+                  "align": "center",
+                  "continuous": true,
+                  "gap": 10,
+                  "glass": {},
+                  "layout": "row",
+                  "padding": [10, 16, 10, 10],
+                  "radius": 20
+                 }
+                },
+                {
+                 "id": "npb",
+                 "children": [
+                  {
+                   "id": "npc",
+                   "children": [
+                    {"id": "npd", "component": "CmdGlyph", "name": "Cmd"}
+                   ],
+                   "fills": "chip",
+                   "name": "Lead",
+                   "style": {"align": "center", "gap": 6, "layout": "row"}
+                  }
+                 ],
+                 "component": "PhoneComposer",
+                 "name": "Composer",
+                 "parts": {"Mic": {"hidden": true}},
+                 "props": {"lead": "none", "state": "typing", "text": "apps/apple"}
+                }
+               ],
+               "name": "Above keys",
+               "style": {"align": "stretch", "gap": 8, "layout": "column", "padding": [0, 16, 8, 16]}
+              },
+              {"id": "npe", "component": "IOSKeyboard", "name": "Keyboard"}
+             ],
+             "fills": "overlay",
+             "name": "Typing",
+             "style": {"align": "stretch", "layout": "column"}
+            }
+           ],
+           "component": "Phone",
+           "name": "Phone",
+           "parts": {"Home": {"hidden": true}}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 30}
+      },
+      {
+       "id": "npf",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "npg",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "nph",
+         "name": "Recent",
+         "children": [
+          {
+           "id": "npi",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "npj",
+           "name": "Recent",
+           "text": "Recent",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "npk",
+           "name": "Show up to three recent commands",
+           "text": "Show up to three recent commands available in this session. Don’t repeat them in the sections below.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "npl",
+         "name": "Search",
+         "children": [
+          {
+           "id": "npm",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "npn",
+           "name": "Search",
+           "text": "Search",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "npo",
+           "name": "Typing ranks matches in one list",
+           "text": "Typing ranks matches in one list. Return chooses the first enabled command. × closes search and restores the draft.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "npp",
+         "name": "Arguments",
+         "children": [
+          {
+           "id": "nrj",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nrk",
+           "name": "Arguments",
+           "text": "Arguments",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nrl",
+           "name": "A prompt or a plugin that takes ",
+           "text": "A prompt or a plugin that takes words waits for Send. A plugin without arguments runs on selection.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "nrm",
+         "name": "Change the command",
+         "children": [
+          {
+           "id": "nrn",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nro",
+           "name": "Change the command",
+           "text": "Change the command",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nrp",
+           "name": "Tap the command mark to search a",
+           "text": "Tap the command mark to search again. Tap the chip to remove it without erasing the words.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "nrq",
+         "name": "Room for typing",
+         "children": [
+          {
+           "id": "nrr",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nrs",
+           "name": "Room for typing",
+           "text": "Room for typing",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nrt",
+           "name": "Keep the field above the keyboar",
+           "text": "Keep the field above the keyboard. Shorten the panel and scroll its rows to keep the field visible.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 34}
+    }
+   ],
+   "at": [0, 1150],
+   "theme": "light"
+  },
+  {
+   "id": "nrx",
+   "name": "05 · iPhone choices",
+   "style": {
+    "layout": "column",
+    "width": 1664,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "nry",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "nru",
+       "name": "COMMAND PALETTE   /   05    ·   ",
+       "text": "COMMAND PALETTE   /   05    ·    IPHONE CHOICES",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "nrv",
+       "name": "Change the session’s model or th",
+       "text": "Change the session’s model or thinking level",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "nrw",
+       "name": "Open a choice list without dismi",
+       "text": "Open a choice list without dismissing the keyboard. The checkmark follows the saved value, not the row under a finger.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1584}
+    },
+    {
+     "id": "ns2",
+     "name": "States",
+     "children": [
+      {
+       "id": "nrz",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "ns0",
+         "name": "Model  /  select a provider’s model",
+         "children": [
+          {
+           "id": "ns1",
+           "name": "Model  /  select a provider’s mo",
+           "text": "Model  /  select a provider’s model",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "ns3",
+           "children": [
+            {
+             "id": "ns4",
+             "children": [
+              {
+               "id": "ns5",
+               "component": "Participant",
+               "name": "Agent",
+               "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+              },
+              {
+               "id": "ns6",
+               "component": "Participant",
+               "name": "reviewer",
+               "props": {"label": "reviewer", "status": "done"}
+              }
+             ],
+             "fills": "sub",
+             "name": "Participants",
+             "style": {"gap": 2, "layout": "row"}
+            },
+            {
+             "id": "ns7",
+             "name": "Prose",
+             "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+             "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+            },
+            {
+             "id": "ns8",
+             "children": [
+              {
+               "id": "ns9",
+               "children": [
+                {
+                 "id": "nsa",
+                 "children": [
+                  {
+                   "id": "nsb",
+                   "children": [
+                    {
+                     "id": "nsc",
+                     "icon": "chevron-left",
+                     "name": "Back",
+                     "style": {"color": "$color-accent", "size": 16}
+                    },
+                    {
+                     "id": "nsd",
+                     "name": "T",
+                     "style": {"color": "$color-text", "size": 15, "weight": 600},
+                     "text": "Model"
+                    }
+                   ],
+                   "name": "Head",
+                   "style": {"align": "center", "gap": 6, "layout": "row", "padding": [8, 14, 4, 12]}
+                  },
+                  {
+                   "id": "nse",
+                   "component": "CmdRow",
+                   "name": "M1",
+                   "props": {
+                    "checked": "yes",
+                    "detail": "openai · 400K context",
+                    "name": "GPT-6 Luna",
+                    "value": "",
+                    "glyph": "open-ai-logo"
+                   }
+                  },
+                  {
+                   "id": "nsf",
+                   "component": "CmdRow",
+                   "name": "M2",
+                   "props": {
+                    "detail": "anthropic · 1M context",
+                    "name": "Claude Opus 5",
+                    "state": "pressed",
+                    "value": "",
+                    "glyph": "anthropic-logo"
+                   }
+                  },
+                  {
+                   "id": "nsg",
+                   "component": "CmdRow",
+                   "name": "M3",
+                   "props": {
+                    "detail": "google · 1M context",
+                    "name": "Gemini 3 Pro",
+                    "value": "",
+                    "glyph": "google-logo"
+                   }
+                  },
+                  {
+                   "id": "nsh",
+                   "component": "CmdRow",
+                   "name": "M4",
+                   "props": {
+                    "detail": "opencode · 256K context",
+                    "name": "Kimi K3",
+                    "value": "",
+                    "glyph": "opencode-logo"
+                   }
+                  }
+                 ],
+                 "name": "Panel",
+                 "style": {
+                  "align": "stretch",
+                  "continuous": true,
+                  "glass": {},
+                  "layout": "column",
+                  "padding": 6,
+                  "radius": 26
+                 }
+                },
+                {
+                 "id": "nsi",
+                 "children": [
+                  {
+                   "id": "nsj",
+                   "children": [
+                    {
+                     "id": "nsk",
+                     "children": [
+                      {"id": "nsl", "component": "CmdGlyph", "name": "Cmd"}
+                     ],
+                     "fills": "chip",
+                     "name": "Lead",
+                     "style": {"align": "center", "layout": "row"}
+                    }
+                   ],
+                   "component": "PhoneComposer",
+                   "name": "Composer",
+                   "parts": {"Mic": {"hidden": true}, "Send": {"hidden": true}},
+                   "props": {"lead": "none", "text": "Search"},
+                   "style": {"grow": 1, "shrink": 1}
+                  },
+                  {
+                   "id": "nsm",
+                   "component": "IOSCircle",
+                   "name": "Close",
+                   "parts": {"Glyph": {"size": 18}},
+                   "props": {"glyph": "xmark", "kind": "glass"},
+                   "style": {"height": 48, "width": 48}
+                  }
+                 ],
+                 "name": "Row",
+                 "style": {"align": "center", "gap": 8, "layout": "row"}
+                }
+               ],
+               "name": "Above keys",
+               "style": {"align": "stretch", "gap": 10, "layout": "column", "padding": [0, 16, 8, 16]}
+              },
+              {"id": "nsn", "component": "IOSKeyboard", "name": "Keyboard"}
+             ],
+             "fills": "overlay",
+             "name": "Typing",
+             "style": {"align": "stretch", "layout": "column"}
+            }
+           ],
+           "component": "Phone",
+           "name": "Phone",
+           "parts": {"Home": {"hidden": true}}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 30}
+      },
+      {
+       "id": "nso",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "nsp",
+         "name": "Model  /  turn in progress",
+         "children": [
+          {
+           "id": "nsq",
+           "name": "Model  /  turn in progress",
+           "text": "Model  /  turn in progress",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "nsr",
+           "children": [
+            {
+             "id": "nss",
+             "children": [
+              {
+               "id": "nst",
+               "component": "Participant",
+               "name": "Agent",
+               "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+              },
+              {
+               "id": "nsu",
+               "component": "Participant",
+               "name": "reviewer",
+               "props": {"label": "reviewer", "status": "done"}
+              }
+             ],
+             "fills": "sub",
+             "name": "Participants",
+             "style": {"gap": 2, "layout": "row"}
+            },
+            {
+             "id": "nsv",
+             "name": "Prose",
+             "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+             "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+            },
+            {
+             "id": "nsw",
+             "children": [
+              {
+               "id": "nsx",
+               "children": [
+                {
+                 "id": "nsy",
+                 "children": [
+                  {
+                   "id": "nsz",
+                   "children": [
+                    {
+                     "id": "nt0",
+                     "icon": "chevron-left",
+                     "name": "Back",
+                     "style": {"color": "$color-accent", "size": 16}
+                    },
+                    {
+                     "id": "nt1",
+                     "name": "T",
+                     "style": {"color": "$color-text", "size": 15, "weight": 600},
+                     "text": "Model"
+                    }
+                   ],
+                   "name": "Head",
+                   "style": {"align": "center", "gap": 6, "layout": "row", "padding": [8, 14, 4, 12]}
+                  },
+                  {
+                   "id": "nt2",
+                   "name": "Model can change when the turn e",
+                   "text": "Model can change when the turn ends",
+                   "style": {
+                    "size": 14,
+                    "color": "$color-text-muted",
+                    "weight": 400,
+                    "width": "full",
+                    "wrap": true,
+                    "line_height": 19,
+                    "margin": [6, 14, 8, 14]
+                   }
+                  },
+                  {
+                   "id": "nt3",
+                   "component": "CmdRow",
+                   "name": "M1",
+                   "props": {
+                    "checked": "yes",
+                    "detail": "openai · 400K context",
+                    "name": "GPT-6 Luna",
+                    "value": "",
+                    "glyph": "open-ai-logo",
+                    "state": "rest"
+                   },
+                   "style": {"opacity": 0.82}
+                  },
+                  {
+                   "id": "nt4",
+                   "component": "CmdRow",
+                   "name": "M2",
+                   "props": {
+                    "detail": "anthropic · 1M context",
+                    "name": "Claude Opus 5",
+                    "state": "rest",
+                    "value": "",
+                    "glyph": "anthropic-logo"
+                   },
+                   "style": {"opacity": 0.82}
+                  },
+                  {
+                   "id": "nt5",
+                   "component": "CmdRow",
+                   "name": "M3",
+                   "props": {
+                    "detail": "google · 1M context",
+                    "name": "Gemini 3 Pro",
+                    "value": "",
+                    "glyph": "google-logo",
+                    "state": "rest"
+                   },
+                   "style": {"opacity": 0.82}
+                  }
+                 ],
+                 "name": "Panel",
+                 "style": {
+                  "align": "stretch",
+                  "continuous": true,
+                  "glass": {},
+                  "layout": "column",
+                  "padding": 6,
+                  "radius": 26
+                 }
+                },
+                {
+                 "id": "nt6",
+                 "children": [
+                  {
+                   "id": "nt7",
+                   "children": [
+                    {
+                     "id": "nt8",
+                     "children": [
+                      {"id": "nt9", "component": "CmdGlyph", "name": "Cmd"}
+                     ],
+                     "fills": "chip",
+                     "name": "Lead",
+                     "style": {"align": "center", "layout": "row"}
+                    }
+                   ],
+                   "component": "PhoneComposer",
+                   "name": "Composer",
+                   "parts": {"Mic": {"hidden": true}, "Send": {"hidden": true}},
+                   "props": {"lead": "none", "text": "Search"},
+                   "style": {"grow": 1, "shrink": 1}
+                  },
+                  {
+                   "id": "nta",
+                   "component": "IOSCircle",
+                   "name": "Close",
+                   "parts": {"Glyph": {"size": 18}},
+                   "props": {"glyph": "xmark", "kind": "glass"},
+                   "style": {"height": 48, "width": 48}
+                  }
+                 ],
+                 "name": "Row",
+                 "style": {"align": "center", "gap": 8, "layout": "row"}
+                }
+               ],
+               "name": "Above keys",
+               "style": {"align": "stretch", "gap": 10, "layout": "column", "padding": [0, 16, 8, 16]}
+              },
+              {"id": "ntb", "component": "IOSKeyboard", "name": "Keyboard"}
+             ],
+             "fills": "overlay",
+             "name": "Typing",
+             "style": {"align": "stretch", "layout": "column"}
+            }
+           ],
+           "component": "Phone",
+           "name": "Phone",
+           "parts": {"Home": {"hidden": true}}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 30}
+      },
+      {
+       "id": "ntc",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "ntd",
+         "name": "Thinking  /  change mid-turn",
+         "children": [
+          {
+           "id": "nte",
+           "name": "Thinking  /  change mid-turn",
+           "text": "Thinking  /  change mid-turn",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "ntf",
+           "children": [
+            {
+             "id": "ntg",
+             "children": [
+              {
+               "id": "nth",
+               "component": "Participant",
+               "name": "Agent",
+               "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+              },
+              {
+               "id": "nti",
+               "component": "Participant",
+               "name": "reviewer",
+               "props": {"label": "reviewer", "status": "done"}
+              }
+             ],
+             "fills": "sub",
+             "name": "Participants",
+             "style": {"gap": 2, "layout": "row"}
+            },
+            {
+             "id": "ntj",
+             "name": "Prose",
+             "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+             "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+            },
+            {
+             "id": "ntk",
+             "children": [
+              {
+               "id": "ntl",
+               "children": [
+                {
+                 "id": "ntm",
+                 "children": [
+                  {
+                   "id": "ntn",
+                   "children": [
+                    {
+                     "id": "nto",
+                     "icon": "chevron-left",
+                     "name": "Back",
+                     "style": {"color": "$color-accent", "size": 16}
+                    },
+                    {
+                     "id": "ntp",
+                     "name": "T",
+                     "style": {"color": "$color-text", "size": 15, "weight": 600},
+                     "text": "Thinking"
+                    }
+                   ],
+                   "name": "Head",
+                   "style": {"align": "center", "gap": 6, "layout": "row", "padding": [8, 14, 4, 12]}
+                  },
+                  {
+                   "id": "ntq",
+                   "name": "low",
+                   "component": "CmdRow",
+                   "props": {"name": "low", "detail": "GPT-6 Luna", "glyph": "lightbulb", "value": "", "checked": "no"},
+                   "style": {"opacity": 1}
+                  },
+                  {
+                   "id": "ntr",
+                   "name": "medium",
+                   "component": "CmdRow",
+                   "props": {
+                    "name": "medium",
+                    "detail": "GPT-6 Luna",
+                    "glyph": "lightbulb",
+                    "value": "",
+                    "checked": "yes"
+                   },
+                   "style": {"opacity": 1}
+                  },
+                  {
+                   "id": "nts",
+                   "name": "high",
+                   "component": "CmdRow",
+                   "props": {
+                    "name": "high",
+                    "detail": "GPT-6 Luna",
+                    "glyph": "lightbulb",
+                    "value": "",
+                    "checked": "no"
+                   },
+                   "style": {"opacity": 1}
+                  },
+                  {
+                   "id": "ntt",
+                   "name": "xhigh",
+                   "component": "CmdRow",
+                   "props": {
+                    "name": "xhigh",
+                    "detail": "GPT-6 Luna",
+                    "glyph": "lightbulb",
+                    "value": "",
+                    "checked": "no"
+                   },
+                   "style": {"opacity": 1}
+                  }
+                 ],
+                 "name": "Panel",
+                 "style": {
+                  "align": "stretch",
+                  "continuous": true,
+                  "glass": {},
+                  "layout": "column",
+                  "padding": 6,
+                  "radius": 26
+                 }
+                },
+                {
+                 "id": "ntu",
+                 "children": [
+                  {
+                   "id": "ntv",
+                   "children": [
+                    {
+                     "id": "ntw",
+                     "children": [
+                      {"id": "ntx", "component": "CmdGlyph", "name": "Cmd"}
+                     ],
+                     "fills": "chip",
+                     "name": "Lead",
+                     "style": {"align": "center", "layout": "row"}
+                    }
+                   ],
+                   "component": "PhoneComposer",
+                   "name": "Composer",
+                   "parts": {"Mic": {"hidden": true}, "Send": {"hidden": true}},
+                   "props": {"lead": "none", "text": "Search"},
+                   "style": {"grow": 1, "shrink": 1}
+                  },
+                  {
+                   "id": "nty",
+                   "component": "IOSCircle",
+                   "name": "Close",
+                   "parts": {"Glyph": {"size": 18}},
+                   "props": {"glyph": "xmark", "kind": "glass"},
+                   "style": {"height": 48, "width": 48}
+                  }
+                 ],
+                 "name": "Row",
+                 "style": {"align": "center", "gap": 8, "layout": "row"}
+                }
+               ],
+               "name": "Above keys",
+               "style": {"align": "stretch", "gap": 10, "layout": "column", "padding": [0, 16, 8, 16]}
+              },
+              {"id": "ntz", "component": "IOSKeyboard", "name": "Keyboard"}
+             ],
+             "fills": "overlay",
+             "name": "Typing",
+             "style": {"align": "stretch", "layout": "column"}
+            }
+           ],
+           "component": "Phone",
+           "name": "Phone",
+           "parts": {"Home": {"hidden": true}}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 30}
+      },
+      {
+       "id": "nu0",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "nu1",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "nu2",
+         "name": "Back",
+         "children": [
+          {
+           "id": "nu3",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nu4",
+           "name": "Back",
+           "text": "Back",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nu5",
+           "name": "‹ returns to command results. × ",
+           "text": "‹ returns to command results. × leaves search. Neither changes the current choice.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "nu6",
+         "name": "Search",
+         "children": [
+          {
+           "id": "nu7",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nu8",
+           "name": "Search",
+           "text": "Search",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nu9",
+           "name": "Filter the list in place. Cleari",
+           "text": "Filter the list in place. Clearing the query brings the available choices back, with the current value still marked.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "nua",
+         "name": "Model",
+         "children": [
+          {
+           "id": "nub",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nuc",
+           "name": "Model",
+           "text": "Model",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nud",
+           "name": "Read the provider and context si",
+           "text": "Read the provider and context size under the model. If a turn starts, dim the choices and show why.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "nue",
+         "name": "Thinking",
+         "children": [
+          {
+           "id": "nuf",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nug",
+           "name": "Thinking",
+           "text": "Thinking",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nuh",
+           "name": "List only levels supported by th",
+           "text": "List only levels supported by the current model. Hide the command for models without levels.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "nui",
+         "name": "Apply",
+         "children": [
+          {
+           "id": "nuj",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nuk",
+           "name": "Apply",
+           "text": "Apply",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nul",
+           "name": "Check availability again on tap.",
+           "text": "Check availability again on tap. Keep the draft, attachments and selection intact when the panel closes.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 34}
+    }
+   ],
+   "at": [1770, 1150],
+   "theme": "light"
+  },
+  {
+   "id": "num",
+   "name": "06 · iPhone recovery",
+   "style": {
+    "layout": "column",
+    "width": 1664,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "nun",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "nuo",
+       "name": "COMMAND PALETTE   /   06    ·   ",
+       "text": "COMMAND PALETTE   /   06    ·    IPHONE RECOVERY",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "nup",
+       "name": "Keep the search field in reach",
+       "text": "Keep the search field in reach",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "nuq",
+       "name": "A search with no matches is diff",
+       "text": "A search with no matches is different from a list that hasn’t loaded. Only a failed request needs a retry action.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1584}
+    },
+    {
+     "id": "nur",
+     "name": "States",
+     "children": [
+      {
+       "id": "nus",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "nut",
+         "name": "Search  /  no matches",
+         "children": [
+          {
+           "id": "nuu",
+           "name": "Search  /  no matches",
+           "text": "Search  /  no matches",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "nuv",
+           "children": [
+            {
+             "id": "nuw",
+             "children": [
+              {
+               "id": "nux",
+               "component": "Participant",
+               "name": "Agent",
+               "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+              },
+              {
+               "id": "nuy",
+               "component": "Participant",
+               "name": "reviewer",
+               "props": {"label": "reviewer", "status": "done"}
+              }
+             ],
+             "fills": "sub",
+             "name": "Participants",
+             "style": {"gap": 2, "layout": "row"}
+            },
+            {
+             "id": "nuz",
+             "name": "Prose",
+             "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+             "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+            },
+            {
+             "id": "nv0",
+             "children": [
+              {
+               "id": "nv1",
+               "children": [
+                {
+                 "id": "nv2",
+                 "children": [
+                  {
+                   "id": "nv3",
+                   "name": "No matches",
+                   "children": [
+                    {
+                     "id": "nv4",
+                     "name": "No commands match",
+                     "text": "No commands match",
+                     "style": {"size": 15, "color": "$color-text-muted", "weight": 400}
+                    }
+                   ],
+                   "style": {"layout": "row", "align": "center", "height": 88, "justify": "center"}
+                  }
+                 ],
+                 "name": "Panel",
+                 "style": {
+                  "align": "stretch",
+                  "continuous": true,
+                  "glass": {},
+                  "layout": "column",
+                  "padding": 6,
+                  "radius": 26
+                 }
+                },
+                {
+                 "id": "nv5",
+                 "children": [
+                  {
+                   "id": "nv6",
+                   "children": [
+                    {
+                     "id": "nv7",
+                     "children": [
+                      {"id": "nv8", "component": "CmdGlyph", "name": "Cmd"}
+                     ],
+                     "fills": "chip",
+                     "name": "Lead",
+                     "style": {"align": "center", "layout": "row"}
+                    }
+                   ],
+                   "component": "PhoneComposer",
+                   "name": "Composer",
+                   "parts": {"Mic": {"hidden": true}, "Send": {"hidden": true}},
+                   "props": {"lead": "none", "state": "typing", "text": "revise-all"},
+                   "style": {"grow": 1, "shrink": 1, "width": null}
+                  },
+                  {
+                   "id": "nv9",
+                   "component": "IOSCircle",
+                   "name": "Close",
+                   "parts": {"Glyph": {"size": 18}},
+                   "props": {"glyph": "xmark", "kind": "glass"},
+                   "style": {"height": 48, "width": 48}
+                  }
+                 ],
+                 "name": "Row",
+                 "style": {"align": "center", "gap": 8, "layout": "row"}
+                }
+               ],
+               "name": "Above keys",
+               "style": {"align": "stretch", "gap": 10, "layout": "column", "padding": [0, 16, 8, 16]}
+              },
+              {"id": "nva", "component": "IOSKeyboard", "name": "Keyboard"}
+             ],
+             "fills": "overlay",
+             "name": "Typing",
+             "style": {"align": "stretch", "layout": "column"}
+            }
+           ],
+           "component": "Phone",
+           "name": "Phone",
+           "parts": {"Home": {"hidden": true}}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 30}
+      },
+      {
+       "id": "nvb",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "nvc",
+         "name": "Model  /  first load",
+         "children": [
+          {
+           "id": "nvd",
+           "name": "Model  /  first load",
+           "text": "Model  /  first load",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "nve",
+           "children": [
+            {
+             "id": "nvf",
+             "children": [
+              {
+               "id": "nvg",
+               "component": "Participant",
+               "name": "Agent",
+               "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+              },
+              {
+               "id": "nvh",
+               "component": "Participant",
+               "name": "reviewer",
+               "props": {"label": "reviewer", "status": "done"}
+              }
+             ],
+             "fills": "sub",
+             "name": "Participants",
+             "style": {"gap": 2, "layout": "row"}
+            },
+            {
+             "id": "nvi",
+             "name": "Prose",
+             "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+             "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+            },
+            {
+             "id": "nvj",
+             "children": [
+              {
+               "id": "nvk",
+               "children": [
+                {
+                 "id": "nvl",
+                 "children": [
+                  {
+                   "id": "nvm",
+                   "children": [
+                    {
+                     "id": "nvn",
+                     "icon": "chevron-left",
+                     "name": "Back",
+                     "style": {"color": "$color-accent", "size": 16}
+                    },
+                    {
+                     "id": "nvo",
+                     "name": "T",
+                     "style": {"color": "$color-text", "size": 15, "weight": 600},
+                     "text": "Model"
+                    }
+                   ],
+                   "name": "Head",
+                   "style": {"align": "center", "gap": 6, "layout": "row", "padding": [8, 14, 4, 12]}
+                  },
+                  {
+                   "id": "nvp",
+                   "name": "Model placeholder",
+                   "children": [
+                    {
+                     "id": "nvz",
+                     "name": "IOSSkeleton",
+                     "component": "IOSSkeleton",
+                     "props": {},
+                     "style": {"width": 22, "height": 22}
+                    },
+                    {
+                     "id": "nw0",
+                     "name": "Name and provider",
+                     "children": [
+                      {
+                       "id": "nw1",
+                       "name": "IOSSkeleton",
+                       "component": "IOSSkeleton",
+                       "props": {},
+                       "style": {"width": 98, "height": 12}
+                      },
+                      {
+                       "id": "nw2",
+                       "name": "IOSSkeleton",
+                       "component": "IOSSkeleton",
+                       "props": {},
+                       "style": {"width": 140, "height": 10}
+                      }
+                     ],
+                     "style": {"layout": "column", "align": "stretch", "gap": 7}
+                    }
+                   ],
+                   "style": {"layout": "row", "align": "center", "padding": [0, 18], "height": 54, "gap": 14}
+                  },
+                  {
+                   "id": "nwg",
+                   "name": "Model placeholder",
+                   "children": [
+                    {
+                     "id": "nwh",
+                     "name": "IOSSkeleton",
+                     "component": "IOSSkeleton",
+                     "props": {},
+                     "style": {"width": 22, "height": 22}
+                    },
+                    {
+                     "id": "nwj",
+                     "name": "Name and provider",
+                     "children": [
+                      {
+                       "id": "nz8",
+                       "name": "IOSSkeleton",
+                       "component": "IOSSkeleton",
+                       "props": {},
+                       "style": {"width": 136, "height": 12}
+                      },
+                      {
+                       "id": "nz9",
+                       "name": "IOSSkeleton",
+                       "component": "IOSSkeleton",
+                       "props": {},
+                       "style": {"width": 178, "height": 10}
+                      }
+                     ],
+                     "style": {"layout": "column", "align": "stretch", "gap": 7}
+                    }
+                   ],
+                   "style": {"layout": "row", "align": "center", "padding": [0, 18], "height": 54, "gap": 14}
+                  },
+                  {
+                   "id": "nza",
+                   "name": "Model placeholder",
+                   "children": [
+                    {
+                     "id": "nzb",
+                     "name": "IOSSkeleton",
+                     "component": "IOSSkeleton",
+                     "props": {},
+                     "style": {"width": 22, "height": 22}
+                    },
+                    {
+                     "id": "nzc",
+                     "name": "Name and provider",
+                     "children": [
+                      {
+                       "id": "nzs",
+                       "name": "IOSSkeleton",
+                       "component": "IOSSkeleton",
+                       "props": {},
+                       "style": {"width": 116, "height": 12}
+                      },
+                      {
+                       "id": "nzt",
+                       "name": "IOSSkeleton",
+                       "component": "IOSSkeleton",
+                       "props": {},
+                       "style": {"width": 158, "height": 10}
+                      }
+                     ],
+                     "style": {"layout": "column", "align": "stretch", "gap": 7}
+                    }
+                   ],
+                   "style": {"layout": "row", "align": "center", "padding": [0, 18], "height": 54, "gap": 14}
+                  },
+                  {
+                   "id": "nzu",
+                   "name": "Model placeholder",
+                   "children": [
+                    {
+                     "id": "nzv",
+                     "name": "IOSSkeleton",
+                     "component": "IOSSkeleton",
+                     "props": {},
+                     "style": {"width": 22, "height": 22}
+                    },
+                    {
+                     "id": "nzw",
+                     "name": "Name and provider",
+                     "children": [
+                      {
+                       "id": "n119",
+                       "name": "IOSSkeleton",
+                       "component": "IOSSkeleton",
+                       "props": {},
+                       "style": {"width": 82, "height": 12}
+                      },
+                      {
+                       "id": "n11a",
+                       "name": "IOSSkeleton",
+                       "component": "IOSSkeleton",
+                       "props": {},
+                       "style": {"width": 124, "height": 10}
+                      }
+                     ],
+                     "style": {"layout": "column", "align": "stretch", "gap": 7}
+                    }
+                   ],
+                   "style": {"layout": "row", "align": "center", "padding": [0, 18], "height": 54, "gap": 14}
+                  }
+                 ],
+                 "name": "Panel",
+                 "style": {
+                  "align": "stretch",
+                  "continuous": true,
+                  "glass": {},
+                  "layout": "column",
+                  "padding": 6,
+                  "radius": 26
+                 }
+                },
+                {
+                 "id": "n11b",
+                 "children": [
+                  {
+                   "id": "n11c",
+                   "children": [
+                    {
+                     "id": "n11d",
+                     "children": [
+                      {"id": "n11e", "component": "CmdGlyph", "name": "Cmd"}
+                     ],
+                     "fills": "chip",
+                     "name": "Lead",
+                     "style": {"align": "center", "layout": "row"}
+                    }
+                   ],
+                   "component": "PhoneComposer",
+                   "name": "Composer",
+                   "parts": {"Mic": {"hidden": true}, "Send": {"hidden": true}},
+                   "props": {"lead": "none", "text": "Search"},
+                   "style": {"grow": 1, "shrink": 1}
+                  },
+                  {
+                   "id": "n11f",
+                   "component": "IOSCircle",
+                   "name": "Close",
+                   "parts": {"Glyph": {"size": 18}},
+                   "props": {"glyph": "xmark", "kind": "glass"},
+                   "style": {"height": 48, "width": 48}
+                  }
+                 ],
+                 "name": "Row",
+                 "style": {"align": "center", "gap": 8, "layout": "row"}
+                }
+               ],
+               "name": "Above keys",
+               "style": {"align": "stretch", "gap": 10, "layout": "column", "padding": [0, 16, 8, 16]}
+              },
+              {"id": "n11g", "component": "IOSKeyboard", "name": "Keyboard"}
+             ],
+             "fills": "overlay",
+             "name": "Typing",
+             "style": {"align": "stretch", "layout": "column"}
+            }
+           ],
+           "component": "Phone",
+           "name": "Phone",
+           "parts": {"Home": {"hidden": true}}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 30}
+      },
+      {
+       "id": "n11h",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "n11i",
+         "name": "Model  /  request failed",
+         "children": [
+          {
+           "id": "n11j",
+           "name": "Model  /  request failed",
+           "text": "Model  /  request failed",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n11k",
+           "children": [
+            {
+             "id": "n11l",
+             "children": [
+              {
+               "id": "n11m",
+               "component": "Participant",
+               "name": "Agent",
+               "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+              },
+              {
+               "id": "n11n",
+               "component": "Participant",
+               "name": "reviewer",
+               "props": {"label": "reviewer", "status": "done"}
+              }
+             ],
+             "fills": "sub",
+             "name": "Participants",
+             "style": {"gap": 2, "layout": "row"}
+            },
+            {
+             "id": "n11o",
+             "name": "Prose",
+             "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+             "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+            },
+            {
+             "id": "n11u",
+             "children": [
+              {
+               "id": "n11v",
+               "children": [
+                {
+                 "id": "n11w",
+                 "children": [
+                  {
+                   "id": "n11z",
+                   "children": [
+                    {
+                     "id": "n121",
+                     "icon": "chevron-left",
+                     "name": "Back",
+                     "style": {"color": "$color-accent", "size": 16}
+                    },
+                    {
+                     "id": "n122",
+                     "name": "T",
+                     "style": {"color": "$color-text", "size": 15, "weight": 600},
+                     "text": "Model"
+                    }
+                   ],
+                   "name": "Head",
+                   "style": {"align": "center", "gap": 6, "layout": "row", "padding": [8, 14, 4, 12]}
+                  },
+                  {
+                   "id": "n123",
+                   "name": "Load failed",
+                   "children": [
+                    {
+                     "id": "n124",
+                     "name": "Couldn’t load models",
+                     "text": "Couldn’t load models",
+                     "style": {"size": 16, "color": "$color-text", "weight": 500}
+                    },
+                    {
+                     "id": "n125",
+                     "name": "The request timed out.",
+                     "text": "The request timed out.",
+                     "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
+                    },
+                    {
+                     "id": "n126",
+                     "name": "Retry",
+                     "children": [
+                      {
+                       "id": "n127",
+                       "name": "Try Again",
+                       "text": "Try Again",
+                       "style": {"size": 16, "color": "$color-accent", "weight": 500}
+                      }
+                     ],
+                     "style": {"layout": "row", "align": "center", "height": 44}
+                    }
+                   ],
+                   "style": {"layout": "column", "align": "center", "gap": 5, "padding": [16, 8, 0, 8]}
+                  }
+                 ],
+                 "name": "Panel",
+                 "style": {
+                  "align": "stretch",
+                  "continuous": true,
+                  "glass": {},
+                  "layout": "column",
+                  "padding": 6,
+                  "radius": 26
+                 }
+                },
+                {
+                 "id": "n128",
+                 "children": [
+                  {
+                   "id": "n129",
+                   "children": [
+                    {
+                     "id": "n12a",
+                     "children": [
+                      {"id": "n12b", "component": "CmdGlyph", "name": "Cmd"}
+                     ],
+                     "fills": "chip",
+                     "name": "Lead",
+                     "style": {"align": "center", "layout": "row"}
+                    }
+                   ],
+                   "component": "PhoneComposer",
+                   "name": "Composer",
+                   "parts": {"Mic": {"hidden": true}, "Send": {"hidden": true}},
+                   "props": {"lead": "none", "text": "Search"},
+                   "style": {"grow": 1, "shrink": 1}
+                  },
+                  {
+                   "id": "n12c",
+                   "component": "IOSCircle",
+                   "name": "Close",
+                   "parts": {"Glyph": {"size": 18}},
+                   "props": {"glyph": "xmark", "kind": "glass"},
+                   "style": {"height": 48, "width": 48}
+                  }
+                 ],
+                 "name": "Row",
+                 "style": {"align": "center", "gap": 8, "layout": "row"}
+                }
+               ],
+               "name": "Above keys",
+               "style": {"align": "stretch", "gap": 10, "layout": "column", "padding": [0, 16, 8, 16]}
+              },
+              {"id": "n12d", "component": "IOSKeyboard", "name": "Keyboard"}
+             ],
+             "fills": "overlay",
+             "name": "Typing",
+             "style": {"align": "stretch", "layout": "column"}
+            }
+           ],
+           "component": "Phone",
+           "name": "Phone",
+           "parts": {"Home": {"hidden": true}}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 30}
+      },
+      {
+       "id": "n12e",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n12f",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n12u",
+         "name": "No matches",
+         "children": [
+          {
+           "id": "n132",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n13g",
+           "name": "No matches",
+           "text": "No matches",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n13h",
+           "name": "Keep the query editable. Return ",
+           "text": "Keep the query editable. Return does nothing. Clearing the field brings back the catalog.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n13i",
+         "name": "First load",
+         "children": [
+          {
+           "id": "n13j",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n13k",
+           "name": "First load",
+           "text": "First load",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n13l",
+           "name": "Reserve the rows with skeletons ",
+           "text": "Reserve the rows with skeletons until the models arrive. Skip placeholders for an instant response.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n13m",
+         "name": "Refresh",
+         "children": [
+          {
+           "id": "n13n",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n13o",
+           "name": "Refresh",
+           "text": "Refresh",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n13p",
+           "name": "Keep the last list visible while",
+           "text": "Keep the last list visible while checking for changes. Keep the saved choice marked.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n13q",
+         "name": "Try Again",
+         "children": [
+          {
+           "id": "n13r",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n13s",
+           "name": "Try Again",
+           "text": "Try Again",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n13t",
+           "name": "Retry the request for this sessi",
+           "text": "Retry the request for this session without clearing the search. Apply the query to the new list.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n16y",
+         "name": "Leave",
+         "children": [
+          {
+           "id": "n16z",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n170",
+           "name": "Leave",
+           "text": "Leave",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n175",
+           "name": "Back and Close still work. A lat",
+           "text": "Back and Close still work. A late reply must not reopen the panel or change the model.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 34}
+    }
+   ],
+   "at": [3540, 1150],
+   "theme": "light"
+  }
+ ]
+}

@@ -40,6 +40,7 @@ as the target. Copying an image or file is a separate action.
 | Review: commenting on lines and text, sending comments, changed lines | [review.md](review.md) |
 | Interactions: questions, approvals and sign-ins that wait on you | [interactions.md](interactions.md) |
 | Composer: writing, attachments, model, commands, shell, queue, dictation | [composer.md](composer.md) |
+| Command palette: search, arguments, choices and recovery | [palette.md](palette.md) |
 | Sessions: the sidebar and list, starting, renaming, forking and deleting | [sessions.md](sessions.md) |
 | Servers and pairing: adding a server, SSH, device access and recovery | [servers.md](servers.md) |
 | Transcript: reading replies, tool calls, message actions, participants and failures | [transcript.md](transcript.md) |

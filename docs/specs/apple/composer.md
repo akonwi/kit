@@ -179,9 +179,10 @@ The rules on both apps:
 - **Commands** opens the command search over the composer: the field
   becomes its search, with the command mark before it and × after it. The
   list grows up from the field, shrinking to stay above the keyboard.
-  Return picks the first row.
-- Picking a prompt or plugin command puts the command mark at the start
-  of the field and a card above it: the command's chip, what it does and
+  Return picks the first enabled command. See [Command palette](palette.md).
+- A plugin without arguments runs immediately. Picking a prompt or a
+  plugin that takes arguments puts the command mark at the start of the
+  field and a card above it: the command's chip, what it does and
   what to type after it. Send runs it with the field's words. Tapping the
   chip removes the command; tapping the command mark reopens the search.
 - **Model** and **Thinking** in the search open a page of choices with ‹
