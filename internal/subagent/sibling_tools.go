@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 // SiblingToolService binds request and reply capabilities to one child.

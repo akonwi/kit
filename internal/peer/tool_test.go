@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 type fakeService struct {

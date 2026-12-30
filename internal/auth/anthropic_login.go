@@ -10,8 +10,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/akonwi/kit/droids"
-	"github.com/akonwi/kit/droids/anthropicoauth"
+	"github.com/akonwi/droids"
+	"github.com/akonwi/droids/anthropicoauth"
 )
 
 const anthropicRedirectURI = "http://localhost:53692/callback"

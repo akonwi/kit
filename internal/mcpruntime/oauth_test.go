@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	droidsmcp "github.com/akonwi/kit/droids/mcp"
+	droidsmcp "github.com/akonwi/droids/mcp"
 	kitauth "github.com/akonwi/kit/internal/auth"
 	sdkauth "github.com/modelcontextprotocol/go-sdk/auth"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"

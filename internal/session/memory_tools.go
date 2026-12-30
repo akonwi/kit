@@ -1,6 +1,6 @@
 package session
 
-import "github.com/akonwi/kit/droids"
+import "github.com/akonwi/droids"
 
 const (
 	// SearchMemoryToolName searches the droid's own earlier messages.

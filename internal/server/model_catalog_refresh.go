@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 // modelCatalogRefreshPolicy schedules the daemon's background model-catalog

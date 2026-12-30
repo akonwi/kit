@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/akonwi/droids"
 	protocol "github.com/akonwi/kit/api/contract"
-	"github.com/akonwi/kit/droids"
 	"github.com/akonwi/kit/internal/attachment"
 	"github.com/akonwi/kit/internal/attachmentmeta"
 	"github.com/akonwi/kit/internal/identifier"

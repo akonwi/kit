@@ -13,7 +13,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 // BoundaryKind identifies a task outcome in conversation history.

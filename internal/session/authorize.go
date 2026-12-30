@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/akonwi/kit/droids"
-	"github.com/akonwi/kit/droids/mcp"
+	"github.com/akonwi/droids"
+	"github.com/akonwi/droids/mcp"
 	"github.com/akonwi/kit/internal/identifier"
 )
 

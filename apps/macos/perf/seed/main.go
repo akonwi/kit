@@ -39,8 +39,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/akonwi/droids"
 	api "github.com/akonwi/kit/api"
-	"github.com/akonwi/kit/droids"
 	"github.com/akonwi/kit/internal/apphome"
 	kitserver "github.com/akonwi/kit/internal/server"
 )

@@ -13,9 +13,9 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/akonwi/droids"
+	"github.com/akonwi/droids/mcp"
 	"github.com/akonwi/kit/api/contract"
-	"github.com/akonwi/kit/droids"
-	"github.com/akonwi/kit/droids/mcp"
 )
 
 type resourceUpdateStream struct{}

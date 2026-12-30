@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/akonwi/droids"
+	"github.com/akonwi/droids/droidstest"
 	protocol "github.com/akonwi/kit/api/contract"
-	"github.com/akonwi/kit/droids"
-	"github.com/akonwi/kit/droids/droidstest"
 	"github.com/akonwi/kit/internal/httpapi"
 	"github.com/akonwi/kit/internal/version"
 )

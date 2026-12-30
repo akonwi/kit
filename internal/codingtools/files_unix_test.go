@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 	"golang.org/x/sys/unix"
 )
 

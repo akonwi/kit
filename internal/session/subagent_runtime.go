@@ -12,8 +12,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/akonwi/kit/droids"
-	"github.com/akonwi/kit/droids/sqlitestore"
+	"github.com/akonwi/droids"
+	"github.com/akonwi/droids/sqlitestore"
 	"github.com/akonwi/kit/internal/identifier"
 	"github.com/akonwi/kit/internal/securefs"
 	"github.com/akonwi/kit/internal/subagent"

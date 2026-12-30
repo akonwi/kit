@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 // OutcomeSentence describes how task ended, or that it runs, in one

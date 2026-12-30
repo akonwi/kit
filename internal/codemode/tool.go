@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/akonwi/kit/droids"
-	"github.com/akonwi/kit/droids/mcp"
+	"github.com/akonwi/droids"
+	"github.com/akonwi/droids/mcp"
 )
 
 // ToolName is the name of the code mode tool. It avoids the mcp_ and mcp.

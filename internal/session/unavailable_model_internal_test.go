@@ -3,7 +3,7 @@ package session
 import (
 	"testing"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 // A stream's events are read once, so asking again returns the same channel

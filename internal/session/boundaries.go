@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 // informBoundary durably records message in droid's conversation and, once it

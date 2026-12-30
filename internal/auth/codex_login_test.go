@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/akonwi/kit/droids"
-	codexauth "github.com/akonwi/kit/droids/openaicodex"
+	"github.com/akonwi/droids"
+	codexauth "github.com/akonwi/droids/openaicodex"
 )
 
 func TestOpenAICodexDeviceLoginPersistsCompletedCredentials(t *testing.T) {

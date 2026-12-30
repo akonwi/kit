@@ -3,7 +3,7 @@ package session
 import (
 	"context"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 // MCPTools resolves the MCP namespace tools owned by one session runtime so its

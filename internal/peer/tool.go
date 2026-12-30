@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 // maxDiscoveredChildren bounds one discover of child sessions.

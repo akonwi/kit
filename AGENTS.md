@@ -40,10 +40,12 @@ test both.
 - The Go server is authoritative for sessions and shared state.
 - Maintained Kit clients consume server/session-client contracts; they do not
   import the droids runtime, SQLite implementations, or concrete server internals.
-- `droids` is Kit's public, application-neutral agent runtime, seeded from the
-  standalone repository at the commit recorded in its README. It must not
-  depend on Kit's `internal` packages. There is no implicit upstream sync;
-  reconcile changes deliberately.
+- The agent runtime is the external, application-neutral
+  `github.com/akonwi/droids` module, required at a tagged release in `go.mod`
+  and `apps/cli/go.mod`
+  ([ADR 0104](docs/adrs/0104-consume-droids-as-an-external-module.md)). Make
+  runtime changes in that repository and release them before Kit adopts them;
+  never commit a local `replace` of it.
 - `internal/auth` owns machine-managed provider credentials. Keep auth files
   private, locked, atomically replaced, and generation-checked.
 - Runtime, persistence, protocol, client, and renderer types have distinct

@@ -2,8 +2,8 @@
 package kittest
 
 import (
-	"github.com/akonwi/kit/droids"
-	"github.com/akonwi/kit/droids/droidstest"
+	"github.com/akonwi/droids"
+	"github.com/akonwi/droids/droidstest"
 )
 
 // Approval is a turn blocked on two independent confirmations. Declining

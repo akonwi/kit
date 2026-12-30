@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/akonwi/kit/droids"
-	"github.com/akonwi/kit/droids/mcp"
+	"github.com/akonwi/droids"
+	"github.com/akonwi/droids/mcp"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 

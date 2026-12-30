@@ -13,7 +13,7 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 const (

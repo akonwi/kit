@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 // PluginInteractionOption exposes choice metadata, not the plugin's opaque value.

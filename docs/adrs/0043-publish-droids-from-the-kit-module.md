@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Superseded by [ADR 0104](./0104-consume-droids-as-an-external-module.md)
 
 ## Context
 

@@ -62,7 +62,7 @@ matched input. `kittest.Approval()` exercises scoped request settlement.
 then accepts a fresh prompt in the same session. `kittest.ToolWithBoundaries()`
 exercises a canned tool call and context arriving before and during a turn.
 Or pass your own
-[`droidstest.Script`](../droids/README.md#test-a-droids-sdk-consumer).
+[`droidstest.Script`](https://github.com/akonwi/droids#test-a-droids-sdk-consumer).
 
 See the [SDK scenario test](../internal/kittest/scenario_test.go) and
 [Kit client test](../api/scripted_fixture_test.go). The stub covers scripted

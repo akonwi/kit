@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/akonwi/droids"
 	protocol "github.com/akonwi/kit/api/contract"
-	"github.com/akonwi/kit/droids"
 	kitsession "github.com/akonwi/kit/internal/session"
 	"github.com/akonwi/kit/internal/skills"
 	"github.com/akonwi/kit/internal/storage"

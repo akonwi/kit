@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 func testAuthorizationQuestion() droids.Question {

@@ -11,7 +11,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 const (

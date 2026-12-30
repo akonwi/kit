@@ -3,7 +3,7 @@ package session
 import (
 	"sync"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 // PluginStatus is the session status published to plugins: the values the

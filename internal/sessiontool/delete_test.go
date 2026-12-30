@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 var deletionNow = time.Date(2026, 5, 4, 12, 0, 0, 0, time.UTC)

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/akonwi/kit/droids"
-	"github.com/akonwi/kit/droids/droidstest"
+	"github.com/akonwi/droids"
+	"github.com/akonwi/droids/droidstest"
 	"github.com/akonwi/kit/internal/kittest"
 )
 

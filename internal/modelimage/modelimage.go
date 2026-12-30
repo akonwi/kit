@@ -3,7 +3,7 @@
 package modelimage
 
 import (
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 	"github.com/akonwi/kit/internal/attachment"
 )
 

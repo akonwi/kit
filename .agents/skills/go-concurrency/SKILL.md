@@ -1,6 +1,6 @@
 ---
 name: go-concurrency
-description: Write, review, and debug concurrent Go in Kit (internal/, droids/, apps/cli/ffi). Use when adding or changing goroutines, mutexes, channels, WaitGroups, subscriptions, context cancellation, Close/Shutdown paths, or timeouts, when reviewing such changes, or when triaging -race reports, flaky timing tests, goroutine leaks, hangs, or deadlocks.
+description: Write, review, and debug concurrent Go in Kit (internal/, apps/cli/ffi). Use when adding or changing goroutines, mutexes, channels, WaitGroups, subscriptions, context cancellation, Close/Shutdown paths, or timeouts, when reviewing such changes, or when triaging -race reports, flaky timing tests, goroutine leaks, hangs, or deadlocks.
 ---
 
 # Go concurrency in Kit
@@ -95,7 +95,7 @@ Match these when writing new concurrent code; deviating needs a reason.
 9. **Bounded fan-out.** Concurrency limits are buffered-channel semaphores
    (`Manager.mailboxSlots`, `bashSlots`) or an errgroup-style batch with `Add`
    before `go` and writes to disjoint result indexes
-   (`sdkRuntime.executeToolBatch` in `droids/sdk_loop.go`).
+   (`sdkRuntime.executeToolBatch` in the droids module's `sdk_loop.go`).
 
 ## Lock orders
 

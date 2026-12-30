@@ -3,7 +3,7 @@ package server
 import (
 	"testing"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 func TestResolveSubagentModel(t *testing.T) {

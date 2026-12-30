@@ -16,11 +16,11 @@ while IFS= read -r -d '' path; do
   # Ard builds the daemon and exercises the Go bridges. The Go suite also
   # validates the generated SDK types, repository plugins and the CLI go.mod.
   case "$path" in
-    api/*|droids/*|internal/*|go.mod|go.sum|apps/macos/perf/seed/*|apps/cli/go.mod|apps/cli/go.sum|sdk/plugin/*|.kit/plugins/*|docs/plugin-protocol/v2/*.schema.json|testdata/find/*|.github/workflows/go-tests.yml)
+    api/*|internal/*|go.mod|go.sum|apps/macos/perf/seed/*|apps/cli/go.mod|apps/cli/go.sum|sdk/plugin/*|.kit/plugins/*|docs/plugin-protocol/v2/*.schema.json|testdata/find/*|.github/workflows/go-tests.yml)
       go=true ;;
   esac
   case "$path" in
-    apps/cli/*|api/*|droids/*|internal/*|go.mod|go.sum|assets/kit/*|testdata/*|website/server.json|.github/actions/setup-ard/*|.github/workflows/go-tests.yml)
+    apps/cli/*|api/*|internal/*|go.mod|go.sum|assets/kit/*|testdata/*|website/server.json|.github/actions/setup-ard/*|.github/workflows/go-tests.yml)
       ard=true ;;
   esac
   case "$path" in

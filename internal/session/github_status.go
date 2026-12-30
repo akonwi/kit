@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 	"github.com/akonwi/kit/internal/identifier"
 	"github.com/akonwi/kit/internal/pullrequest"
 )

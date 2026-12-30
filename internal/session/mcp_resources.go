@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/akonwi/droids"
+	"github.com/akonwi/droids/mcp"
 	"github.com/akonwi/kit/api/contract"
-	"github.com/akonwi/kit/droids"
-	"github.com/akonwi/kit/droids/mcp"
 	"github.com/akonwi/kit/internal/identifier"
 )
 
