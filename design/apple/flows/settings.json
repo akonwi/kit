@@ -4610,12 +4610,12 @@
       },
       {
        "id": "n16y",
-       "name": "Validation  /  failed edit on an existing override",
+       "name": "Empty limit  /  failed edit on an existing override",
        "children": [
         {
          "id": "n16z",
-         "name": "Validation  /  failed edit on an",
-         "text": "Validation  /  failed edit on an existing override",
+         "name": "Empty limit  /  failed edit on a",
+         "text": "Empty limit  /  failed edit on an existing override",
          "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
         },
         {
@@ -4705,7 +4705,7 @@
                    "id": "n1gg",
                    "name": "MacField",
                    "component": "MacField",
-                   "props": {"text": "0", "state": "error"},
+                   "props": {"text": "", "state": "empty"},
                    "style": {"width": 118},
                    "parts": {"Text": {"font": "$font-mono", "size": 12}}
                   },
@@ -4723,32 +4723,6 @@
               }
              ],
              "style": {"layout": "row", "align": "start", "gap": 14, "width": "full"}
-            },
-            {
-             "id": "n17n",
-             "name": "Error",
-             "children": [
-              {
-               "id": "n17o",
-               "name": "warning-circle",
-               "icon": "warning-circle",
-               "style": {"size": 16, "color": "$color-danger-text"}
-              },
-              {
-               "id": "n17p",
-               "name": "Enter a whole number from 1 to 1",
-               "text": "Enter a whole number from 1 to 100,000,000.",
-               "style": {
-                "size": 13,
-                "color": "$color-danger-text",
-                "weight": 400,
-                "wrap": true,
-                "shrink": 1,
-                "grow": 1
-               }
-              }
-             ],
-             "style": {"layout": "row", "align": "start", "gap": 7, "width": 164, "align_self": "end"}
             },
             {
              "id": "n17q",
@@ -4886,7 +4860,7 @@
         },
         {
          "id": "n188",
-         "name": "Validate",
+         "name": "Token limits",
          "children": [
           {
            "id": "n189",
@@ -4896,14 +4870,14 @@
           },
           {
            "id": "n18a",
-           "name": "Validate",
-           "text": "Validate",
+           "name": "Token limits",
+           "text": "Token limits",
            "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
           },
           {
            "id": "n18b",
-           "name": "Reject duplicate IDs and invalid",
-           "text": "Reject duplicate IDs and invalid limits before saving. Keep the field and reason together.",
+           "name": "Use a number field for both new ",
+           "text": "Use a number field for both new and saved limits. Accept whole numbers from 1 to 100,000,000. Disable Add while empty.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",

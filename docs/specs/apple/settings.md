@@ -177,9 +177,13 @@ anything to a fallback.
   and **Context limit** side by side with labels above. Give the identifier
   the remaining width. Stack the fields if they won't fit. **Cancel** or
   Escape discards the draft. Close on **Add** only after a successful save.
-- Require a unique `provider/model` and a whole number from 1 through
-  100,000,000 tokens. Disable Add and explain invalid input beside the
-  field. At 256 overrides, disable Add Model until one is removed.
+- Use a number field for new and saved limits. Enforce a minimum of 1 and
+  a maximum of 100,000,000 whole tokens for typing and paste. Allow an
+  empty field while editing. Disable Add while empty; leaving an empty
+  saved field restores its confirmed value.
+- Require a unique `provider/model`. Disable Add and explain an invalid
+  or duplicate ID beside the identifier field. At 256 overrides, disable
+  Add Model until one is removed.
 - Show saved limits in server order with the exact ID below the name.
   Return or leaving a field saves a valid change. Escape restores the
   confirmed value. The × removes only that override, restoring the model's
