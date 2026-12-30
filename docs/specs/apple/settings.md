@@ -112,12 +112,16 @@ and [ADR 0079](../../adrs/0079-update-kit-server-independently-of-kit-for-mac.md
 
 ## iPhone server themes (05)
 
-- Tap either theme row to choose for that mode. List **Kit light** and
+- Tap **Light theme** or **Dark theme** to open a pop-up menu anchored
+  to the row's value. Use up/down chevrons. Keep Settings in place and
+  let long menus scroll with the checked item initially visible.
+- List **Kit light** and
   **Kit dark** first, then group compatible themes by paired server. Omit
   empty groups. Identify each theme by server identity and theme ID, not
   display name. VoiceOver reads the source, name and checked state.
-- Tap a theme to save and return. Back or a swipe back leaves the choice
-  alone. Update Kit immediately for the active mode. For the other mode,
+- Tap a theme to save and dismiss. Tap outside to dismiss unchanged.
+  Return focus to the row. Update Kit immediately for the active mode.
+  For the other mode,
   update its row now and apply it when that mode becomes active. Switching
   sessions or servers never switches themes.
 - Keep built-ins available while loading. Refresh each server independently
