@@ -752,6 +752,7 @@
         {
          "id": "n63",
          "name": "Invalid arguments  /  keep the input",
+         "style": {"layout": "column", "align": "stretch", "gap": 12},
          "children": [
           {
            "id": "n64",
@@ -764,6 +765,7 @@
            "name": "MacMenu",
            "component": "MacMenu",
            "props": {},
+           "style": {"width": "full"},
            "children": [
             {
              "id": "n60",
@@ -788,25 +790,6 @@
             },
             {"id": "n67", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
             {
-             "id": "n68",
-             "name": "Problem",
-             "children": [
-              {
-               "id": "n69",
-               "name": "warning-circle",
-               "icon": "warning-circle",
-               "style": {"size": 16, "color": "$color-danger"}
-              },
-              {
-               "id": "n6a",
-               "name": "Arguments must fit within 128 Ki",
-               "text": "Arguments must fit within 128 KiB.",
-               "style": {"size": 13, "color": "$color-danger-text", "weight": 400}
-              }
-             ],
-             "style": {"layout": "row", "align": "center", "gap": 8, "padding": [6, 14]}
-            },
-            {
              "id": "n6b",
              "name": "review",
              "component": "CmdRow",
@@ -819,11 +802,27 @@
               "state": "pressed"
              }
             }
+           ]
+          },
+          {
+           "id": "n68",
+           "name": "Argument error",
+           "children": [
+            {
+             "id": "n69",
+             "name": "MacToast",
+             "component": "MacToast",
+             "props": {
+              "message": "Arguments must fit within 128 KiB.",
+              "tone": "danger",
+              "lead": "glyph",
+              "action": "Dismiss"
+             }
+            }
            ],
-           "style": {"width": "full"}
+           "style": {"layout": "row", "align": "center", "justify": "center", "padding": [8, 0]}
           }
-         ],
-         "style": {"layout": "column", "align": "stretch", "gap": 12}
+         ]
         }
        ],
        "style": {"layout": "column", "align": "stretch", "width": 542, "gap": 30}
@@ -1080,7 +1079,7 @@
           {
            "id": "n7n",
            "name": "Pass the text after the first sp",
-           "text": "Pass the text after the first space literally to a prompt or plugin. Explain invalid input under the search field.",
+           "text": "Pass the text after the first space literally to a prompt or plugin. Show invalid input in a toast and keep the field focused.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",

@@ -60,9 +60,10 @@ components. See the [Vellum export](../../../design/apple/flows/palette.json).
   after that one separator literally to prompts and plugins, including
   extra spaces. Return runs the selected command.
 - Reject NUL and input over 128 KiB for prompts or 64 KiB for plugins,
-  measured in UTF-8. Keep the field focused and show the problem below it.
-  Clear the problem on edit. A refused unavailable command instead briefly
-  emphasizes its inline reason, such as **idle only**. Neither needs a toast.
+  measured in UTF-8. Show the error in a dismissible `MacToast` below the
+  palette. Keep the field focused and the input intact. Clear the toast on
+  edit or dismissal. Choosing an unavailable command instead briefly
+  emphasizes its inline reason, such as **idle only**.
 - A palette prompt runs independently of the composer. It carries no draft
   attachments or comments and joins the follow-up queue during a turn.
 - `cd`, `name` and `fork` open their forms. With a nonblank argument,
