@@ -17,6 +17,10 @@ document the reason rather than maintaining a second version of the content.
 
 In a row of action buttons, place the primary action on the right.
 
+For loading content, use skeletons rather than spinners. Reserve the final
+layout and replace placeholders in place as content arrives. Skip skeletons
+for instant loads and keep existing content visible during refresh.
+
 ## Flows
 
 | Area | Spec |

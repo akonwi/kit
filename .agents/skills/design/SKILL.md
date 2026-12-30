@@ -559,6 +559,13 @@ Reuse a glyph for the meaning listed here rather than introducing a new symbol f
 - `MIDDLE_DOT` `·` — inline metadata separator
 - `SPINNER_FRAMES` — standard 80ms loading spinner. Native loading surfaces mount the shared spinner widget; feature-specific state must not own or duplicate its frames, cadence, or lifecycle. In the macOS app, a session tab whose server is connecting or whose session hasn't arrived shows `SessionSkeleton` instead: the conversation tile's tab strip, a few placeholder bars in the reading column, and an empty composer, in their places, so the session replaces it without moving. The tab keeps its saved title meanwhile. A tab whose server says the session doesn't exist, before the session was ever shown, closes and leaves the saved windows.
 
+## Loading content
+
+Use skeletons that match the incoming content’s layout, not a spinner that
+expands into a full view. Replace placeholders in place as content becomes
+ready. Skip skeletons for instant loads and keep existing content visible
+while refreshing.
+
 ## Empty States
 
 Distinguish prominent application empty states from local list empties.
