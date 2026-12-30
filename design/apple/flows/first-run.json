@@ -1,0 +1,2202 @@
+{
+ "vellum": 2,
+ "uses": ["settings.json", "sessions.json"],
+ "tokens": {},
+ "themes": {},
+ "components": {
+  "KitSignature": {
+   "name": "KitSignature",
+   "children": [
+    {
+     "name": "kit",
+     "text": "kit",
+     "style": {"size": 18, "color": "$color-text", "weight": 600, "font": "$font-mono", "tracking": 0.38}
+    },
+    {
+     "name": "Line",
+     "children": [],
+     "style": {"layout": "row", "align": "center", "height": 2, "width": 45, "fill": "$color-accent"}
+    }
+   ],
+   "style": {"layout": "column", "align": "start", "gap": 6}
+  },
+  "FirstRunHeading": {
+   "name": "FirstRunHeading",
+   "props": {"title": "Connect a provider"},
+   "children": [
+    {"name": "KitSignature", "component": "KitSignature", "props": {}},
+    {
+     "name": "Title",
+     "text": "Connect a provider",
+     "style": {"size": 22, "color": "$color-text", "weight": 600},
+     "slot": "title"
+    }
+   ],
+   "style": {"layout": "column", "align": "stretch", "gap": 15}
+  }
+ },
+ "boards": [
+  {
+   "id": "n1l1",
+   "name": "01 · Providers",
+   "style": {
+    "layout": "column",
+    "width": 2124,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n1lb",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n1b8",
+       "name": "MAC FIRST RUN   /   01    ·    P",
+       "text": "MAC FIRST RUN   /   01    ·    PROVIDERS",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "n1ba",
+       "name": "Connect a provider on this Mac",
+       "text": "Connect a provider on this Mac",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n1bb",
+       "name": "Offer setup in the first empty w",
+       "text": "Offer setup in the first empty window when the local server has no credentials. Go straight to the workspace if a provider is already configured.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 2044}
+    },
+    {
+     "id": "n1lf",
+     "name": "States",
+     "children": [
+      {
+       "id": "n1bc",
+       "name": "This Mac  /  no credentials",
+       "children": [
+        {
+         "id": "n1c1",
+         "name": "This Mac  /  no credentials",
+         "text": "This Mac  /  no credentials",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1cc",
+         "name": "MacWindow",
+         "component": "MacWindow",
+         "props": {},
+         "children": [
+          {
+           "id": "n1cg",
+           "name": "Content",
+           "children": [
+            {
+             "id": "n1ch",
+             "name": "Setup",
+             "children": [
+              {"id": "n1ci", "name": "FirstRunHeading", "component": "FirstRunHeading", "props": {}},
+              {
+               "id": "n1cj",
+               "name": "All sessions on this Mac’s serve",
+               "text": "All sessions on this Mac’s server share these sign-ins.",
+               "style": {
+                "size": 13,
+                "color": "$color-text-muted",
+                "weight": 400,
+                "width": "full",
+                "wrap": true,
+                "line_height": 18
+               }
+              },
+              {
+               "id": "n1ck",
+               "name": "Provider list",
+               "children": [
+                {
+                 "id": "n1cl",
+                 "name": "MacSection",
+                 "component": "MacSection",
+                 "props": {"header": "", "headed": "no"},
+                 "children": [
+                  {
+                   "id": "n1cm",
+                   "name": "OpenAI Codex",
+                   "component": "MacFormRow",
+                   "props": {
+                    "label": "OpenAI Codex",
+                    "detail": "ChatGPT plan · device code",
+                    "lines": "two",
+                    "edge": "inner"
+                   },
+                   "children": [
+                    {
+                     "id": "n1cn",
+                     "name": "Sign In",
+                     "component": "MacButton",
+                     "props": {"label": "Sign In", "variant": "default", "size": "small", "state": "rest"},
+                     "fills": "trailing"
+                    }
+                   ],
+                   "style": {"padding": [9, 14]}
+                  },
+                  {
+                   "id": "n1co",
+                   "name": "Anthropic",
+                   "component": "MacFormRow",
+                   "props": {
+                    "label": "Anthropic",
+                    "detail": "Claude Pro or Max, or an API key",
+                    "lines": "two",
+                    "edge": "inner"
+                   },
+                   "children": [
+                    {
+                     "id": "n1cp",
+                     "name": "Sign In",
+                     "component": "MacButton",
+                     "props": {"label": "Sign In", "variant": "default", "size": "small", "state": "rest"},
+                     "fills": "trailing"
+                    }
+                   ],
+                   "style": {"padding": [9, 14]}
+                  },
+                  {
+                   "id": "n1cq",
+                   "name": "OpenAI",
+                   "component": "MacFormRow",
+                   "props": {"label": "OpenAI", "detail": "API key", "lines": "two", "edge": "inner"},
+                   "children": [
+                    {
+                     "id": "n1cr",
+                     "name": "Sign In",
+                     "component": "MacButton",
+                     "props": {"label": "Sign In", "variant": "default", "size": "small", "state": "rest"},
+                     "fills": "trailing"
+                    }
+                   ],
+                   "style": {"padding": [9, 14]}
+                  },
+                  {
+                   "id": "n1e3",
+                   "name": "OpenCode Zen",
+                   "component": "MacFormRow",
+                   "props": {"label": "OpenCode Zen", "detail": "API key", "lines": "two", "edge": "inner"},
+                   "children": [
+                    {
+                     "id": "n1e4",
+                     "name": "Sign In",
+                     "component": "MacButton",
+                     "props": {"label": "Sign In", "variant": "default", "size": "small", "state": "rest"},
+                     "fills": "trailing"
+                    }
+                   ],
+                   "style": {"padding": [9, 14]}
+                  },
+                  {
+                   "id": "n1e5",
+                   "name": "OpenCode Go",
+                   "component": "MacFormRow",
+                   "props": {"label": "OpenCode Go", "detail": "API key", "lines": "two", "edge": "inner"},
+                   "children": [
+                    {
+                     "id": "n1e6",
+                     "name": "Sign In",
+                     "component": "MacButton",
+                     "props": {"label": "Sign In", "variant": "default", "size": "small", "state": "rest"},
+                     "fills": "trailing"
+                    }
+                   ],
+                   "style": {"padding": [9, 14]}
+                  },
+                  {
+                   "id": "n1es",
+                   "name": "Google Gemini",
+                   "component": "MacFormRow",
+                   "props": {"label": "Google Gemini", "detail": "API key", "lines": "two", "edge": "last"},
+                   "children": [
+                    {
+                     "id": "n1et",
+                     "name": "Sign In",
+                     "component": "MacButton",
+                     "props": {"label": "Sign In", "variant": "default", "size": "small", "state": "rest"},
+                     "fills": "trailing"
+                    }
+                   ],
+                   "style": {"padding": [9, 14]}
+                  }
+                 ]
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch"}
+              },
+              {
+               "id": "n1eu",
+               "name": "Actions",
+               "children": [
+                {
+                 "id": "n1ev",
+                 "name": "Space",
+                 "children": [],
+                 "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                },
+                {
+                 "id": "n1ew",
+                 "name": "Not Now",
+                 "component": "MacButton",
+                 "props": {"label": "Not Now", "variant": "default", "size": "regular"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center", "gap": 8}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "width": 460, "gap": 18}
+            }
+           ],
+           "style": {
+            "layout": "row",
+            "align": "center",
+            "justify": "center",
+            "width": "full",
+            "height": "full",
+            "fill": "$color-surface"
+           }
+          }
+         ],
+         "style": {"height": 622, "width": "full"}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 850, "gap": 12}
+      },
+      {
+       "id": "n1fg",
+       "name": "Anthropic  /  method menu",
+       "children": [
+        {
+         "id": "n1fv",
+         "name": "Anthropic  /  method menu",
+         "text": "Anthropic  /  method menu",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1gi",
+         "name": "MacWindow",
+         "component": "MacWindow",
+         "props": {},
+         "children": [
+          {
+           "id": "n1gj",
+           "name": "Content",
+           "children": [
+            {
+             "id": "n1gk",
+             "name": "Setup",
+             "children": [
+              {"id": "n1gl", "name": "FirstRunHeading", "component": "FirstRunHeading", "props": {}},
+              {
+               "id": "n1gm",
+               "name": "All sessions on this Mac’s serve",
+               "text": "All sessions on this Mac’s server share these sign-ins.",
+               "style": {
+                "size": 13,
+                "color": "$color-text-muted",
+                "weight": 400,
+                "width": "full",
+                "wrap": true,
+                "line_height": 18
+               }
+              },
+              {
+               "id": "n1gn",
+               "name": "Provider list",
+               "children": [
+                {
+                 "id": "n1go",
+                 "name": "MacSection",
+                 "component": "MacSection",
+                 "props": {"header": "", "headed": "no"},
+                 "children": [
+                  {
+                   "id": "n1gp",
+                   "name": "OpenAI Codex",
+                   "component": "MacFormRow",
+                   "props": {
+                    "label": "OpenAI Codex",
+                    "detail": "ChatGPT plan · device code",
+                    "lines": "two",
+                    "edge": "inner"
+                   },
+                   "children": [
+                    {
+                     "id": "n1gq",
+                     "name": "Sign In",
+                     "component": "MacButton",
+                     "props": {"label": "Sign In", "variant": "default", "size": "small", "state": "rest"},
+                     "fills": "trailing"
+                    }
+                   ],
+                   "style": {"padding": [9, 14]}
+                  },
+                  {
+                   "id": "n1gr",
+                   "name": "Anthropic",
+                   "component": "MacFormRow",
+                   "props": {
+                    "label": "Anthropic",
+                    "detail": "Claude Pro or Max, or an API key",
+                    "lines": "two",
+                    "edge": "inner"
+                   },
+                   "children": [
+                    {
+                     "id": "n1gs",
+                     "name": "Sign In",
+                     "component": "MacButton",
+                     "props": {"label": "Sign In", "variant": "default", "size": "small", "state": "pressed"},
+                     "fills": "trailing"
+                    }
+                   ],
+                   "style": {"padding": [9, 14]}
+                  },
+                  {
+                   "id": "n1gt",
+                   "name": "OpenAI",
+                   "component": "MacFormRow",
+                   "props": {"label": "OpenAI", "detail": "API key", "lines": "two", "edge": "inner"},
+                   "children": [
+                    {
+                     "id": "n1gu",
+                     "name": "Sign In",
+                     "component": "MacButton",
+                     "props": {"label": "Sign In", "variant": "default", "size": "small", "state": "rest"},
+                     "fills": "trailing"
+                    }
+                   ],
+                   "style": {"padding": [9, 14]}
+                  },
+                  {
+                   "id": "n1gv",
+                   "name": "OpenCode Zen",
+                   "component": "MacFormRow",
+                   "props": {"label": "OpenCode Zen", "detail": "API key", "lines": "two", "edge": "inner"},
+                   "children": [
+                    {
+                     "id": "n1gw",
+                     "name": "Sign In",
+                     "component": "MacButton",
+                     "props": {"label": "Sign In", "variant": "default", "size": "small", "state": "rest"},
+                     "fills": "trailing"
+                    }
+                   ],
+                   "style": {"padding": [9, 14]}
+                  },
+                  {
+                   "id": "n1gx",
+                   "name": "OpenCode Go",
+                   "component": "MacFormRow",
+                   "props": {"label": "OpenCode Go", "detail": "API key", "lines": "two", "edge": "inner"},
+                   "children": [
+                    {
+                     "id": "n1gy",
+                     "name": "Sign In",
+                     "component": "MacButton",
+                     "props": {"label": "Sign In", "variant": "default", "size": "small", "state": "rest"},
+                     "fills": "trailing"
+                    }
+                   ],
+                   "style": {"padding": [9, 14]}
+                  },
+                  {
+                   "id": "n1gz",
+                   "name": "Google Gemini",
+                   "component": "MacFormRow",
+                   "props": {"label": "Google Gemini", "detail": "API key", "lines": "two", "edge": "last"},
+                   "children": [
+                    {
+                     "id": "n1h0",
+                     "name": "Sign In",
+                     "component": "MacButton",
+                     "props": {"label": "Sign In", "variant": "default", "size": "small", "state": "rest"},
+                     "fills": "trailing"
+                    }
+                   ],
+                   "style": {"padding": [9, 14]}
+                  }
+                 ]
+                },
+                {
+                 "id": "n1h1",
+                 "name": "ProviderMethodMenu",
+                 "component": "ProviderMethodMenu",
+                 "props": {},
+                 "style": {"pin": {"top": 96, "right": 14}}
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch"}
+              },
+              {
+               "id": "n1h2",
+               "name": "Actions",
+               "children": [
+                {
+                 "id": "n1h3",
+                 "name": "Space",
+                 "children": [],
+                 "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                },
+                {
+                 "id": "n1h5",
+                 "name": "Not Now",
+                 "component": "MacButton",
+                 "props": {"label": "Not Now", "variant": "default", "size": "regular"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center", "gap": 8}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "width": 460, "gap": 18}
+            }
+           ],
+           "style": {
+            "layout": "row",
+            "align": "center",
+            "justify": "center",
+            "width": "full",
+            "height": "full",
+            "fill": "$color-surface"
+           }
+          }
+         ],
+         "style": {"height": 622, "width": "full"}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 850, "gap": 12}
+      },
+      {
+       "id": "n1h6",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n1h7",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1h9",
+         "name": "Scope",
+         "children": [
+          {
+           "id": "n1ha",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1hi",
+           "name": "Scope",
+           "text": "Scope",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1hj",
+           "name": "Only the local server. Never cov",
+           "text": "Only the local server. Never cover a restored session or an incoming link.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1hk",
+         "name": "Sign In",
+         "children": [
+          {
+           "id": "n1hl",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1hm",
+           "name": "Sign In",
+           "text": "Sign In",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1hn",
+           "name": "Only show a menu for multiple me",
+           "text": "Only show a menu for multiple methods. Escape or a click outside closes it without starting a login.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1ho",
+         "name": "Not Now",
+         "children": [
+          {
+           "id": "n1hp",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1hq",
+           "name": "Not Now",
+           "text": "Not Now",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1hr",
+           "name": "Open the launcher. Remember the ",
+           "text": "Open the launcher. Remember the choice on this Mac across launches. Connect later in Settings › Providers.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1hs",
+         "name": "Layout",
+         "children": [
+          {
+           "id": "n1ht",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1hu",
+           "name": "Layout",
+           "text": "Layout",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1hv",
+           "name": "Keep the wordmark and one column",
+           "text": "Keep the wordmark and one column. Scroll the list when space is tight, keeping Not Now in reach.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 34}
+    }
+   ],
+   "at": [0, 0],
+   "theme": "light"
+  },
+  {
+   "id": "n1nb",
+   "name": "02 · Sign-in",
+   "style": {
+    "layout": "column",
+    "width": 1982,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n1nc",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n1hw",
+       "name": "MAC FIRST RUN   /   02    ·    S",
+       "text": "MAC FIRST RUN   /   02    ·    SIGN-IN",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "n1hx",
+       "name": "Connect by device code, browser ",
+       "text": "Connect by device code, browser or API key",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n1hy",
+       "name": "The selected method replaces the",
+       "text": "The selected method replaces the list in the same column. These are the sign-in controls from Settings, with the server fixed to This Mac.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1902}
+    },
+    {
+     "id": "n1ng",
+     "name": "States",
+     "children": [
+      {
+       "id": "n1hz",
+       "name": "Device code  /  ChatGPT plan",
+       "children": [
+        {
+         "id": "n1i0",
+         "name": "Device code  /  ChatGPT plan",
+         "text": "Device code  /  ChatGPT plan",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1i1",
+         "name": "Local sign-in",
+         "children": [
+          {"id": "n1i2", "name": "OpenAI Codex", "component": "FirstRunHeading", "props": {"title": "OpenAI Codex"}},
+          {"id": "n1ir", "name": "DeviceLogin", "component": "DeviceLogin", "props": {}}
+         ],
+         "style": {
+          "layout": "column",
+          "align": "stretch",
+          "width": "full",
+          "padding": 24,
+          "gap": 22,
+          "fill": "$color-surface",
+          "radius": 16
+         }
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 508, "gap": 12}
+      },
+      {
+       "id": "n1is",
+       "name": "Browser  /  return or paste",
+       "children": [
+        {
+         "id": "n1it",
+         "name": "Browser  /  return or paste",
+         "text": "Browser  /  return or paste",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1iu",
+         "name": "Local sign-in",
+         "children": [
+          {
+           "id": "n1iv",
+           "name": "Claude Pro or Max",
+           "component": "FirstRunHeading",
+           "props": {"title": "Claude Pro or Max"}
+          },
+          {"id": "n1ix", "name": "BrowserLogin", "component": "BrowserLogin", "props": {}}
+         ],
+         "style": {
+          "layout": "column",
+          "align": "stretch",
+          "width": "full",
+          "padding": 24,
+          "gap": 22,
+          "fill": "$color-surface",
+          "radius": 16
+         }
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 508, "gap": 12}
+      },
+      {
+       "id": "n1iy",
+       "name": "API key  /  secure entry",
+       "children": [
+        {
+         "id": "n1iz",
+         "name": "API key  /  secure entry",
+         "text": "API key  /  secure entry",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1j0",
+         "name": "Local sign-in",
+         "children": [
+          {"id": "n1j1", "name": "OpenAI", "component": "FirstRunHeading", "props": {"title": "OpenAI"}},
+          {
+           "id": "n1j2",
+           "name": "KeyLogin",
+           "component": "KeyLogin",
+           "props": {"scope": "Saving this key gives all sessions on this Mac access to OpenAI."}
+          }
+         ],
+         "style": {
+          "layout": "column",
+          "align": "stretch",
+          "width": "full",
+          "padding": 24,
+          "gap": 22,
+          "fill": "$color-surface",
+          "radius": 16
+         }
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 508, "gap": 12}
+      },
+      {
+       "id": "n1j8",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n1jc",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1jd",
+         "name": "Cancel",
+         "children": [
+          {
+           "id": "n1je",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1jf",
+           "name": "Cancel",
+           "text": "Cancel",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1jg",
+           "name": "Stop the login and return focus ",
+           "text": "Stop the login and return focus to the provider’s Sign In button. Keep the list at its previous position.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1jh",
+         "name": "Return",
+         "children": [
+          {
+           "id": "n1jn",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1k2",
+           "name": "Return",
+           "text": "Return",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1k6",
+           "name": "Returning from the browser keeps",
+           "text": "Returning from the browser keeps the current attempt. Use the matching callback or paste once.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1k7",
+         "name": "Success",
+         "children": [
+          {
+           "id": "n1k8",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1k9",
+           "name": "Success",
+           "text": "Success",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1ka",
+           "name": "Refresh providers and models. Op",
+           "text": "Refresh providers and models. Open the workspace directly, without asking for a default model or writing one.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 34}
+    }
+   ],
+   "at": [2310, 0],
+   "theme": "light"
+  },
+  {
+   "id": "n1oa",
+   "name": "03 · Recovery",
+   "style": {
+    "layout": "column",
+    "width": 1982,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n1ob",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n1oc",
+       "name": "MAC FIRST RUN   /   03    ·    R",
+       "text": "MAC FIRST RUN   /   03    ·    RECOVERY",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "n1od",
+       "name": "Keep the workspace accessible",
+       "text": "Keep the workspace accessible",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n1oe",
+       "name": "A failed check doesn’t mean the ",
+       "text": "A failed check doesn’t mean the server has no credentials. Keep Not Now available while checking and distinguish a lost connection from an expired login.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1902}
+    },
+    {
+     "id": "n1of",
+     "name": "States",
+     "children": [
+      {
+       "id": "n1og",
+       "name": "Checking  /  slow response",
+       "children": [
+        {
+         "id": "n1oh",
+         "name": "Checking  /  slow response",
+         "text": "Checking  /  slow response",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1oi",
+         "name": "Local setup",
+         "children": [
+          {"id": "n1oj", "name": "FirstRunHeading", "component": "FirstRunHeading", "props": {}},
+          {
+           "id": "n1ok",
+           "name": "Skeleton",
+           "children": [],
+           "style": {
+            "layout": "row",
+            "align": "center",
+            "width": 246,
+            "height": 13,
+            "fill": "$color-text/8",
+            "radius": 12
+           }
+          },
+          {
+           "id": "n1ol",
+           "name": "Providers",
+           "children": [
+            {
+             "id": "n1om",
+             "name": "Placeholder",
+             "children": [
+              {
+               "id": "n1pk",
+               "name": "Description",
+               "children": [
+                {
+                 "id": "n1po",
+                 "name": "Skeleton",
+                 "children": [],
+                 "style": {
+                  "layout": "row",
+                  "align": "center",
+                  "width": 108,
+                  "height": 12,
+                  "fill": "$color-text/8",
+                  "radius": 12
+                 }
+                },
+                {
+                 "id": "n1pp",
+                 "name": "Skeleton",
+                 "children": [],
+                 "style": {
+                  "layout": "row",
+                  "align": "center",
+                  "width": 64,
+                  "height": 10,
+                  "fill": "$color-text/8",
+                  "radius": 12
+                 }
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 6}
+              },
+              {
+               "id": "n1pq",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n1pr",
+               "name": "Skeleton",
+               "children": [],
+               "style": {
+                "layout": "row",
+                "align": "center",
+                "width": 62,
+                "height": 30,
+                "fill": "$color-text/8",
+                "radius": 12
+               }
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [0, 14], "height": 50.5}
+            },
+            {
+             "id": "n1ps",
+             "name": "Placeholder",
+             "children": [
+              {
+               "id": "n1pt",
+               "name": "Description",
+               "children": [
+                {
+                 "id": "n1qg",
+                 "name": "Skeleton",
+                 "children": [],
+                 "style": {
+                  "layout": "row",
+                  "align": "center",
+                  "width": 80,
+                  "height": 12,
+                  "fill": "$color-text/8",
+                  "radius": 12
+                 }
+                },
+                {
+                 "id": "n1qh",
+                 "name": "Skeleton",
+                 "children": [],
+                 "style": {
+                  "layout": "row",
+                  "align": "center",
+                  "width": 64,
+                  "height": 10,
+                  "fill": "$color-text/8",
+                  "radius": 12
+                 }
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 6}
+              },
+              {
+               "id": "n1qi",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n1qr",
+               "name": "Skeleton",
+               "children": [],
+               "style": {
+                "layout": "row",
+                "align": "center",
+                "width": 62,
+                "height": 30,
+                "fill": "$color-text/8",
+                "radius": 12
+               }
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [0, 14], "height": 50.5}
+            },
+            {
+             "id": "n1qv",
+             "name": "Placeholder",
+             "children": [
+              {
+               "id": "n1qw",
+               "name": "Description",
+               "children": [
+                {
+                 "id": "n1qx",
+                 "name": "Skeleton",
+                 "children": [],
+                 "style": {
+                  "layout": "row",
+                  "align": "center",
+                  "width": 54,
+                  "height": 12,
+                  "fill": "$color-text/8",
+                  "radius": 12
+                 }
+                },
+                {
+                 "id": "n1qy",
+                 "name": "Skeleton",
+                 "children": [],
+                 "style": {
+                  "layout": "row",
+                  "align": "center",
+                  "width": 64,
+                  "height": 10,
+                  "fill": "$color-text/8",
+                  "radius": 12
+                 }
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 6}
+              },
+              {
+               "id": "n1qz",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n1r0",
+               "name": "Skeleton",
+               "children": [],
+               "style": {
+                "layout": "row",
+                "align": "center",
+                "width": 62,
+                "height": 30,
+                "fill": "$color-text/8",
+                "radius": 12
+               }
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [0, 14], "height": 50.5}
+            },
+            {
+             "id": "n1ry",
+             "name": "Placeholder",
+             "children": [
+              {
+               "id": "n1s2",
+               "name": "Description",
+               "children": [
+                {
+                 "id": "n1s3",
+                 "name": "Skeleton",
+                 "children": [],
+                 "style": {
+                  "layout": "row",
+                  "align": "center",
+                  "width": 112,
+                  "height": 12,
+                  "fill": "$color-text/8",
+                  "radius": 12
+                 }
+                },
+                {
+                 "id": "n1s4",
+                 "name": "Skeleton",
+                 "children": [],
+                 "style": {
+                  "layout": "row",
+                  "align": "center",
+                  "width": 64,
+                  "height": 10,
+                  "fill": "$color-text/8",
+                  "radius": 12
+                 }
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 6}
+              },
+              {
+               "id": "n1s5",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n1s6",
+               "name": "Skeleton",
+               "children": [],
+               "style": {
+                "layout": "row",
+                "align": "center",
+                "width": 62,
+                "height": 30,
+                "fill": "$color-text/8",
+                "radius": 12
+               }
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [0, 14], "height": 50.5}
+            },
+            {
+             "id": "n1s7",
+             "name": "Placeholder",
+             "children": [
+              {
+               "id": "n1sh",
+               "name": "Description",
+               "children": [
+                {
+                 "id": "n1si",
+                 "name": "Skeleton",
+                 "children": [],
+                 "style": {
+                  "layout": "row",
+                  "align": "center",
+                  "width": 102,
+                  "height": 12,
+                  "fill": "$color-text/8",
+                  "radius": 12
+                 }
+                },
+                {
+                 "id": "n1sj",
+                 "name": "Skeleton",
+                 "children": [],
+                 "style": {
+                  "layout": "row",
+                  "align": "center",
+                  "width": 64,
+                  "height": 10,
+                  "fill": "$color-text/8",
+                  "radius": 12
+                 }
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 6}
+              },
+              {
+               "id": "n1sk",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n1sl",
+               "name": "Skeleton",
+               "children": [],
+               "style": {
+                "layout": "row",
+                "align": "center",
+                "width": 62,
+                "height": 30,
+                "fill": "$color-text/8",
+                "radius": 12
+               }
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [0, 14], "height": 50.5}
+            },
+            {
+             "id": "n1sq",
+             "name": "Placeholder",
+             "children": [
+              {
+               "id": "n1ss",
+               "name": "Description",
+               "children": [
+                {
+                 "id": "n1st",
+                 "name": "Skeleton",
+                 "children": [],
+                 "style": {
+                  "layout": "row",
+                  "align": "center",
+                  "width": 110,
+                  "height": 12,
+                  "fill": "$color-text/8",
+                  "radius": 12
+                 }
+                },
+                {
+                 "id": "n1su",
+                 "name": "Skeleton",
+                 "children": [],
+                 "style": {
+                  "layout": "row",
+                  "align": "center",
+                  "width": 64,
+                  "height": 10,
+                  "fill": "$color-text/8",
+                  "radius": 12
+                 }
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 6}
+              },
+              {
+               "id": "n1sv",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n1sw",
+               "name": "Skeleton",
+               "children": [],
+               "style": {
+                "layout": "row",
+                "align": "center",
+                "width": 62,
+                "height": 30,
+                "fill": "$color-text/8",
+                "radius": 12
+               }
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [0, 14], "height": 50.5}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "fill": "$color-text/4", "radius": 12}
+          },
+          {
+           "id": "n1sx",
+           "name": "Actions",
+           "children": [
+            {
+             "id": "n1sy",
+             "name": "Space",
+             "children": [],
+             "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+            },
+            {
+             "id": "n1sz",
+             "name": "Not Now",
+             "component": "MacButton",
+             "props": {"label": "Not Now", "variant": "default", "size": "regular"}
+            }
+           ],
+           "style": {"layout": "row", "align": "center", "gap": 8}
+          }
+         ],
+         "style": {
+          "layout": "column",
+          "align": "stretch",
+          "fill": "$color-surface",
+          "padding": 24,
+          "gap": 18,
+          "radius": 16,
+          "width": "full"
+         }
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 508, "gap": 12}
+      },
+      {
+       "id": "n1tt",
+       "name": "Provider list  /  unavailable or empty",
+       "children": [
+        {
+         "id": "n1tx",
+         "name": "Provider list  /  unavailable or",
+         "text": "Provider list  /  unavailable or empty",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1ty",
+         "name": "Retry",
+         "children": [
+          {
+           "id": "n1tz",
+           "name": "Local setup",
+           "children": [
+            {"id": "n1u0", "name": "FirstRunHeading", "component": "FirstRunHeading", "props": {}},
+            {
+             "id": "n1u1",
+             "name": "Failure",
+             "children": [
+              {
+               "id": "n1u2",
+               "name": "warning-circle",
+               "icon": "warning-circle",
+               "style": {"size": 16, "color": "$color-danger-text"}
+              },
+              {
+               "id": "n1v5",
+               "name": "Couldn’t reach the server on thi",
+               "text": "Couldn’t reach the server on this Mac.",
+               "style": {
+                "size": 13,
+                "color": "$color-danger-text",
+                "weight": 400,
+                "wrap": true,
+                "grow": 1,
+                "shrink": 1
+               }
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 8}
+            },
+            {
+             "id": "n1v6",
+             "name": "Actions",
+             "children": [
+              {
+               "id": "n1v7",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n1v8",
+               "name": "Not Now",
+               "component": "MacButton",
+               "props": {"label": "Not Now", "variant": "default", "size": "regular"}
+              },
+              {
+               "id": "n1v9",
+               "name": "Retry",
+               "component": "MacButton",
+               "props": {"label": "Retry", "variant": "primary", "size": "regular"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 8}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "padding": 24,
+            "gap": 18,
+            "radius": 16,
+            "width": "full"
+           }
+          },
+          {
+           "id": "n1va",
+           "name": "Local setup",
+           "children": [
+            {"id": "n1vb", "name": "FirstRunHeading", "component": "FirstRunHeading", "props": {}},
+            {
+             "id": "n1vc",
+             "name": "Failure",
+             "children": [
+              {
+               "id": "n1vd",
+               "name": "warning-circle",
+               "icon": "warning-circle",
+               "style": {"size": 16, "color": "$color-danger-text"}
+              },
+              {
+               "id": "n1ve",
+               "name": "This server offers no sign-in me",
+               "text": "This server offers no sign-in methods.",
+               "style": {
+                "size": 13,
+                "color": "$color-danger-text",
+                "weight": 400,
+                "wrap": true,
+                "grow": 1,
+                "shrink": 1
+               }
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 8}
+            },
+            {
+             "id": "n1vf",
+             "name": "Actions",
+             "children": [
+              {
+               "id": "n1vg",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n1vh",
+               "name": "Not Now",
+               "component": "MacButton",
+               "props": {"label": "Not Now", "variant": "default", "size": "regular"}
+              },
+              {
+               "id": "n1vi",
+               "name": "Retry",
+               "component": "MacButton",
+               "props": {"label": "Retry", "variant": "primary", "size": "regular"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 8}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "padding": 24,
+            "gap": 18,
+            "radius": 16,
+            "width": "full"
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 20}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 508, "gap": 12}
+      },
+      {
+       "id": "n1vj",
+       "name": "Sign-in  /  expired device code",
+       "children": [
+        {
+         "id": "n1vk",
+         "name": "Sign-in  /  expired device code",
+         "text": "Sign-in  /  expired device code",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1vl",
+         "name": "Expired",
+         "children": [
+          {"id": "n1vm", "name": "OpenAI Codex", "component": "FirstRunHeading", "props": {"title": "OpenAI Codex"}},
+          {
+           "id": "n1vn",
+           "name": "Failure",
+           "children": [
+            {
+             "id": "n1vo",
+             "name": "warning-circle",
+             "icon": "warning-circle",
+             "style": {"size": 16, "color": "$color-danger-text"}
+            },
+            {
+             "id": "n1vp",
+             "name": "This device code expired.",
+             "text": "This device code expired.",
+             "style": {"size": 13, "color": "$color-danger-text", "weight": 400, "wrap": true, "grow": 1, "shrink": 1}
+            }
+           ],
+           "style": {"layout": "row", "align": "center", "gap": 8}
+          },
+          {
+           "id": "n1vq",
+           "name": "Actions",
+           "children": [
+            {
+             "id": "n1vr",
+             "name": "Space",
+             "children": [],
+             "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+            },
+            {
+             "id": "n1vs",
+             "name": "Cancel",
+             "component": "MacButton",
+             "props": {"label": "Cancel", "variant": "default", "size": "regular"}
+            },
+            {
+             "id": "n1vt",
+             "name": "Try Again",
+             "component": "MacButton",
+             "props": {"label": "Try Again", "variant": "primary", "size": "regular"}
+            }
+           ],
+           "style": {"layout": "row", "align": "center", "gap": 8}
+          }
+         ],
+         "style": {
+          "layout": "column",
+          "align": "stretch",
+          "padding": 24,
+          "gap": 18,
+          "fill": "$color-surface",
+          "radius": 16
+         }
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 508, "gap": 12}
+      },
+      {
+       "id": "n1vu",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n1vv",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1vw",
+         "name": "Check",
+         "children": [
+          {
+           "id": "n1vx",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1vy",
+           "name": "Check",
+           "text": "Check",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1vz",
+           "name": "Show placeholders only on a slow",
+           "text": "Show placeholders only on a slow first load. Retry the local check, never a remote server.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1w0",
+         "name": "Try Again",
+         "children": [
+          {
+           "id": "n1w1",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1w2",
+           "name": "Try Again",
+           "text": "Try Again",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1w3",
+           "name": "Discard expired codes. Restart t",
+           "text": "Discard expired codes. Restart the selected method with a new attempt.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1w4",
+         "name": "Offline",
+         "children": [
+          {
+           "id": "n1w5",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1w6",
+           "name": "Offline",
+           "text": "Offline",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1w7",
+           "name": "If the server disconnects mid-lo",
+           "text": "If the server disconnects mid-login, stop waiting and clear sensitive fields. Offer Retry or Not Now.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 34}
+    }
+   ],
+   "at": [4620, 0],
+   "theme": "light"
+  },
+  {
+   "id": "n1w8",
+   "name": "04 · Workspace",
+   "style": {
+    "layout": "column",
+    "width": 1888,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n1w9",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n1wa",
+       "name": "MAC FIRST RUN   /   04    ·    W",
+       "text": "MAC FIRST RUN   /   04    ·    WORKSPACE",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "n1wb",
+       "name": "Start from the launcher",
+       "text": "Start from the launcher",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n1wc",
+       "name": "Sign-in and Not Now both open th",
+       "text": "Sign-in and Not Now both open the normal workspace. Only New session opens the creation form. The selected server supplies its models.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1808}
+    },
+    {
+     "id": "n1wd",
+     "name": "States",
+     "children": [
+      {
+       "id": "n1we",
+       "name": "This Mac  /  first launcher",
+       "children": [
+        {
+         "id": "n1wf",
+         "name": "This Mac  /  first launcher",
+         "text": "This Mac  /  first launcher",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1wg",
+         "children": [
+          {
+           "id": "n1wh",
+           "children": [
+            {
+             "id": "n1wi",
+             "name": "Sidebar",
+             "children": [
+              {
+               "id": "n1wj",
+               "component": "ChromeButton",
+               "name": "Toggle",
+               "props": {"glyph": "sidebar-simple"},
+               "style": {"pin": {"left": 90, "top": 8}}
+              },
+              {
+               "id": "n1wk",
+               "name": "ChromeButton",
+               "component": "ChromeButton",
+               "props": {"glyph": "plus"},
+               "style": {"pin": {"top": 8, "right": 12}}
+              },
+              {
+               "id": "n1wl",
+               "component": "SidebarRow",
+               "name": "Launcher",
+               "props": {"label": "New session", "state": "selected"}
+              },
+              {
+               "id": "n1wm",
+               "component": "PlacementToggle",
+               "name": "Placement",
+               "style": {"pin": {"bottom": 13, "right": 12}}
+              }
+             ],
+             "style": {"align": "stretch", "gap": 1, "layout": "column", "padding": [60, 8, 8, 8], "width": 264}
+            },
+            {
+             "id": "n1wn",
+             "children": [
+              {
+               "id": "n1wo",
+               "children": [
+                {
+                 "id": "n1wp",
+                 "children": [
+                  {
+                   "id": "n1wq",
+                   "name": "Title",
+                   "style": {
+                    "color": "$color-text",
+                    "font": "$font-body",
+                    "size": "$text-lg",
+                    "truncate": "end",
+                    "weight": 700
+                   },
+                   "text": "New session"
+                  }
+                 ],
+                 "fills": "leading",
+                 "name": "Session",
+                 "style": {"gap": 2, "layout": "column"}
+                }
+               ],
+               "component": "MacToolbar",
+               "name": "Toolbar",
+               "props": {"lights": "no", "subtitled": "no", "titled": "no"}
+              },
+              {
+               "id": "n1wr",
+               "children": [
+                {
+                 "id": "n1ws",
+                 "children": [
+                  {
+                   "id": "n1wt",
+                   "children": [
+                    {
+                     "id": "n1wu",
+                     "children": [
+                      {"id": "n1wv", "component": "MacPopUp", "name": "Server", "props": {"value": "This Mac"}},
+                      {
+                       "id": "n1ww",
+                       "component": "MacButton",
+                       "name": "New session",
+                       "props": {"glyph": "plus", "label": "New session", "lead": "glyph", "variant": "primary"}
+                      }
+                     ],
+                     "name": "Actions",
+                     "style": {"align": "center", "gap": 8, "layout": "row"}
+                    },
+                    {
+                     "id": "n1wx",
+                     "name": "No sessions yet",
+                     "text": "No sessions yet",
+                     "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
+                    }
+                   ],
+                   "name": "Launcher",
+                   "style": {"align": "stretch", "gap": 20, "layout": "column", "width": 462}
+                  }
+                 ],
+                 "name": "Launcher sheet",
+                 "style": {
+                  "align": "start",
+                  "border": {"color": "$color-border", "width": 1},
+                  "clip": true,
+                  "continuous": true,
+                  "fill": "$color-surface",
+                  "grow": 1,
+                  "justify": "center",
+                  "layout": "row",
+                  "padding": [100, 0, 0, 0],
+                  "radius": "$radius-lg"
+                 }
+                }
+               ],
+               "name": "Tiles",
+               "style": {"align": "stretch", "gap": 8, "grow": 1, "layout": "row", "padding": [0, 8, 8, 0]}
+              }
+             ],
+             "name": "Main",
+             "style": {"align": "stretch", "grow": 1, "layout": "column", "shrink": 1}
+            }
+           ],
+           "name": "Body",
+           "style": {"align": "stretch", "grow": 1, "layout": "row", "width": "full"}
+          }
+         ],
+         "component": "MacWindow",
+         "name": "Window",
+         "style": {"fill": "$mac-window", "height": 572, "width": "full"}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 920, "gap": 12}
+      },
+      {
+       "id": "n1wy",
+       "name": "After Not Now  /  New session without models",
+       "children": [
+        {
+         "id": "n1wz",
+         "name": "After Not Now  /  New session wi",
+         "text": "After Not Now  /  New session without models",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1x0",
+         "children": [
+          {
+           "id": "n1x1",
+           "children": [
+            {
+             "id": "n1x2",
+             "name": "Label",
+             "style": {"color": "$color-text-muted", "size": "$text-xs"},
+             "text": "Server"
+            },
+            {"id": "n1x3", "component": "MacPopUp", "name": "Server", "props": {"value": "This Mac"}}
+           ],
+           "name": "Server field",
+           "style": {"align": "start", "gap": 6, "layout": "column"}
+          },
+          {
+           "id": "n1x4",
+           "children": [
+            {
+             "id": "n1x5",
+             "name": "Label",
+             "style": {"color": "$color-text-muted", "size": "$text-xs"},
+             "text": "Folder"
+            },
+            {
+             "id": "n1x6",
+             "children": [
+              {"id": "n1x7", "icon": "folder-simple", "name": "G", "style": {"color": "$color-text-muted", "size": 14}},
+              {
+               "id": "n1x8",
+               "name": "Path",
+               "style": {
+                "color": "$color-text",
+                "font": "$font-mono",
+                "grow": 1,
+                "size": "$text-xs",
+                "truncate": "start"
+               },
+               "text": "~/Developer/kit"
+              },
+              {"id": "n1x9", "name": "Divider", "style": {"fill": "$color-border", "height": 16, "width": 1}},
+              {
+               "id": "n1xa",
+               "name": "Choose",
+               "style": {"color": "$color-text", "size": "$text-xs", "weight": 500},
+               "text": "Choose…"
+              }
+             ],
+             "name": "Folder box",
+             "style": {
+              "align": "center",
+              "border": {"color": "$color-border", "width": 1},
+              "continuous": true,
+              "fill": "$mac-cell",
+              "gap": 8,
+              "height": 36,
+              "layout": "row",
+              "padding": [0, 10],
+              "radius": "$radius-md"
+             }
+            }
+           ],
+           "name": "Folder field",
+           "style": {"align": "stretch", "gap": 6, "layout": "column"}
+          },
+          {
+           "id": "n1xb",
+           "children": [
+            {
+             "id": "n1xc",
+             "name": "Label",
+             "style": {"color": "$color-text-muted", "size": "$text-xs"},
+             "text": "Name"
+            },
+            {
+             "id": "n1xd",
+             "component": "MacField",
+             "name": "Name",
+             "parts": {"Text": {"grow": 0}},
+             "props": {"state": "empty", "text": "Optional"}
+            }
+           ],
+           "name": "Name field",
+           "style": {"align": "stretch", "gap": 6, "layout": "column"}
+          },
+          {
+           "id": "n1xe",
+           "name": "No models",
+           "children": [
+            {
+             "id": "n1xf",
+             "children": [
+              {
+               "id": "n1xg",
+               "name": "Title",
+               "style": {"color": "$color-text", "size": "$text-sm", "weight": 600},
+               "text": "No models available"
+              },
+              {
+               "id": "n1xh",
+               "name": "Detail",
+               "style": {"color": "$color-text-muted", "size": "$text-xs", "width": "full", "wrap": true},
+               "text": "Sign in to a provider on this Mac to start a session."
+              }
+             ],
+             "name": "Text",
+             "style": {"gap": 2, "grow": 1, "layout": "column"}
+            },
+            {"id": "n1xi", "component": "MacButton", "name": "Reload", "props": {"label": "Reload", "size": "small"}},
+            {
+             "id": "n1xj",
+             "component": "MacButton",
+             "name": "Sign in",
+             "props": {"label": "Sign In…", "size": "small"}
+            }
+           ],
+           "style": {
+            "align": "center",
+            "continuous": true,
+            "fill": "$color-text/4",
+            "gap": 8,
+            "layout": "row",
+            "padding": [10, 12],
+            "radius": "$radius-md"
+           }
+          },
+          {
+           "id": "n1xk",
+           "children": [
+            {"id": "n1xl", "component": "MacSwitch", "name": "Switch", "props": {"on": "off", "size": "small"}},
+            {
+             "id": "n1xm",
+             "children": [
+              {
+               "id": "n1xn",
+               "name": "Label",
+               "style": {"color": "$color-text", "size": "$text-sm"},
+               "text": "Temporary session"
+              },
+              {
+               "id": "n1xo",
+               "name": "Note",
+               "style": {"color": "$color-text-muted", "size": "$text-xs", "width": "full", "wrap": true},
+               "text": "Not saved. Gone when you delete it or this Mac’s server stops."
+              }
+             ],
+             "name": "Text",
+             "style": {"gap": 2, "grow": 1, "layout": "column"}
+            }
+           ],
+           "name": "Temporary",
+           "style": {"align": "start", "gap": 10, "layout": "row", "margin": [4, 0, 0, 0]}
+          },
+          {"id": "n1xp", "component": "MacButton", "fills": "actions", "name": "Cancel", "props": {"label": "Cancel"}},
+          {
+           "id": "n1xq",
+           "component": "MacButton",
+           "fills": "actions",
+           "name": "Create",
+           "props": {"label": "Create", "variant": "primary", "state": "disabled"}
+          }
+         ],
+         "component": "MacSheet",
+         "name": "New session form",
+         "props": {"title": "New session"}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 544, "gap": 12}
+      },
+      {
+       "id": "n1xr",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n1xs",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1xt",
+         "name": "Ready",
+         "children": [
+          {
+           "id": "n1xu",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1xv",
+           "name": "Ready",
+           "text": "Ready",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1xw",
+           "name": "Use the server’s existing defaul",
+           "text": "Use the server’s existing default. If the launcher has sessions, show them as usual.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1xx",
+         "name": "No models",
+         "children": [
+          {
+           "id": "n1xy",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1xz",
+           "name": "No models",
+           "text": "No models",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1y0",
+           "name": "Keep Create off. Sign In… opens ",
+           "text": "Keep Create off. Sign In… opens Providers for the selected server. Preserve the folder and name on return.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1y1",
+         "name": "Reload",
+         "children": [
+          {
+           "id": "n1y2",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1y3",
+           "name": "Reload",
+           "text": "Reload",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1y4",
+           "name": "Refresh the model list without c",
+           "text": "Refresh the model list without creating a session. Do not show first run again on activation.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 34}
+    }
+   ],
+   "at": [6930, 0],
+   "theme": "light"
+  }
+ ]
+}

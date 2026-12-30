@@ -160,6 +160,235 @@
     }
    ],
    "style": {"layout": "row", "align": "center", "gap": 10}
+  },
+  "ProviderMethodMenu": {
+   "name": "ProviderMethodMenu",
+   "children": [
+    {
+     "name": "MacMenu",
+     "component": "MacMenu",
+     "props": {},
+     "children": [
+      {
+       "name": "Claude Pro or Max",
+       "component": "MacMenuItem",
+       "props": {"label": "Claude Pro or Max", "lead": "glyph", "glyph": "arrow-square-out", "state": "highlighted"}
+      },
+      {"name": "API Key", "component": "MacMenuItem", "props": {"label": "API Key", "lead": "glyph", "glyph": "key"}}
+     ],
+     "style": {"width": 210}
+    }
+   ],
+   "style": {"layout": "column", "align": "stretch", "width": 210}
+  },
+  "DeviceLogin": {
+   "name": "DeviceLogin",
+   "children": [
+    {
+     "name": "Enter this code on the sign-in p",
+     "text": "Enter this code on the sign-in page.",
+     "style": {
+      "size": 13,
+      "color": "$color-text-muted",
+      "weight": 400,
+      "width": "full",
+      "wrap": true,
+      "line_height": 18
+     }
+    },
+    {
+     "name": "Device code",
+     "children": [
+      {
+       "name": "DEMO-7K2P",
+       "text": "DEMO-7K2P",
+       "style": {"size": 22, "color": "$color-text", "weight": 600, "font": "$font-mono", "tracking": 0.14}
+      },
+      {"name": "Space", "children": [], "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}},
+      {
+       "name": "Copy",
+       "component": "MacButton",
+       "props": {"label": "Copy", "variant": "plain", "size": "regular", "lead": "glyph", "glyph": "copy"}
+      }
+     ],
+     "style": {"layout": "row", "align": "center", "fill": "$color-text/5", "padding": [10, 14], "radius": 10}
+    },
+    {
+     "name": "Verification",
+     "children": [
+      {
+       "name": "auth.openai.com/codex/device",
+       "text": "auth.openai.com/codex/device",
+       "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+      },
+      {"name": "Space", "children": [], "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}},
+      {
+       "name": "Open",
+       "component": "MacButton",
+       "props": {
+        "label": "Open",
+        "variant": "primary",
+        "size": "regular",
+        "lead": "glyph",
+        "glyph": "arrow-square-out"
+       }
+      }
+     ],
+     "style": {"layout": "row", "align": "center"}
+    },
+    {
+     "name": "Rule",
+     "children": [],
+     "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+    },
+    {
+     "name": "Waiting",
+     "children": [
+      {"name": "MacSpinner", "component": "MacSpinner", "props": {"size": "small"}},
+      {
+       "name": "Waiting for approval · expires i",
+       "text": "Waiting for approval · expires in 12:04",
+       "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+      }
+     ],
+     "style": {"layout": "row", "align": "center", "gap": 8}
+    },
+    {
+     "name": "Actions",
+     "children": [
+      {"name": "Space", "children": [], "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}},
+      {
+       "name": "Cancel",
+       "component": "MacButton",
+       "props": {"label": "Cancel", "variant": "default", "size": "regular"}
+      }
+     ],
+     "style": {"layout": "row", "align": "center", "gap": 8}
+    }
+   ],
+   "style": {"layout": "column", "align": "stretch", "width": "full", "gap": 16}
+  },
+  "BrowserLogin": {
+   "name": "BrowserLogin",
+   "children": [
+    {
+     "name": "Approval",
+     "children": [
+      {
+       "name": "Waiting",
+       "children": [
+        {"name": "MacSpinner", "component": "MacSpinner", "props": {"size": "small"}},
+        {
+         "name": "Waiting for browser approval…",
+         "text": "Waiting for browser approval…",
+         "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+        }
+       ],
+       "style": {"layout": "row", "align": "center", "gap": 8}
+      },
+      {"name": "Space", "children": [], "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}},
+      {
+       "name": "Reopen",
+       "component": "MacButton",
+       "props": {
+        "label": "Reopen",
+        "variant": "default",
+        "size": "regular",
+        "lead": "glyph",
+        "glyph": "arrow-square-out"
+       }
+      }
+     ],
+     "style": {"layout": "row", "align": "center"}
+    },
+    {
+     "name": "Rule",
+     "children": [],
+     "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+    },
+    {
+     "name": "Or paste the code or final browser address",
+     "children": [
+      {
+       "name": "Or paste the code or final brows",
+       "text": "Or paste the code or final browser address",
+       "style": {"size": 13, "color": "$color-text", "weight": 500}
+      },
+      {"name": "MacField", "component": "MacField", "props": {"text": "Code or address", "state": "empty"}}
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 6}
+    },
+    {
+     "name": "Actions",
+     "children": [
+      {"name": "Space", "children": [], "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}},
+      {
+       "name": "Cancel",
+       "component": "MacButton",
+       "props": {"label": "Cancel", "variant": "default", "size": "regular"}
+      },
+      {
+       "name": "Submit",
+       "component": "MacButton",
+       "props": {"label": "Submit", "variant": "primary", "size": "regular", "state": "disabled"}
+      }
+     ],
+     "style": {"layout": "row", "align": "center", "gap": 8}
+    }
+   ],
+   "style": {"layout": "column", "align": "stretch", "width": "full", "gap": 16}
+  },
+  "KeyLogin": {
+   "name": "KeyLogin",
+   "props": {"scope": "Saving this key gives all sessions on studio access to OpenAI."},
+   "children": [
+    {
+     "name": "API key",
+     "children": [
+      {"name": "API key", "text": "API key", "style": {"size": 13, "color": "$color-text", "weight": 500}},
+      {
+       "name": "MacField",
+       "component": "MacField",
+       "props": {
+        "text": "••••••••••••••••••••••••",
+        "state": "focused"
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 6}
+    },
+    {
+     "name": "Scope",
+     "text": "Saving this key gives all sessions on studio access to OpenAI.",
+     "style": {
+      "size": 13,
+      "color": "$color-text-muted",
+      "weight": 400,
+      "width": "full",
+      "wrap": true,
+      "line_height": 18
+     },
+     "slot": "scope"
+    },
+    {
+     "name": "Actions",
+     "children": [
+      {"name": "Space", "children": [], "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}},
+      {
+       "name": "Cancel",
+       "component": "MacButton",
+       "props": {"label": "Cancel", "variant": "default", "size": "regular"}
+      },
+      {
+       "name": "Save Key",
+       "component": "MacButton",
+       "props": {"label": "Save Key", "variant": "primary", "size": "regular"}
+      }
+     ],
+     "style": {"layout": "row", "align": "center", "gap": 8}
+    }
+   ],
+   "style": {"layout": "column", "align": "stretch", "width": "full", "gap": 16}
   }
  },
  "boards": [
@@ -5514,29 +5743,10 @@
             },
             {
              "id": "n1a1",
-             "name": "MacMenu",
-             "component": "MacMenu",
+             "name": "ProviderMethodMenu",
+             "component": "ProviderMethodMenu",
              "props": {},
-             "children": [
-              {
-               "id": "n1a2",
-               "name": "Claude Pro or Max",
-               "component": "MacMenuItem",
-               "props": {
-                "label": "Claude Pro or Max",
-                "lead": "glyph",
-                "glyph": "arrow-square-out",
-                "state": "highlighted"
-               }
-              },
-              {
-               "id": "n1a3",
-               "name": "API Key",
-               "component": "MacMenuItem",
-               "props": {"label": "API Key", "lead": "glyph", "glyph": "key"}
-              }
-             ],
-             "style": {"width": 210, "pin": {"right": 40, "top": 210}}
+             "style": {"pin": {"right": 40, "top": 210}}
             }
            ],
            "style": {"layout": "row", "align": "stretch", "fill": "$mac-window", "width": "full", "height": "full"}
@@ -5757,23 +5967,23 @@
          "name": "OpenAI Codex",
          "children": [
           {
-           "id": "n1b8",
+           "id": "n1a2",
            "name": "Header",
            "children": [
             {
-             "id": "n1b9",
+             "id": "n1a3",
              "name": "OpenAI Codex",
              "text": "OpenAI Codex",
              "style": {"size": 17, "color": "$color-text", "weight": 600}
             },
             {
-             "id": "n1ba",
+             "id": "n1a4",
              "name": "Space",
              "children": [],
              "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
             },
             {
-             "id": "n1bb",
+             "id": "n1a5",
              "name": "SettingsTarget",
              "component": "SettingsTarget",
              "props": {"server": "studio", "state": "disabled"}
@@ -5781,114 +5991,7 @@
            ],
            "style": {"layout": "row", "align": "center"}
           },
-          {
-           "id": "n1bc",
-           "name": "Enter this code on the sign-in p",
-           "text": "Enter this code on the sign-in page.",
-           "style": {
-            "size": 13,
-            "color": "$color-text-muted",
-            "weight": 400,
-            "width": "full",
-            "wrap": true,
-            "line_height": 18
-           }
-          },
-          {
-           "id": "n1bd",
-           "name": "Device code",
-           "children": [
-            {
-             "id": "n1be",
-             "name": "DEMO-7K2P",
-             "text": "DEMO-7K2P",
-             "style": {"size": 22, "color": "$color-text", "weight": 600, "font": "$font-mono", "tracking": 0.14}
-            },
-            {
-             "id": "n1bf",
-             "name": "Space",
-             "children": [],
-             "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-            },
-            {
-             "id": "n1bg",
-             "name": "Copy",
-             "component": "MacButton",
-             "props": {"label": "Copy", "variant": "plain", "size": "regular", "lead": "glyph", "glyph": "copy"}
-            }
-           ],
-           "style": {"layout": "row", "align": "center", "fill": "$color-text/5", "padding": [10, 14], "radius": 10}
-          },
-          {
-           "id": "n1bh",
-           "name": "Verification",
-           "children": [
-            {
-             "id": "n1bi",
-             "name": "auth.openai.com/codex/device",
-             "text": "auth.openai.com/codex/device",
-             "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
-            },
-            {
-             "id": "n1bj",
-             "name": "Space",
-             "children": [],
-             "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-            },
-            {
-             "id": "n1bk",
-             "name": "Open",
-             "component": "MacButton",
-             "props": {
-              "label": "Open",
-              "variant": "primary",
-              "size": "regular",
-              "lead": "glyph",
-              "glyph": "arrow-square-out"
-             }
-            }
-           ],
-           "style": {"layout": "row", "align": "center"}
-          },
-          {
-           "id": "n1bl",
-           "name": "Rule",
-           "children": [],
-           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
-          },
-          {
-           "id": "n1bm",
-           "name": "Waiting",
-           "children": [
-            {"id": "n1bn", "name": "MacSpinner", "component": "MacSpinner", "props": {"size": "small"}},
-            {
-             "id": "n1bo",
-             "name": "Waiting for approval · expires i",
-             "text": "Waiting for approval · expires in 12:04",
-             "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
-            }
-           ],
-           "style": {"layout": "row", "align": "center", "gap": 8}
-          },
-          {
-           "id": "n1bp",
-           "name": "Actions",
-           "children": [
-            {
-             "id": "n1bq",
-             "name": "Space",
-             "children": [],
-             "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-            },
-            {
-             "id": "n1br",
-             "name": "Cancel",
-             "component": "MacButton",
-             "props": {"label": "Cancel", "variant": "default", "size": "regular"}
-            }
-           ],
-           "style": {"layout": "row", "align": "center", "gap": 8}
-          }
+          {"id": "n1a6", "name": "DeviceLogin", "component": "DeviceLogin", "props": {}}
          ],
          "style": {
           "layout": "column",
@@ -5919,23 +6022,23 @@
          "name": "Claude Pro or Max",
          "children": [
           {
-           "id": "n1bv",
+           "id": "n1a7",
            "name": "Header",
            "children": [
             {
-             "id": "n1bw",
+             "id": "n1a8",
              "name": "Claude Pro or Max",
              "text": "Claude Pro or Max",
              "style": {"size": 17, "color": "$color-text", "weight": 600}
             },
             {
-             "id": "n1bx",
+             "id": "n1a9",
              "name": "Space",
              "children": [],
              "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
             },
             {
-             "id": "n1by",
+             "id": "n1aa",
              "name": "SettingsTarget",
              "component": "SettingsTarget",
              "props": {"server": "studio", "state": "disabled"}
@@ -5943,95 +6046,7 @@
            ],
            "style": {"layout": "row", "align": "center"}
           },
-          {
-           "id": "n1bz",
-           "name": "Approval",
-           "children": [
-            {
-             "id": "n1c0",
-             "name": "Waiting",
-             "children": [
-              {"id": "n1c1", "name": "MacSpinner", "component": "MacSpinner", "props": {"size": "small"}},
-              {
-               "id": "n1c2",
-               "name": "Waiting for browser approval…",
-               "text": "Waiting for browser approval…",
-               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
-              }
-             ],
-             "style": {"layout": "row", "align": "center", "gap": 8}
-            },
-            {
-             "id": "n1c3",
-             "name": "Space",
-             "children": [],
-             "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-            },
-            {
-             "id": "n1c4",
-             "name": "Reopen",
-             "component": "MacButton",
-             "props": {
-              "label": "Reopen",
-              "variant": "default",
-              "size": "regular",
-              "lead": "glyph",
-              "glyph": "arrow-square-out"
-             }
-            }
-           ],
-           "style": {"layout": "row", "align": "center"}
-          },
-          {
-           "id": "n1c5",
-           "name": "Rule",
-           "children": [],
-           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
-          },
-          {
-           "id": "n1c6",
-           "name": "Or paste the code or final browser address",
-           "children": [
-            {
-             "id": "n1c7",
-             "name": "Or paste the code or final brows",
-             "text": "Or paste the code or final browser address",
-             "style": {"size": 13, "color": "$color-text", "weight": 500}
-            },
-            {
-             "id": "n1c8",
-             "name": "MacField",
-             "component": "MacField",
-             "props": {"text": "Code or address", "state": "empty"}
-            }
-           ],
-           "style": {"layout": "column", "align": "stretch", "gap": 6}
-          },
-          {
-           "id": "n1c9",
-           "name": "Actions",
-           "children": [
-            {
-             "id": "n1ca",
-             "name": "Space",
-             "children": [],
-             "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-            },
-            {
-             "id": "n1cb",
-             "name": "Cancel",
-             "component": "MacButton",
-             "props": {"label": "Cancel", "variant": "default", "size": "regular"}
-            },
-            {
-             "id": "n1cc",
-             "name": "Submit",
-             "component": "MacButton",
-             "props": {"label": "Submit", "variant": "primary", "size": "regular", "state": "disabled"}
-            }
-           ],
-           "style": {"layout": "row", "align": "center", "gap": 8}
-          }
+          {"id": "n1ab", "name": "BrowserLogin", "component": "BrowserLogin", "props": {}}
          ],
          "style": {
           "layout": "column",
@@ -6062,23 +6077,23 @@
          "name": "OpenAI",
          "children": [
           {
-           "id": "n1cg",
+           "id": "n1ac",
            "name": "Header",
            "children": [
             {
-             "id": "n1ch",
+             "id": "n1ad",
              "name": "OpenAI",
              "text": "OpenAI",
              "style": {"size": 17, "color": "$color-text", "weight": 600}
             },
             {
-             "id": "n1ci",
+             "id": "n1ae",
              "name": "Space",
              "children": [],
              "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
             },
             {
-             "id": "n1cj",
+             "id": "n1af",
              "name": "SettingsTarget",
              "component": "SettingsTarget",
              "props": {"server": "studio", "state": "disabled"}
@@ -6086,66 +6101,7 @@
            ],
            "style": {"layout": "row", "align": "center"}
           },
-          {
-           "id": "n1ck",
-           "name": "API key",
-           "children": [
-            {
-             "id": "n1cl",
-             "name": "API key",
-             "text": "API key",
-             "style": {"size": 13, "color": "$color-text", "weight": 500}
-            },
-            {
-             "id": "n1cm",
-             "name": "MacField",
-             "component": "MacField",
-             "props": {
-              "text": "••••••••••••••••••••••••",
-              "state": "focused"
-             }
-            }
-           ],
-           "style": {"layout": "column", "align": "stretch", "gap": 6}
-          },
-          {
-           "id": "n1cn",
-           "name": "Saving this key gives all sessio",
-           "text": "Saving this key gives all sessions on studio access to OpenAI.",
-           "style": {
-            "size": 13,
-            "color": "$color-text-muted",
-            "weight": 400,
-            "width": "full",
-            "wrap": true,
-            "line_height": 18
-           }
-          },
-          {
-           "id": "n1co",
-           "name": "Actions",
-           "children": [
-            {
-             "id": "n1cp",
-             "name": "Space",
-             "children": [],
-             "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-            },
-            {
-             "id": "n1cq",
-             "name": "Cancel",
-             "component": "MacButton",
-             "props": {"label": "Cancel", "variant": "default", "size": "regular"}
-            },
-            {
-             "id": "n1cr",
-             "name": "Save Key",
-             "component": "MacButton",
-             "props": {"label": "Save Key", "variant": "primary", "size": "regular"}
-            }
-           ],
-           "style": {"layout": "row", "align": "center", "gap": 8}
-          }
+          {"id": "n1ag", "name": "KeyLogin", "component": "KeyLogin", "props": {}}
          ],
          "style": {
           "layout": "column",

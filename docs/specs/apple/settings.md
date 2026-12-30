@@ -214,7 +214,7 @@ anything to a fallback.
 ## Mac sign-in (09)
 
 Use the same [provider login](../../features/provider-login.md) steps as
-first run. Keep the server visible. Focus the first action or input and
+[first run](first-run.md#sign-in-02). Keep the server visible. Focus the first action or input and
 return focus to the initiating provider when the list returns.
 
 - **Device code:** Show the selectable code, **Copy**, verification address

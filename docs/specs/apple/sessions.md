@@ -64,6 +64,7 @@ A session has one status at a time, and both apps mark it the same way:
   sidebar row, "New session", sits at the top of its server's group (at
   the top of the list with one server), and moves to the server its menu
   picks.
+- With no sessions, show the [empty launcher](first-run.md#workspace-04).
 - The launcher lists one server's sessions: active ones first (working or
   waiting, with their status in words), then recent ones with their age. A
   temporary session says so after its title. A server menu beside **New
