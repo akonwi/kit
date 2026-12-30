@@ -5724,8 +5724,8 @@
       },
       {
        "id": "n1b3",
-       "name": "These steps replace the provider",
-       "text": "These steps replace the provider list in Settings. Cancel returns to the list and stops a pending login on the original server.",
+       "name": "After sign-in, return directly t",
+       "text": "After sign-in, return directly to Providers and refresh the list and models. Leave the server’s default model unchanged.",
        "style": {
         "size": 15,
         "color": "$color-text-muted",
@@ -6314,7 +6314,7 @@
    "name": "10 · Mac recovery",
    "style": {
     "layout": "column",
-    "width": 1904,
+    "width": 1388,
     "gap": 30,
     "padding": [40, 40, 48, 40],
     "fill": "$color-surface-raised"
@@ -6338,8 +6338,8 @@
       },
       {
        "id": "n1de",
-       "name": "A failed login, a missing connec",
-       "text": "A failed login, a missing connection and a failed settings save need different actions. Keep errors where the person can act on them.",
+       "name": "Keep the failure beside the affe",
+       "text": "Keep the failure beside the affected control. Retry on the same server.",
        "style": {
         "size": 15,
         "color": "$color-text-muted",
@@ -6350,11 +6350,12 @@
        }
       }
      ],
-     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1824}
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1308}
     },
     {
      "id": "n1df",
      "name": "States",
+     "style": {"layout": "row", "align": "start", "gap": 34},
      "children": [
       {
        "id": "n1dg",
@@ -6513,244 +6514,6 @@
                "name": "Retry",
                "component": "MacButton",
                "props": {"label": "Retry", "variant": "default", "size": "small"}
-              }
-             ],
-             "style": {"layout": "row", "align": "center", "gap": 8}
-            }
-           ],
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "gap": 16,
-            "padding": 24,
-            "fill": "$color-surface",
-            "radius": 16,
-            "continuous": true,
-            "width": "full"
-           }
-          }
-         ],
-         "style": {"layout": "column", "align": "stretch", "gap": 16}
-        }
-       ],
-       "style": {"layout": "column", "align": "stretch", "width": 482, "gap": 12}
-      },
-      {
-       "id": "n1e3",
-       "name": "Connected  /  choose a default and retry a failed save",
-       "children": [
-        {
-         "id": "n1e4",
-         "name": "Connected  /  choose a default a",
-         "text": "Connected  /  choose a default and retry a failed save",
-         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
-        },
-        {
-         "id": "n1e5",
-         "name": "Default",
-         "children": [
-          {
-           "id": "n1e6",
-           "name": "OpenAI connected",
-           "children": [
-            {
-             "id": "n1e7",
-             "name": "Header",
-             "children": [
-              {
-               "id": "n1e8",
-               "name": "OpenAI connected",
-               "text": "OpenAI connected",
-               "style": {"size": 17, "color": "$color-text", "weight": 600}
-              },
-              {
-               "id": "n1e9",
-               "name": "Space",
-               "children": [],
-               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-              },
-              {
-               "id": "n1ea",
-               "name": "SettingsTarget",
-               "component": "SettingsTarget",
-               "props": {"server": "studio", "state": "disabled"}
-              }
-             ],
-             "style": {"layout": "row", "align": "center"}
-            },
-            {
-             "id": "n1eb",
-             "name": "MacSection",
-             "component": "MacSection",
-             "props": {"header": "", "headed": "no"},
-             "children": [
-              {
-               "id": "n1ec",
-               "name": "Default model",
-               "component": "MacFormRow",
-               "props": {
-                "label": "Default model",
-                "detail": "For new sessions on studio.",
-                "lines": "two",
-                "edge": "last"
-               },
-               "children": [
-                {
-                 "id": "n1ed",
-                 "name": "MacPopUp",
-                 "component": "MacPopUp",
-                 "props": {"value": "GPT-6 Luna · OpenAI"},
-                 "style": {"width": 190},
-                 "fills": "trailing"
-                }
-               ],
-               "style": {"padding": [9, 14]}
-              }
-             ]
-            },
-            {
-             "id": "n1ee",
-             "name": "Actions",
-             "children": [
-              {
-               "id": "n1ef",
-               "name": "Space",
-               "children": [],
-               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-              },
-              {
-               "id": "n1eg",
-               "name": "Skip",
-               "component": "MacButton",
-               "props": {"label": "Skip", "variant": "default", "size": "regular"}
-              },
-              {
-               "id": "n1eh",
-               "name": "Done",
-               "component": "MacButton",
-               "props": {"label": "Done", "variant": "primary", "size": "regular"}
-              }
-             ],
-             "style": {"layout": "row", "align": "center", "gap": 8}
-            }
-           ],
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "gap": 16,
-            "padding": 24,
-            "fill": "$color-surface",
-            "radius": 16,
-            "continuous": true,
-            "width": "full"
-           }
-          },
-          {
-           "id": "n1ei",
-           "name": "OpenAI connected",
-           "children": [
-            {
-             "id": "n1ej",
-             "name": "Header",
-             "children": [
-              {
-               "id": "n1ek",
-               "name": "OpenAI connected",
-               "text": "OpenAI connected",
-               "style": {"size": 17, "color": "$color-text", "weight": 600}
-              },
-              {
-               "id": "n1el",
-               "name": "Space",
-               "children": [],
-               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-              },
-              {
-               "id": "n1em",
-               "name": "SettingsTarget",
-               "component": "SettingsTarget",
-               "props": {"server": "studio", "state": "disabled"}
-              }
-             ],
-             "style": {"layout": "row", "align": "center"}
-            },
-            {
-             "id": "n1en",
-             "name": "MacSection",
-             "component": "MacSection",
-             "props": {"header": "", "headed": "no"},
-             "children": [
-              {
-               "id": "n1eo",
-               "name": "Default model",
-               "component": "MacFormRow",
-               "props": {
-                "label": "Default model",
-                "detail": "For new sessions on studio.",
-                "lines": "two",
-                "edge": "last"
-               },
-               "children": [
-                {
-                 "id": "n1ep",
-                 "name": "MacPopUp",
-                 "component": "MacPopUp",
-                 "props": {"value": "GPT-6 Luna · OpenAI"},
-                 "style": {"width": 190},
-                 "fills": "trailing"
-                }
-               ],
-               "style": {"padding": [9, 14]}
-              }
-             ]
-            },
-            {
-             "id": "n1eq",
-             "name": "Error",
-             "children": [
-              {
-               "id": "n1er",
-               "name": "warning-circle",
-               "icon": "warning-circle",
-               "style": {"size": 16, "color": "$color-danger-text"}
-              },
-              {
-               "id": "n1es",
-               "name": "Couldn’t save the default model.",
-               "text": "Couldn’t save the default model. The connection timed out.",
-               "style": {
-                "size": 13,
-                "color": "$color-danger-text",
-                "weight": 400,
-                "wrap": true,
-                "shrink": 1,
-                "grow": 1
-               }
-              }
-             ],
-             "style": {"layout": "row", "align": "center", "gap": 7}
-            },
-            {
-             "id": "n1et",
-             "name": "Actions",
-             "children": [
-              {
-               "id": "n1eu",
-               "name": "Space",
-               "children": [],
-               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-              },
-              {
-               "id": "n1ev",
-               "name": "Skip",
-               "component": "MacButton",
-               "props": {"label": "Skip", "variant": "default", "size": "regular"}
-              },
-              {
-               "id": "n1ew",
-               "name": "Retry Save",
-               "component": "MacButton",
-               "props": {"label": "Retry Save", "variant": "primary", "size": "regular"}
               }
              ],
              "style": {"layout": "row", "align": "center", "gap": 8}
@@ -6951,6 +6714,7 @@
       {
        "id": "n1fm",
        "name": "Behaviour",
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18},
        "children": [
         {
          "id": "n1fn",
@@ -6978,38 +6742,6 @@
            "id": "n1fr",
            "name": "Remove the code and address. Try",
            "text": "Remove the code and address. Try Again starts a new login for the same provider and method.",
-           "style": {
-            "size": 14,
-            "color": "$color-text-muted",
-            "weight": 400,
-            "width": "full",
-            "wrap": true,
-            "line_height": 19
-           }
-          }
-         ],
-         "style": {"layout": "column", "align": "stretch", "gap": 7}
-        },
-        {
-         "id": "n1fs",
-         "name": "Connected",
-         "children": [
-          {
-           "id": "n1ft",
-           "name": "Rule",
-           "children": [],
-           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
-          },
-          {
-           "id": "n1fu",
-           "name": "Connected",
-           "text": "Connected",
-           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
-          },
-          {
-           "id": "n1fv",
-           "name": "Keep a working default or sugges",
-           "text": "Keep a working default or suggest a model. Done saves a change. Skip leaves the sign-in in place.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
@@ -7086,11 +6818,9 @@
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 7}
         }
-       ],
-       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+       ]
       }
-     ],
-     "style": {"layout": "row", "align": "start", "gap": 34}
+     ]
     }
    ],
    "at": [9000, 1150],

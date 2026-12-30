@@ -229,6 +229,9 @@ return focus to the initiating provider when the list returns.
   blank input. Send once per submission to the selected server and clear
   the field. Never read back a saved key, persist drafts or include secrets
   or authorization URLs in diagnostics or errors.
+- On success return directly to Providers. Refresh provider status and the
+  model list for that server. Leave its default model unchanged. To change
+  it, use [Models](#mac-models-06).
 - **Cancel**, Escape or leaving the flow stops listening and waiting,
   clears transient input and cancels a pending login on its original
   server. Ignore stale callbacks. Closing a step doesn't undo a completed
@@ -238,12 +241,6 @@ return focus to the initiating provider when the list returns.
 
 - On expiry or login failure remove stale instructions. **Try Again**
   starts a fresh attempt for the same server, provider and method.
-- Once connected, refresh providers, models and the saved default. Keep a
-  working default; otherwise suggest a model from the connected provider
-  when available. **Done** saves a changed default. If the default couldn't
-  be read, never write a suggestion without an explicit choice. Omit the
-  picker if no models are available. **Skip** returns without writing.
-  If saving fails, **Retry Save** retries only the default, not sign-in.
 - Save one field or override at a time. Send only that change. On failure,
   show the reason beside the field and reread confirmed settings before
   another write. Keep an unsaved Add Model draft separate from saved rows.
