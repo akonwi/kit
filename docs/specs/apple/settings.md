@@ -99,10 +99,41 @@ and [ADR 0079](../../adrs/0079-update-kit-server-independently-of-kit-for-mac.md
 - Offer **System**, **Light** and **Dark**. Default to System and follow
   iOS appearance changes while the app is open. Light and Dark override
   iOS for Kit on this iPhone only. Update the whole app immediately.
-- Use the shared `SettingsPreview` beneath the mode control. Follow
+- Below the mode control, show **Light theme** and **Dark theme** with
+  their current choices. Show the server name beneath a custom theme's
+  name. Default to Kit light and Kit dark respectively.
+- Show the active theme in the shared `SettingsPreview` below the rows. Follow
   Dynamic Type for text and code. Let the sample wrap and the page scroll
   at larger sizes. VoiceOver reads the selected mode and identifies the
   sample as a preview, not a live conversation.
-- This is the appearance-only design from the [iPhone exploration](../../../design/explorations/iphone-settings.json).
+- Keep Settings focused on appearance, as in the [iPhone exploration](../../../design/explorations/iphone-settings.json).
   The [composer](composer.md) uses **+** for attachments and commands,
   replacing the shipped Send Button preference.
+
+## iPhone server themes (05)
+
+- Tap either theme row to choose for that mode. List **Kit light** and
+  **Kit dark** first, then group compatible themes by paired server. Omit
+  empty groups. Identify each theme by server identity and theme ID, not
+  display name. VoiceOver reads the source, name and checked state.
+- Tap a theme to save and return. Back or a swipe back leaves the choice
+  alone. Update Kit immediately for the active mode. For the other mode,
+  update its row now and apply it when that mode becomes active. Switching
+  sessions or servers never switches themes.
+- Keep built-ins available while loading. Refresh each server independently
+  on open and reconnect. Use a skeleton for a slow first fetch. Keep the
+  last validated list and colors available offline, including across
+  launches. Label cached groups **Offline** when disconnected. A failed
+  refresh isn't an empty list.
+- When a successful refresh confirms a theme is gone or incompatible,
+  or its server is unpaired, remove that choice and use the built-in for
+  each affected mode. Show the fallback in the row, checkmark and preview,
+  without a warning. Never substitute another server's same-named theme.
+  On unpair, discard that server's cache and ignore late responses.
+
+**Server requirement.** The existing server settings API doesn't expose
+[theme files](../../features/themes.md). This design requires read-only
+access to a paired server's compatible theme names, IDs and color definitions
+without opening a session. Validate the supported color roles and use Kit's
+fallbacks for omitted values. Servers without this capability contribute no
+themes. The phone doesn't write settings or theme files to the server.

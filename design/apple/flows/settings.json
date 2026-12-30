@@ -2,7 +2,24 @@
  "vellum": 2,
  "uses": ["../mica-forward.json"],
  "tokens": {},
- "themes": {},
+ "themes": {
+  "server-grove": {
+   "appearance": "light",
+   "extends": "light",
+   "values": {
+    "color-accent": "#008A65",
+    "kit-user-turn": "#D8F6EB",
+    "ios-grouped": "#EFF8F4",
+    "ios-cell": "#FFFFFF",
+    "color-text": "#121212",
+    "color-text-muted": "#525252",
+    "color-surface": "#FFFFFF",
+    "color-surface-raised": "#F6F6F6",
+    "color-border": "#D7E4DE",
+    "color-fill-active": "#DDECE5"
+   }
+  }
+ },
  "components": {
   "SettingsSidebar": {
    "name": "SettingsSidebar",
@@ -1949,8 +1966,8 @@
       },
       {
        "id": "nan",
-       "name": "Open Settings from the root tab ",
-       "text": "Open Settings from the root tab bar. The preview and the rest of Kit change immediately.",
+       "name": "Choose a built-in theme or one",
+       "text": "Choose a built-in theme or one from a paired server for each appearance. The preview shows the active theme.",
        "style": {
         "size": 15,
         "color": "$color-text-muted",
@@ -1973,8 +1990,8 @@
        "children": [
         {
          "id": "naq",
-         "name": "System  /  follow iOS",
-         "text": "System  /  follow iOS",
+         "name": "System  /  light theme from st",
+         "text": "System  /  light theme from studio",
          "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
         },
         {
@@ -1991,11 +2008,11 @@
              "id": "nav",
              "name": "IOSSection",
              "component": "IOSSection",
-             "props": {"header": "APPEARANCE", "kind": "plain", "noted": "no"},
+             "props": {"header": "APPEARANCE", "noted": "no", "kind": "plain"},
              "children": [
               {
                "id": "naw",
-               "name": "Appearance",
+               "name": "Mode",
                "children": [
                 {
                  "id": "nax",
@@ -2023,44 +2040,111 @@
                   }
                  ],
                  "style": {"width": "full"}
-                },
-                {
-                 "id": "nb1",
-                 "name": "SettingsPreview",
-                 "component": "SettingsPreview",
-                 "props": {},
-                 "parts": {
-                  "Show me the change.": {"size": 16},
-                  "The preview now follows the them": {"size": 16},
-                  "let color = theme.accent": {"size": 14}
-                 }
                 }
                ],
-               "style": {"layout": "column", "align": "stretch", "gap": 16, "padding": [0, 16]}
+               "style": {"layout": "column", "align": "stretch", "padding": [0, 16]}
               }
              ]
+            },
+            {
+             "id": "nb1",
+             "name": "IOSSection",
+             "component": "IOSSection",
+             "props": {"header": "THEMES", "noted": "no"},
+             "children": [
+              {
+               "id": "nb2",
+               "name": "Light theme",
+               "component": "IOSItem",
+               "props": {"label": "Light theme", "accessory": "chevron", "edge": "inner"},
+               "children": [
+                {
+                 "id": "nb3",
+                 "name": "Selection",
+                 "children": [
+                  {
+                   "id": "nb4",
+                   "name": "grove",
+                   "text": "grove",
+                   "style": {"size": 16, "color": "$color-text-muted", "weight": 400}
+                  },
+                  {
+                   "id": "nb5",
+                   "name": "studio",
+                   "text": "studio",
+                   "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+                  }
+                 ],
+                 "style": {"layout": "column", "align": "end", "gap": 2},
+                 "fills": "trailing"
+                }
+               ],
+               "style": {"min_height": 56}
+              },
+              {
+               "id": "nb6",
+               "name": "Dark theme",
+               "component": "IOSItem",
+               "props": {"label": "Dark theme", "accessory": "chevron", "edge": "last"},
+               "children": [
+                {
+                 "id": "nb7",
+                 "name": "Selection",
+                 "children": [
+                  {
+                   "id": "njf",
+                   "name": "Kit dark",
+                   "text": "Kit dark",
+                   "style": {"size": 16, "color": "$color-text-muted", "weight": 400}
+                  }
+                 ],
+                 "style": {"layout": "column", "align": "end", "gap": 2},
+                 "fills": "trailing"
+                }
+               ],
+               "style": {"min_height": 56}
+              }
+             ]
+            },
+            {
+             "id": "njg",
+             "name": "Preview",
+             "children": [
+              {
+               "id": "njh",
+               "name": "SettingsPreview",
+               "component": "SettingsPreview",
+               "props": {},
+               "parts": {
+                "Show me the change.": {"size": 16},
+                "The preview now follows the them": {"size": 16},
+                "let color = theme.accent": {"size": 14}
+               }
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "padding": [0, 16]}
             }
            ],
            "style": {"layout": "column", "align": "stretch", "gap": 26, "padding": [16, 0]}
           },
           {
-           "id": "nb2",
+           "id": "nji",
            "name": "IOSTabBar",
            "component": "IOSTabBar",
            "props": {},
            "children": [
             {
-             "id": "nb3",
+             "id": "njw",
              "name": "Sessions",
              "component": "IOSTab",
              "props": {"label": "Sessions", "current": "no"},
              "children": [
               {
-               "id": "nb4",
+               "id": "nnj",
                "name": "Icon",
                "children": [
                 {
-                 "id": "nb5",
+                 "id": "nnk",
                  "name": "terminal-window",
                  "icon": "terminal-window",
                  "style": {"size": 24, "color": "$color-text"}
@@ -2072,17 +2156,17 @@
              ]
             },
             {
-             "id": "nb6",
+             "id": "nnl",
              "name": "Servers",
              "component": "IOSTab",
              "props": {"label": "Servers", "current": "no"},
              "children": [
               {
-               "id": "nb7",
+               "id": "nnm",
                "name": "Icon",
                "children": [
                 {
-                 "id": "njf",
+                 "id": "nnn",
                  "name": "hard-drives",
                  "icon": "hard-drives",
                  "style": {"size": 24, "color": "$color-text"}
@@ -2094,16 +2178,16 @@
              ]
             },
             {
-             "id": "njg",
+             "id": "nno",
              "name": "Settings",
              "component": "IOSTab",
              "props": {"label": "Settings", "current": "yes"},
              "children": [
               {
-               "id": "njh",
+               "id": "nnp",
                "name": "Icon",
                "children": [
-                {"id": "nji", "name": "gear", "icon": "gear", "style": {"size": 24, "color": "$color-accent"}}
+                {"id": "nnq", "name": "gear", "icon": "gear", "style": {"size": 24, "color": "$color-accent"}}
                ],
                "style": {"layout": "row", "align": "center"},
                "fills": "icon"
@@ -2114,7 +2198,7 @@
            "style": {"pin": {"left": 16, "right": 16, "bottom": 26}}
           },
           {
-           "id": "njw",
+           "id": "nnr",
            "name": "IOSHomeIndicator",
            "component": "IOSHomeIndicator",
            "props": {},
@@ -2131,7 +2215,8 @@
           "fill": "$ios-grouped",
           "radius": 62,
           "border": {"color": "$color-border", "width": 1}
-         }
+         },
+         "theme": "server-grove"
         }
        ],
        "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 12}
@@ -2142,94 +2227,155 @@
        "children": [
         {
          "id": "njz",
-         "name": "Dark  /  fixed appearance",
-         "text": "Dark  /  fixed appearance",
+         "name": "Dark  /  built-in themes",
+         "text": "Dark  /  built-in themes",
          "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
         },
         {
          "id": "nmf",
          "name": "iPhone",
          "children": [
-          {"id": "nmg", "name": "IOSStatusBar", "component": "IOSStatusBar", "props": {}},
-          {"id": "nmh", "name": "Settings", "component": "IOSHeader", "props": {"title": "Settings", "mode": "large"}},
+          {"id": "nns", "name": "IOSStatusBar", "component": "IOSStatusBar", "props": {}},
+          {"id": "nnt", "name": "Settings", "component": "IOSHeader", "props": {"title": "Settings", "mode": "large"}},
           {
-           "id": "nmi",
+           "id": "nnu",
            "name": "Sections",
            "children": [
             {
-             "id": "nmj",
+             "id": "nnv",
              "name": "IOSSection",
              "component": "IOSSection",
-             "props": {"header": "APPEARANCE", "kind": "plain", "noted": "no"},
+             "props": {"header": "APPEARANCE", "noted": "no", "kind": "plain"},
              "children": [
               {
-               "id": "nmk",
-               "name": "Appearance",
+               "id": "nnw",
+               "name": "Mode",
                "children": [
                 {
-                 "id": "nml",
+                 "id": "nnx",
                  "name": "IOSSegments",
                  "component": "IOSSegments",
                  "props": {},
                  "children": [
                   {
-                   "id": "nmm",
+                   "id": "nny",
                    "name": "System",
                    "component": "IOSSegment",
                    "props": {"label": "System", "selected": "no"}
                   },
                   {
-                   "id": "nmn",
+                   "id": "nnz",
                    "name": "Light",
                    "component": "IOSSegment",
                    "props": {"label": "Light", "selected": "no"}
                   },
                   {
-                   "id": "nmo",
+                   "id": "no0",
                    "name": "Dark",
                    "component": "IOSSegment",
                    "props": {"label": "Dark", "selected": "yes"}
                   }
                  ],
                  "style": {"width": "full"}
-                },
-                {
-                 "id": "nmp",
-                 "name": "SettingsPreview",
-                 "component": "SettingsPreview",
-                 "props": {},
-                 "parts": {
-                  "Show me the change.": {"size": 16},
-                  "The preview now follows the them": {"size": 16},
-                  "let color = theme.accent": {"size": 14}
-                 }
                 }
                ],
-               "style": {"layout": "column", "align": "stretch", "gap": 16, "padding": [0, 16]}
+               "style": {"layout": "column", "align": "stretch", "padding": [0, 16]}
               }
              ]
+            },
+            {
+             "id": "no1",
+             "name": "IOSSection",
+             "component": "IOSSection",
+             "props": {"header": "THEMES", "noted": "no"},
+             "children": [
+              {
+               "id": "no2",
+               "name": "Light theme",
+               "component": "IOSItem",
+               "props": {"label": "Light theme", "accessory": "chevron", "edge": "inner"},
+               "children": [
+                {
+                 "id": "no3",
+                 "name": "Selection",
+                 "children": [
+                  {
+                   "id": "no4",
+                   "name": "Kit light",
+                   "text": "Kit light",
+                   "style": {"size": 16, "color": "$color-text-muted", "weight": 400}
+                  }
+                 ],
+                 "style": {"layout": "column", "align": "end", "gap": 2},
+                 "fills": "trailing"
+                }
+               ],
+               "style": {"min_height": 56}
+              },
+              {
+               "id": "no5",
+               "name": "Dark theme",
+               "component": "IOSItem",
+               "props": {"label": "Dark theme", "accessory": "chevron", "edge": "last"},
+               "children": [
+                {
+                 "id": "no6",
+                 "name": "Selection",
+                 "children": [
+                  {
+                   "id": "no7",
+                   "name": "Kit dark",
+                   "text": "Kit dark",
+                   "style": {"size": 16, "color": "$color-text-muted", "weight": 400}
+                  }
+                 ],
+                 "style": {"layout": "column", "align": "end", "gap": 2},
+                 "fills": "trailing"
+                }
+               ],
+               "style": {"min_height": 56}
+              }
+             ]
+            },
+            {
+             "id": "no8",
+             "name": "Preview",
+             "children": [
+              {
+               "id": "no9",
+               "name": "SettingsPreview",
+               "component": "SettingsPreview",
+               "props": {},
+               "parts": {
+                "Show me the change.": {"size": 16},
+                "The preview now follows the them": {"size": 16},
+                "let color = theme.accent": {"size": 14}
+               }
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "padding": [0, 16]}
             }
            ],
            "style": {"layout": "column", "align": "stretch", "gap": 26, "padding": [16, 0]}
           },
           {
-           "id": "nmq",
+           "id": "noa",
            "name": "IOSTabBar",
            "component": "IOSTabBar",
            "props": {},
            "children": [
             {
-             "id": "nmr",
+             "id": "nob",
              "name": "Sessions",
              "component": "IOSTab",
              "props": {"label": "Sessions", "current": "no"},
              "children": [
               {
-               "id": "nms",
+               "id": "noc",
                "name": "Icon",
                "children": [
                 {
-                 "id": "nmt",
+                 "id": "nod",
                  "name": "terminal-window",
                  "icon": "terminal-window",
                  "style": {"size": 24, "color": "$color-text"}
@@ -2241,17 +2387,17 @@
              ]
             },
             {
-             "id": "nmu",
+             "id": "noe",
              "name": "Servers",
              "component": "IOSTab",
              "props": {"label": "Servers", "current": "no"},
              "children": [
               {
-               "id": "nmv",
+               "id": "nof",
                "name": "Icon",
                "children": [
                 {
-                 "id": "nmw",
+                 "id": "nog",
                  "name": "hard-drives",
                  "icon": "hard-drives",
                  "style": {"size": 24, "color": "$color-text"}
@@ -2263,16 +2409,16 @@
              ]
             },
             {
-             "id": "nmx",
+             "id": "noh",
              "name": "Settings",
              "component": "IOSTab",
              "props": {"label": "Settings", "current": "yes"},
              "children": [
               {
-               "id": "nmy",
+               "id": "noi",
                "name": "Icon",
                "children": [
-                {"id": "nmz", "name": "gear", "icon": "gear", "style": {"size": 24, "color": "$color-accent"}}
+                {"id": "noj", "name": "gear", "icon": "gear", "style": {"size": 24, "color": "$color-accent"}}
                ],
                "style": {"layout": "row", "align": "center"},
                "fills": "icon"
@@ -2283,7 +2429,7 @@
            "style": {"pin": {"left": 16, "right": 16, "bottom": 26}, "glass": {"scheme": "dark"}}
           },
           {
-           "id": "nn0",
+           "id": "nok",
            "name": "IOSHomeIndicator",
            "component": "IOSHomeIndicator",
            "props": {},
@@ -2366,8 +2512,8 @@
           },
           {
            "id": "nna",
-           "name": "Show a message, reply and code s",
-           "text": "Show a message, reply and code sample using the same preview as Mac. Follow Dynamic Type.",
+           "name": "Show the active theme with the",
+           "text": "Show the active theme with the same sample as Mac. Changing the other theme takes effect when the mode changes.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
@@ -2398,8 +2544,8 @@
           },
           {
            "id": "nne",
-           "name": "Remember this choice on this iPh",
-           "text": "Remember this choice on this iPhone. It doesn’t change other devices or server settings.",
+           "name": "These choices apply across Kit",
+           "text": "These choices apply across Kit on this iPhone, not to the server or other devices.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
@@ -2452,6 +2598,806 @@
     }
    ],
    "at": [6480, 0],
+   "theme": "light"
+  },
+  {
+   "id": "nol",
+   "name": "05 · iPhone server themes",
+   "style": {
+    "layout": "column",
+    "width": 1664,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "nom",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "non",
+       "name": "SETTINGS   /   05    ·    IPHONE",
+       "text": "SETTINGS   /   05    ·    IPHONE SERVER THEMES",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "noo",
+       "name": "Choose a theme from a paired ser",
+       "text": "Choose a theme from a paired server",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "nop",
+       "name": "In Settings, tap Light theme or ",
+       "text": "In Settings, tap Light theme or Dark theme. Tap a theme to save it and return, or go back without changing the selection.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1584}
+    },
+    {
+     "id": "noq",
+     "name": "States",
+     "children": [
+      {
+       "id": "nor",
+       "name": "Available  /  same name on two servers",
+       "children": [
+        {
+         "id": "nos",
+         "name": "Available  /  same name on two s",
+         "text": "Available  /  same name on two servers",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "not",
+         "name": "iPhone",
+         "children": [
+          {"id": "nou", "name": "IOSStatusBar", "component": "IOSStatusBar", "props": {}},
+          {
+           "id": "nov",
+           "name": "Light theme",
+           "component": "IOSHeader",
+           "props": {"mode": "inline", "title": "Light theme"},
+           "children": [
+            {
+             "id": "nmg",
+             "name": "IOSCircle",
+             "component": "IOSCircle",
+             "props": {"glyph": "chevron-left", "kind": "glass"},
+             "fills": "leading"
+            },
+            {
+             "id": "nmh",
+             "name": "Balance",
+             "children": [],
+             "style": {"layout": "row", "align": "center", "width": 44, "height": 1},
+             "fills": "trailing"
+            }
+           ]
+          },
+          {
+           "id": "nox",
+           "name": "Sections",
+           "children": [
+            {
+             "id": "noy",
+             "name": "IOSSection",
+             "component": "IOSSection",
+             "props": {"header": "BUILT-IN", "noted": "no"},
+             "children": [
+              {
+               "id": "noz",
+               "name": "Kit light",
+               "component": "IOSItem",
+               "props": {"label": "Kit light", "accessory": "none", "edge": "inner"},
+               "style": {"min_height": 48}
+              },
+              {
+               "id": "np0",
+               "name": "Kit dark",
+               "component": "IOSItem",
+               "props": {"label": "Kit dark", "accessory": "none", "edge": "last"},
+               "style": {"min_height": 48}
+              }
+             ]
+            },
+            {
+             "id": "np1",
+             "name": "IOSSection",
+             "component": "IOSSection",
+             "props": {"header": "studio", "noted": "no"},
+             "children": [
+              {
+               "id": "np2",
+               "name": "grove",
+               "component": "IOSItem",
+               "props": {"label": "grove", "accessory": "check", "edge": "inner"},
+               "style": {"min_height": 48}
+              },
+              {
+               "id": "np3",
+               "name": "slate",
+               "component": "IOSItem",
+               "props": {"label": "slate", "accessory": "none", "edge": "last"},
+               "style": {"min_height": 48}
+              }
+             ]
+            },
+            {
+             "id": "np4",
+             "name": "IOSSection",
+             "component": "IOSSection",
+             "props": {"header": "ranger", "noted": "no"},
+             "children": [
+              {
+               "id": "np5",
+               "name": "grove",
+               "component": "IOSItem",
+               "props": {"label": "grove", "accessory": "none", "edge": "inner"},
+               "style": {"min_height": 48}
+              },
+              {
+               "id": "np6",
+               "name": "rose",
+               "component": "IOSItem",
+               "props": {"label": "rose", "accessory": "none", "edge": "last"},
+               "style": {"min_height": 48}
+              }
+             ]
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "gap": 26, "padding": [16, 0]}
+          },
+          {
+           "id": "np7",
+           "name": "IOSTabBar",
+           "component": "IOSTabBar",
+           "props": {},
+           "children": [
+            {
+             "id": "np8",
+             "name": "Sessions",
+             "component": "IOSTab",
+             "props": {"label": "Sessions", "current": "no"},
+             "children": [
+              {
+               "id": "np9",
+               "name": "Icon",
+               "children": [
+                {
+                 "id": "npa",
+                 "name": "terminal-window",
+                 "icon": "terminal-window",
+                 "style": {"size": 24, "color": "$color-text"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            },
+            {
+             "id": "npb",
+             "name": "Servers",
+             "component": "IOSTab",
+             "props": {"label": "Servers", "current": "no"},
+             "children": [
+              {
+               "id": "npc",
+               "name": "Icon",
+               "children": [
+                {
+                 "id": "npd",
+                 "name": "hard-drives",
+                 "icon": "hard-drives",
+                 "style": {"size": 24, "color": "$color-text"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            },
+            {
+             "id": "npe",
+             "name": "Settings",
+             "component": "IOSTab",
+             "props": {"label": "Settings", "current": "yes"},
+             "children": [
+              {
+               "id": "npf",
+               "name": "Icon",
+               "children": [
+                {"id": "npg", "name": "gear", "icon": "gear", "style": {"size": 24, "color": "$color-accent"}}
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            }
+           ],
+           "style": {"pin": {"left": 16, "right": 16, "bottom": 26}}
+          },
+          {
+           "id": "nph",
+           "name": "IOSHomeIndicator",
+           "component": "IOSHomeIndicator",
+           "props": {},
+           "style": {"pin": {"bottom": 8, "center_x": 0}}
+          }
+         ],
+         "style": {
+          "layout": "column",
+          "align": "stretch",
+          "width": 402,
+          "height": 874,
+          "clip": true,
+          "continuous": true,
+          "fill": "$ios-grouped",
+          "radius": 62,
+          "border": {"color": "$color-border", "width": 1}
+         },
+         "theme": "server-grove"
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 12}
+      },
+      {
+       "id": "npi",
+       "name": "Offline  /  saved themes still work",
+       "children": [
+        {
+         "id": "npj",
+         "name": "Offline  /  saved themes still w",
+         "text": "Offline  /  saved themes still work",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "npk",
+         "name": "iPhone",
+         "children": [
+          {"id": "npl", "name": "IOSStatusBar", "component": "IOSStatusBar", "props": {}},
+          {
+           "id": "npm",
+           "name": "Light theme",
+           "component": "IOSHeader",
+           "props": {"mode": "inline", "title": "Light theme"},
+           "children": [
+            {
+             "id": "nmi",
+             "name": "IOSCircle",
+             "component": "IOSCircle",
+             "props": {"glyph": "chevron-left", "kind": "glass"},
+             "fills": "leading"
+            },
+            {
+             "id": "nmj",
+             "name": "Balance",
+             "children": [],
+             "style": {"layout": "row", "align": "center", "width": 44, "height": 1},
+             "fills": "trailing"
+            }
+           ]
+          },
+          {
+           "id": "npo",
+           "name": "Sections",
+           "children": [
+            {
+             "id": "npp",
+             "name": "IOSSection",
+             "component": "IOSSection",
+             "props": {"header": "BUILT-IN", "noted": "no"},
+             "children": [
+              {
+               "id": "nrj",
+               "name": "Kit light",
+               "component": "IOSItem",
+               "props": {"label": "Kit light", "accessory": "none", "edge": "inner"},
+               "style": {"min_height": 48}
+              },
+              {
+               "id": "nrk",
+               "name": "Kit dark",
+               "component": "IOSItem",
+               "props": {"label": "Kit dark", "accessory": "none", "edge": "last"},
+               "style": {"min_height": 48}
+              }
+             ]
+            },
+            {
+             "id": "nrl",
+             "name": "IOSSection",
+             "component": "IOSSection",
+             "props": {"header": "studio · Offline", "noted": "no"},
+             "children": [
+              {
+               "id": "nrm",
+               "name": "grove",
+               "component": "IOSItem",
+               "props": {"label": "grove", "accessory": "check", "edge": "inner"},
+               "style": {"min_height": 48}
+              },
+              {
+               "id": "nrn",
+               "name": "slate",
+               "component": "IOSItem",
+               "props": {"label": "slate", "accessory": "none", "edge": "last"},
+               "style": {"min_height": 48}
+              }
+             ]
+            },
+            {
+             "id": "nro",
+             "name": "IOSSection",
+             "component": "IOSSection",
+             "props": {"header": "ranger", "noted": "no"},
+             "children": [
+              {
+               "id": "nrp",
+               "name": "grove",
+               "component": "IOSItem",
+               "props": {"label": "grove", "accessory": "none", "edge": "inner"},
+               "style": {"min_height": 48}
+              },
+              {
+               "id": "nrq",
+               "name": "rose",
+               "component": "IOSItem",
+               "props": {"label": "rose", "accessory": "none", "edge": "last"},
+               "style": {"min_height": 48}
+              }
+             ]
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "gap": 26, "padding": [16, 0]}
+          },
+          {
+           "id": "nrr",
+           "name": "IOSTabBar",
+           "component": "IOSTabBar",
+           "props": {},
+           "children": [
+            {
+             "id": "nrs",
+             "name": "Sessions",
+             "component": "IOSTab",
+             "props": {"label": "Sessions", "current": "no"},
+             "children": [
+              {
+               "id": "nrt",
+               "name": "Icon",
+               "children": [
+                {
+                 "id": "nru",
+                 "name": "terminal-window",
+                 "icon": "terminal-window",
+                 "style": {"size": 24, "color": "$color-text"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            },
+            {
+             "id": "nrv",
+             "name": "Servers",
+             "component": "IOSTab",
+             "props": {"label": "Servers", "current": "no"},
+             "children": [
+              {
+               "id": "nrw",
+               "name": "Icon",
+               "children": [
+                {
+                 "id": "nrx",
+                 "name": "hard-drives",
+                 "icon": "hard-drives",
+                 "style": {"size": 24, "color": "$color-text"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            },
+            {
+             "id": "nry",
+             "name": "Settings",
+             "component": "IOSTab",
+             "props": {"label": "Settings", "current": "yes"},
+             "children": [
+              {
+               "id": "nrz",
+               "name": "Icon",
+               "children": [
+                {"id": "ns0", "name": "gear", "icon": "gear", "style": {"size": 24, "color": "$color-accent"}}
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            }
+           ],
+           "style": {"pin": {"left": 16, "right": 16, "bottom": 26}}
+          },
+          {
+           "id": "ns1",
+           "name": "IOSHomeIndicator",
+           "component": "IOSHomeIndicator",
+           "props": {},
+           "style": {"pin": {"bottom": 8, "center_x": 0}}
+          }
+         ],
+         "style": {
+          "layout": "column",
+          "align": "stretch",
+          "width": 402,
+          "height": 874,
+          "clip": true,
+          "continuous": true,
+          "fill": "$ios-grouped",
+          "radius": 62,
+          "border": {"color": "$color-border", "width": 1}
+         },
+         "theme": "server-grove"
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 12}
+      },
+      {
+       "id": "ns2",
+       "name": "Removed  /  Kit light selected",
+       "children": [
+        {
+         "id": "ns3",
+         "name": "Removed  /  Kit light selected",
+         "text": "Removed  /  Kit light selected",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "ns4",
+         "name": "iPhone",
+         "children": [
+          {"id": "ns5", "name": "IOSStatusBar", "component": "IOSStatusBar", "props": {}},
+          {
+           "id": "ns6",
+           "name": "Light theme",
+           "component": "IOSHeader",
+           "props": {"mode": "inline", "title": "Light theme"},
+           "children": [
+            {
+             "id": "nmk",
+             "name": "IOSCircle",
+             "component": "IOSCircle",
+             "props": {"glyph": "chevron-left", "kind": "glass"},
+             "fills": "leading"
+            },
+            {
+             "id": "nml",
+             "name": "Balance",
+             "children": [],
+             "style": {"layout": "row", "align": "center", "width": 44, "height": 1},
+             "fills": "trailing"
+            }
+           ]
+          },
+          {
+           "id": "ns8",
+           "name": "Sections",
+           "children": [
+            {
+             "id": "ns9",
+             "name": "IOSSection",
+             "component": "IOSSection",
+             "props": {"header": "BUILT-IN", "noted": "no"},
+             "children": [
+              {
+               "id": "nsa",
+               "name": "Kit light",
+               "component": "IOSItem",
+               "props": {"label": "Kit light", "accessory": "check", "edge": "inner"},
+               "style": {"min_height": 48}
+              },
+              {
+               "id": "nsb",
+               "name": "Kit dark",
+               "component": "IOSItem",
+               "props": {"label": "Kit dark", "accessory": "none", "edge": "last"},
+               "style": {"min_height": 48}
+              }
+             ]
+            },
+            {
+             "id": "nsc",
+             "name": "IOSSection",
+             "component": "IOSSection",
+             "props": {"header": "studio", "noted": "no"},
+             "children": [
+              {
+               "id": "nsd",
+               "name": "slate",
+               "component": "IOSItem",
+               "props": {"label": "slate", "accessory": "none", "edge": "last"},
+               "style": {"min_height": 48}
+              }
+             ]
+            },
+            {
+             "id": "nse",
+             "name": "IOSSection",
+             "component": "IOSSection",
+             "props": {"header": "ranger", "noted": "no"},
+             "children": [
+              {
+               "id": "nsf",
+               "name": "grove",
+               "component": "IOSItem",
+               "props": {"label": "grove", "accessory": "none", "edge": "inner"},
+               "style": {"min_height": 48}
+              },
+              {
+               "id": "nsg",
+               "name": "rose",
+               "component": "IOSItem",
+               "props": {"label": "rose", "accessory": "none", "edge": "last"},
+               "style": {"min_height": 48}
+              }
+             ]
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "gap": 26, "padding": [16, 0]}
+          },
+          {
+           "id": "nsh",
+           "name": "IOSTabBar",
+           "component": "IOSTabBar",
+           "props": {},
+           "children": [
+            {
+             "id": "nsi",
+             "name": "Sessions",
+             "component": "IOSTab",
+             "props": {"label": "Sessions", "current": "no"},
+             "children": [
+              {
+               "id": "nsj",
+               "name": "Icon",
+               "children": [
+                {
+                 "id": "nsk",
+                 "name": "terminal-window",
+                 "icon": "terminal-window",
+                 "style": {"size": 24, "color": "$color-text"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            },
+            {
+             "id": "nsl",
+             "name": "Servers",
+             "component": "IOSTab",
+             "props": {"label": "Servers", "current": "no"},
+             "children": [
+              {
+               "id": "nsm",
+               "name": "Icon",
+               "children": [
+                {
+                 "id": "nsn",
+                 "name": "hard-drives",
+                 "icon": "hard-drives",
+                 "style": {"size": 24, "color": "$color-text"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            },
+            {
+             "id": "nso",
+             "name": "Settings",
+             "component": "IOSTab",
+             "props": {"label": "Settings", "current": "yes"},
+             "children": [
+              {
+               "id": "nsp",
+               "name": "Icon",
+               "children": [
+                {"id": "nsq", "name": "gear", "icon": "gear", "style": {"size": 24, "color": "$color-accent"}}
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            }
+           ],
+           "style": {"pin": {"left": 16, "right": 16, "bottom": 26}}
+          },
+          {
+           "id": "nsr",
+           "name": "IOSHomeIndicator",
+           "component": "IOSHomeIndicator",
+           "props": {},
+           "style": {"pin": {"bottom": 8, "center_x": 0}}
+          }
+         ],
+         "style": {
+          "layout": "column",
+          "align": "stretch",
+          "width": 402,
+          "height": 874,
+          "clip": true,
+          "continuous": true,
+          "fill": "$ios-grouped",
+          "radius": 62,
+          "border": {"color": "$color-border", "width": 1}
+         },
+         "theme": "light"
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 12}
+      },
+      {
+       "id": "nss",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "nst",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "nsu",
+         "name": "Sources",
+         "children": [
+          {
+           "id": "nsv",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nsw",
+           "name": "Sources",
+           "text": "Sources",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nsx",
+           "name": "List the built-in themes first, ",
+           "text": "List the built-in themes first, then group themes by paired server. The checkmark identifies one theme on one server.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "nsy",
+         "name": "Offline",
+         "children": [
+          {
+           "id": "nsz",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nt0",
+           "name": "Offline",
+           "text": "Offline",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nt1",
+           "name": "Use the last successful list and",
+           "text": "Use the last successful list and colors while reconnecting. A lost connection is not a deletion.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "nt2",
+         "name": "Refresh",
+         "children": [
+          {
+           "id": "nt3",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nt4",
+           "name": "Refresh",
+           "text": "Refresh",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nt5",
+           "name": "Refresh on open and reconnect. K",
+           "text": "Refresh on open and reconnect. Keep the selection and scroll position when other servers respond.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "nt6",
+         "name": "Fallback",
+         "children": [
+          {
+           "id": "nt7",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nt8",
+           "name": "Fallback",
+           "text": "Fallback",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nt9",
+           "name": "If the server confirms removal o",
+           "text": "If the server confirms removal or is unpaired, use the built-in theme for that mode. Don’t substitute a namesake.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 34}
+    }
+   ],
+   "at": [7900, 0],
    "theme": "light"
   }
  ]
