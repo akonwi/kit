@@ -141,12 +141,12 @@ page handling. The sample report is web content, not Kit styling.
 - While capturing, prevent duplicate requests. On failure keep the picker
   open, show the reason in the strip and allow a new target or cancellation.
   Discard late results after navigation, cancellation or closing the tab.
-- Fit the image in a preview without stretching. **Copy** puts the image
-  on the clipboard. **Save** writes a PNG to Downloads with a unique name.
-  Keep the preview open, with local feedback and **Show in Finder** after
-  saving. Keep actions available after failure. **Add to Message** uses the
-  current session’s normal image attachment checks and preserves the draft.
-  Closing the preview doesn’t undo an attachment, copy or save.
+- Fit the image in a preview without stretching. Group **Copy** and **Save**
+  at the bottom right, in that order. Copy puts the image on the clipboard.
+  Save writes a PNG to Downloads with a unique name. Keep the preview open
+  with local feedback and **Show in Finder** after saving. Keep both actions
+  available after failure. Neither action changes the draft. To include a
+  capture with an element comment, use **Annotate**.
 
 ## Page requests and downloads (06)
 

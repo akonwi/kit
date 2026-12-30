@@ -3173,7 +3173,7 @@
       {
        "id": "n190",
        "name": "Click an element, drag a rectang",
-       "text": "Click an element, drag a rectangle or press Return for the visible area. Preview the result before attaching it.",
+       "text": "Click an element, drag a rectangle or press Return for the visible area. Preview the result, then copy or save it.",
        "style": {
         "size": 15,
         "color": "$color-text-muted",
@@ -3447,6 +3447,7 @@
       {
        "id": "n1a3",
        "name": "Examples",
+       "style": {"layout": "column", "align": "stretch", "width": 456, "gap": 26},
        "children": [
         {
          "id": "n1a4",
@@ -3486,6 +3487,7 @@
             {
              "id": "n1ac",
              "name": "Actions",
+             "style": {"layout": "row", "align": "center", "gap": 10, "justify": "end"},
              "children": [
               {
                "id": "n1ad",
@@ -3498,21 +3500,8 @@
                "name": "Save",
                "component": "MacButton",
                "props": {"label": "Save", "variant": "default", "size": "regular"}
-              },
-              {
-               "id": "n1af",
-               "name": "Space",
-               "children": [],
-               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-              },
-              {
-               "id": "n1ag",
-               "name": "Add to Message",
-               "component": "MacButton",
-               "props": {"label": "Add to Message", "variant": "primary", "size": "regular"}
               }
-             ],
-             "style": {"layout": "row", "align": "center", "gap": 10}
+             ]
             }
            ],
            "style": {
@@ -3579,103 +3568,13 @@
           }
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 12}
-        },
-        {
-         "id": "n1ao",
-         "name": "Agent  /  attached to the draft",
-         "children": [
-          {
-           "id": "n1ap",
-           "name": "Agent  /  attached to the draft",
-           "text": "Agent  /  attached to the draft",
-           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
-          },
-          {
-           "id": "n1aq",
-           "name": "Surface",
-           "children": [
-            {
-             "id": "n1ar",
-             "name": "Tabs",
-             "children": [
-              {
-               "id": "n1as",
-               "name": "Agent",
-               "component": "PaneTab",
-               "props": {"label": "Agent", "state": "focused", "glyph": "chat-circle", "mark": "none"}
-              },
-              {"id": "n1at", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
-              {
-               "id": "n1au",
-               "name": "Space",
-               "children": [],
-               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-              },
-              {
-               "id": "n1av",
-               "name": "square-split-horizontal",
-               "icon": "square-split-horizontal",
-               "style": {"size": 16, "color": "$color-text-muted"}
-              },
-              {
-               "id": "n1aw",
-               "name": "arrows-out-simple",
-               "icon": "arrows-out-simple",
-               "style": {"size": 16, "color": "$color-text-muted"}
-              }
-             ],
-             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
-            },
-            {
-             "id": "n1ax",
-             "name": "Composer",
-             "children": [
-              {
-               "id": "n1ay",
-               "name": "Composer",
-               "component": "Composer",
-               "props": {},
-               "children": [
-                {
-                 "id": "n1az",
-                 "name": "Chip",
-                 "children": [
-                  {"id": "n1b0", "name": "image", "icon": "image", "style": {"size": 14, "color": "$color-text"}},
-                  {
-                   "id": "n1b1",
-                   "name": "Screenshot.png",
-                   "text": "Screenshot.png",
-                   "style": {"size": 13, "color": "$color-text", "weight": 400}
-                  },
-                  {"id": "n1b2", "name": "xmark", "icon": "xmark", "style": {"size": 12, "color": "$color-text-muted"}}
-                 ],
-                 "style": {
-                  "layout": "row",
-                  "align": "center",
-                  "gap": 7,
-                  "fill": "$color-text/6",
-                  "padding": [6, 10],
-                  "radius": 12
-                 },
-                 "fills": "chips"
-                }
-               ]
-              }
-             ],
-             "style": {"layout": "column", "align": "stretch", "padding": 16}
-            }
-           ],
-           "style": {"layout": "column", "align": "stretch", "fill": "$color-surface", "radius": 12, "clip": true}
-          }
-         ],
-         "style": {"layout": "column", "align": "stretch", "gap": 12}
         }
-       ],
-       "style": {"layout": "column", "align": "stretch", "width": 456, "gap": 26}
+       ]
       },
       {
        "id": "n1b3",
        "name": "Behaviour",
+       "style": {"layout": "column", "align": "stretch", "width": 288, "gap": 18},
        "children": [
         {
          "id": "n1b4",
@@ -3780,38 +3679,6 @@
          "style": {"layout": "column", "align": "stretch", "gap": 7}
         },
         {
-         "id": "n1bh",
-         "name": "Add to Message",
-         "children": [
-          {
-           "id": "n1bi",
-           "name": "rule",
-           "children": [],
-           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
-          },
-          {
-           "id": "n1bj",
-           "name": "Add to Message",
-           "text": "Add to Message",
-           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
-          },
-          {
-           "id": "n1bk",
-           "name": "Use the session’s attachment flo",
-           "text": "Use the session’s attachment flow. Preserve the draft. Nothing is sent until Send.",
-           "style": {
-            "size": 14,
-            "color": "$color-text-muted",
-            "weight": 400,
-            "width": "full",
-            "wrap": true,
-            "line_height": 19
-           }
-          }
-         ],
-         "style": {"layout": "column", "align": "stretch", "gap": 7}
-        },
-        {
          "id": "n1bl",
          "name": "Try again",
          "children": [
@@ -3843,8 +3710,7 @@
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 7}
         }
-       ],
-       "style": {"layout": "column", "align": "stretch", "width": 288, "gap": 18}
+       ]
       }
      ],
      "style": {"layout": "row", "align": "start", "gap": 32}
