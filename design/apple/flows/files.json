@@ -206,16 +206,6 @@
     {"name": "Navigation", "children": [], "style": {"layout": "row", "align": "center"}, "slot": "children"},
     {"name": "Space", "children": [], "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}},
     {
-     "name": "MacSegments",
-     "component": "MacSegments",
-     "props": {},
-     "children": [
-      {"name": "Preview", "component": "MacSegment", "props": {"label": "Preview", "selected": "{preview}"}},
-      {"name": "Source", "component": "MacSegment", "props": {"label": "Source", "selected": "{source}"}}
-     ],
-     "style": {"height": 34, "margin": [0, 10, 0, 0]}
-    },
-    {
      "name": "magnifying-glass",
      "children": [
       {"name": "magnifying-glass", "icon": "magnifying-glass", "style": {"size": 18, "color": "$color-text"}}
@@ -228,9 +218,19 @@
       {"name": "arrow-clockwise", "icon": "arrow-clockwise", "style": {"size": 18, "color": "$color-text"}}
      ],
      "style": {"layout": "row", "align": "center", "width": 44, "height": 44, "justify": "center"}
+    },
+    {
+     "name": "MacSegments",
+     "component": "MacSegments",
+     "props": {},
+     "children": [
+      {"name": "Preview", "component": "MacSegment", "props": {"label": "Preview", "selected": "{preview}"}},
+      {"name": "Source", "component": "MacSegment", "props": {"label": "Source", "selected": "{source}"}}
+     ],
+     "style": {"height": 34, "margin": [0, 0, 0, 10]}
     }
    ],
-   "style": {"layout": "row", "align": "center", "padding": [6, 10, 6, 16]},
+   "style": {"layout": "row", "align": "center", "padding": [6, 16]},
    "variants": []
   },
   "FileRecord": {
@@ -9911,7 +9911,7 @@
           {
            "id": "n2am",
            "name": "Header placement",
-           "text": "Keep Sections on the left and Preview / Source, Find and Refresh on the right. Shorten the heading, then use the Sections button at narrow widths.",
+           "text": "Keep Sections on the left. Place Preview / Source at the far right, after Find and Refresh. Shorten the heading, then use the Sections button at narrow widths.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
