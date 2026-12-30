@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 // BackgroundStarter starts bash commands as background tasks (ADR 0091). A

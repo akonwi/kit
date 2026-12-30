@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/akonwi/droids"
+	"github.com/akonwi/droids/sqlitestore"
 	protocol "github.com/akonwi/kit/api/contract"
-	"github.com/akonwi/kit/droids"
-	"github.com/akonwi/kit/droids/sqlitestore"
 	kitannotation "github.com/akonwi/kit/internal/annotation"
 	"github.com/akonwi/kit/internal/apphome"
 	"github.com/akonwi/kit/internal/attachment"

@@ -8,7 +8,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 // sessionInteractions asks the session's user through the session's current

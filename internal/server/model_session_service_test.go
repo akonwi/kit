@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 	kitsession "github.com/akonwi/kit/internal/session"
 	"github.com/akonwi/kit/internal/sessiontool"
 	"github.com/akonwi/kit/internal/settings"

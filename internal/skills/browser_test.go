@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 	"github.com/akonwi/kit/internal/apphome"
 	"github.com/akonwi/kit/internal/systemprompt"
 )

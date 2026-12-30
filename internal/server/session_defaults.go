@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 	"github.com/akonwi/kit/internal/httpapi"
 	kitsession "github.com/akonwi/kit/internal/session"
 	"github.com/akonwi/kit/internal/settings"

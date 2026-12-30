@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/akonwi/kit/droids/mcp"
+	"github.com/akonwi/droids/mcp"
 	"modernc.org/quickjs"
 )
 

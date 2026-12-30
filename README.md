@@ -12,9 +12,8 @@ and outstanding work is tracked in [Kit issues](https://github.com/akonwi/kit/is
 ## Architecture
 
 - one Go executable for the CLI, daemon/server, agent orchestration, and TUI
-- a reusable public [`droids`](./droids) agent runtime, importable as
-  `github.com/akonwi/kit/droids` and seeded from
-  [`github.com/akonwi/droids`](https://github.com/akonwi/droids)
+- the [`droids`](https://github.com/akonwi/droids) agent runtime, an
+  application-neutral Go module that Kit requires at a tagged release
 - a native terminal client in [`apps/cli`](apps/cli), written in Ard with the
   [Cooper](https://github.com/akonwi/cooper) terminal UI toolkit
 - SQLite for authoritative session/runtime state

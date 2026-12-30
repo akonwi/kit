@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 	"github.com/akonwi/kit/internal/session"
 	"github.com/akonwi/kit/internal/storage"
 )

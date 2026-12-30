@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 func TestPlainPostKeepsFullEscapedBodyOutsideDetails(t *testing.T) {

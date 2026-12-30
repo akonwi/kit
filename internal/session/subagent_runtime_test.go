@@ -11,8 +11,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/akonwi/droids"
 	protocol "github.com/akonwi/kit/api/contract"
-	"github.com/akonwi/kit/droids"
 	"github.com/akonwi/kit/internal/subagent"
 )
 

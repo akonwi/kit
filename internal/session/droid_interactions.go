@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 // droid_interactions.go — the session droid's interactions, projected into

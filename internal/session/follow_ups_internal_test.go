@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 // A snapshot waits until Kit has followed every turn the droid started, so a

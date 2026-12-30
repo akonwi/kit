@@ -3,7 +3,7 @@ package session
 import (
 	"testing"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 func TestProjectDroidErrorKind(t *testing.T) {

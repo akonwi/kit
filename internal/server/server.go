@@ -21,8 +21,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/akonwi/kit/droids"
-	"github.com/akonwi/kit/droids/alarm"
+	"github.com/akonwi/droids"
+	"github.com/akonwi/droids/alarm"
 	kitannotation "github.com/akonwi/kit/internal/annotation"
 	"github.com/akonwi/kit/internal/apphome"
 	"github.com/akonwi/kit/internal/attachment"

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 const interactionTestSession = "session_0123456789abcdef0123456789abcdef"

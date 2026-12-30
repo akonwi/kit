@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 	"github.com/akonwi/kit/internal/httpapi"
 	"github.com/akonwi/kit/internal/settings"
 )

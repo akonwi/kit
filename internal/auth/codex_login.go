@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/akonwi/kit/droids"
-	codexauth "github.com/akonwi/kit/droids/openaicodex"
+	"github.com/akonwi/droids"
+	codexauth "github.com/akonwi/droids/openaicodex"
 )
 
 // OpenAICodexDeviceInstructions are safe, non-secret values an application can

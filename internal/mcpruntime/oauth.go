@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	droidsmcp "github.com/akonwi/kit/droids/mcp"
+	droidsmcp "github.com/akonwi/droids/mcp"
 	kitauth "github.com/akonwi/kit/internal/auth"
 	sdkauth "github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"

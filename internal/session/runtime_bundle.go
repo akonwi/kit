@@ -12,8 +12,8 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/akonwi/kit/droids"
-	"github.com/akonwi/kit/droids/mcp"
+	"github.com/akonwi/droids"
+	"github.com/akonwi/droids/mcp"
 	"github.com/akonwi/kit/internal/attachment"
 	"github.com/akonwi/kit/internal/codemode"
 	"github.com/akonwi/kit/internal/codingtools"

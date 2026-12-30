@@ -28,4 +28,5 @@ Provider text is untrusted. Kit keeps only the explanation fields of a
 provider's error response, not the whole body, and makes them safe to show:
 one line of at most 300 bytes without control or bidirectional characters.
 It does not otherwise change what the provider said. The full SDK rule is
-described under provider errors in [`docs/droids-sdk.md`](../droids-sdk.md).
+described under provider errors in the
+[droids specification](https://github.com/akonwi/droids/blob/main/docs/spec.md#assistant-streams).

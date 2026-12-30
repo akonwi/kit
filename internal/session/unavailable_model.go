@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 // unavailableSessionModel binds the model a session saved even though the

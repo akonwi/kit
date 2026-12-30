@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 // ToolName is the model-facing name of the tasks tool.

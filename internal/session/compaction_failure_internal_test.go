@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 )
 
 func TestCompactionFailureClassification(t *testing.T) {

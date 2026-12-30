@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	droidsmcp "github.com/akonwi/kit/droids/mcp"
+	droidsmcp "github.com/akonwi/droids/mcp"
 	kitauth "github.com/akonwi/kit/internal/auth"
 )
 

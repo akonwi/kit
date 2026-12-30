@@ -11,8 +11,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/akonwi/kit/droids"
-	droidsmcp "github.com/akonwi/kit/droids/mcp"
+	"github.com/akonwi/droids"
+	droidsmcp "github.com/akonwi/droids/mcp"
 	"github.com/akonwi/kit/internal/bgtask"
 	"github.com/akonwi/kit/internal/inspectimage"
 	"github.com/akonwi/kit/internal/scratchpad"

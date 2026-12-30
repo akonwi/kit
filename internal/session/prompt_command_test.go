@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 	"github.com/akonwi/kit/internal/apphome"
 	"github.com/akonwi/kit/internal/promptcommands"
 	"github.com/akonwi/kit/internal/session"

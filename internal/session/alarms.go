@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/akonwi/kit/droids"
-	"github.com/akonwi/kit/droids/alarm"
+	"github.com/akonwi/droids"
+	"github.com/akonwi/droids/alarm"
 )
 
 // WithAlarmTools enables the given scheduler's tools for persistent primary sessions.

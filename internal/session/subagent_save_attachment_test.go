@@ -5,7 +5,7 @@ package session
 import (
 	"testing"
 
-	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/droids"
 	"github.com/akonwi/kit/internal/attachment"
 	"github.com/akonwi/kit/internal/saveattachment"
 	"github.com/akonwi/kit/internal/subagent"

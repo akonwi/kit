@@ -16,8 +16,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/akonwi/kit/droids"
-	"github.com/akonwi/kit/droids/sqlitestore"
+	"github.com/akonwi/droids"
+	"github.com/akonwi/droids/sqlitestore"
 	kitannotation "github.com/akonwi/kit/internal/annotation"
 	"github.com/akonwi/kit/internal/attachment"
 	"github.com/akonwi/kit/internal/bgtask"
