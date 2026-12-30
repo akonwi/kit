@@ -1,0 +1,582 @@
+{
+ "vellum": 2,
+ "uses": ["../apple/flows/settings.json"],
+ "tokens": {},
+ "themes": {},
+ "components": {},
+ "boards": [
+  {
+   "id": "nam",
+   "name": "iPhone Settings · Scope",
+   "style": {"layout": "column", "width": 1358, "gap": 26, "padding": 40, "fill": "$color-surface-raised"},
+   "children": [
+    {
+     "id": "nan",
+     "name": "Decision",
+     "text": "iPhone Settings  ·  A selected",
+     "style": {"size": 27, "color": "$color-text", "weight": 700}
+    },
+    {
+     "id": "nao",
+     "name": "Options",
+     "children": [
+      {
+       "id": "nap",
+       "name": "Shipped  /  Send Button",
+       "children": [
+        {
+         "id": "naq",
+         "name": "Shipped  /  Send Button",
+         "text": "Shipped  /  Send Button",
+         "style": {"size": 17, "color": "$color-text", "weight": 600}
+        },
+        {
+         "id": "nar",
+         "name": "The new composer uses + for atta",
+         "text": "The new composer uses + for attachments and commands, so this preference no longer applies.",
+         "style": {
+          "size": 14,
+          "color": "$color-text-muted",
+          "weight": 400,
+          "width": "full",
+          "wrap": true,
+          "line_height": 19
+         }
+        },
+        {
+         "id": "nas",
+         "name": "iPhone",
+         "children": [
+          {"id": "nnj", "name": "IOSStatusBar", "component": "IOSStatusBar", "props": {}},
+          {"id": "nnk", "name": "Settings", "component": "IOSHeader", "props": {"title": "Settings", "mode": "large"}},
+          {
+           "id": "nnl",
+           "name": "Sections",
+           "children": [
+            {
+             "id": "nnm",
+             "name": "IOSSection",
+             "component": "IOSSection",
+             "props": {"header": "SEND BUTTON", "note": "Press and hold the send button for attachments and commands."},
+             "children": [
+              {
+               "id": "nnn",
+               "name": "Press and Hold",
+               "component": "IOSItem",
+               "props": {"label": "Press and Hold", "accessory": "check"}
+              },
+              {
+               "id": "nno",
+               "name": "Split Button",
+               "component": "IOSItem",
+               "props": {"label": "Split Button", "accessory": "none", "edge": "last"}
+              }
+             ]
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "gap": 26, "padding": [16, 0]}
+          },
+          {
+           "id": "nnp",
+           "name": "IOSTabBar",
+           "component": "IOSTabBar",
+           "props": {},
+           "children": [
+            {
+             "id": "nnq",
+             "name": "Sessions",
+             "component": "IOSTab",
+             "props": {"label": "Sessions", "current": "no"},
+             "children": [
+              {
+               "id": "nnr",
+               "name": "Icon",
+               "children": [
+                {
+                 "id": "nns",
+                 "name": "terminal-window",
+                 "icon": "terminal-window",
+                 "style": {"size": 24, "color": "$color-text"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            },
+            {
+             "id": "nnt",
+             "name": "Servers",
+             "component": "IOSTab",
+             "props": {"label": "Servers", "current": "no"},
+             "children": [
+              {
+               "id": "nnu",
+               "name": "Icon",
+               "children": [
+                {
+                 "id": "nnv",
+                 "name": "hard-drives",
+                 "icon": "hard-drives",
+                 "style": {"size": 24, "color": "$color-text"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            },
+            {
+             "id": "nnw",
+             "name": "Settings",
+             "component": "IOSTab",
+             "props": {"label": "Settings", "current": "yes"},
+             "children": [
+              {
+               "id": "nnx",
+               "name": "Icon",
+               "children": [
+                {"id": "nny", "name": "gear", "icon": "gear", "style": {"size": 24, "color": "$color-accent"}}
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            }
+           ],
+           "style": {"pin": {"left": 16, "right": 16, "bottom": 26}}
+          },
+          {
+           "id": "nnz",
+           "name": "IOSHomeIndicator",
+           "component": "IOSHomeIndicator",
+           "props": {},
+           "style": {"pin": {"bottom": 8, "center_x": 0}}
+          }
+         ],
+         "style": {
+          "layout": "column",
+          "align": "stretch",
+          "width": 402,
+          "height": 874,
+          "clip": true,
+          "continuous": true,
+          "fill": "$ios-grouped",
+          "radius": 62,
+          "border": {"color": "$color-border", "width": 1}
+         }
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 12}
+      },
+      {
+       "id": "nat",
+       "name": "A  /  Appearance",
+       "children": [
+        {
+         "id": "nau",
+         "name": "A  /  Appearance",
+         "text": "A  /  Appearance",
+         "style": {"size": 17, "color": "$color-text", "weight": 600}
+        },
+        {
+         "id": "nav",
+         "name": "Follow iOS or choose a mode just",
+         "text": "Follow iOS or choose a mode just for Kit. Text size follows Dynamic Type.",
+         "style": {
+          "size": 14,
+          "color": "$color-text-muted",
+          "weight": 400,
+          "width": "full",
+          "wrap": true,
+          "line_height": 19
+         }
+        },
+        {
+         "id": "naw",
+         "name": "iPhone",
+         "children": [
+          {"id": "nax", "name": "IOSStatusBar", "component": "IOSStatusBar", "props": {}},
+          {"id": "nay", "name": "Settings", "component": "IOSHeader", "props": {"title": "Settings", "mode": "large"}},
+          {
+           "id": "naz",
+           "name": "Sections",
+           "children": [
+            {
+             "id": "nb0",
+             "name": "IOSSection",
+             "component": "IOSSection",
+             "props": {"header": "APPEARANCE", "kind": "plain", "noted": "no"},
+             "children": [
+              {
+               "id": "nb1",
+               "name": "Appearance",
+               "children": [
+                {
+                 "id": "nb2",
+                 "name": "IOSSegments",
+                 "component": "IOSSegments",
+                 "props": {},
+                 "children": [
+                  {
+                   "id": "nb3",
+                   "name": "System",
+                   "component": "IOSSegment",
+                   "props": {"label": "System", "selected": "yes"}
+                  },
+                  {
+                   "id": "nb4",
+                   "name": "Light",
+                   "component": "IOSSegment",
+                   "props": {"label": "Light", "selected": "no"}
+                  },
+                  {
+                   "id": "nb5",
+                   "name": "Dark",
+                   "component": "IOSSegment",
+                   "props": {"label": "Dark", "selected": "no"}
+                  }
+                 ],
+                 "style": {"width": "full"}
+                },
+                {
+                 "id": "nb6",
+                 "name": "SettingsPreview",
+                 "component": "SettingsPreview",
+                 "props": {},
+                 "parts": {
+                  "Show me the change.": {"size": 16},
+                  "The preview now follows the them": {"size": 16},
+                  "let color = theme.accent": {"size": 14}
+                 }
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 16, "padding": [0, 16]}
+              }
+             ]
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "gap": 26, "padding": [16, 0]}
+          },
+          {
+           "id": "nb7",
+           "name": "IOSTabBar",
+           "component": "IOSTabBar",
+           "props": {},
+           "children": [
+            {
+             "id": "njf",
+             "name": "Sessions",
+             "component": "IOSTab",
+             "props": {"label": "Sessions", "current": "no"},
+             "children": [
+              {
+               "id": "njg",
+               "name": "Icon",
+               "children": [
+                {
+                 "id": "njh",
+                 "name": "terminal-window",
+                 "icon": "terminal-window",
+                 "style": {"size": 24, "color": "$color-text"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            },
+            {
+             "id": "nji",
+             "name": "Servers",
+             "component": "IOSTab",
+             "props": {"label": "Servers", "current": "no"},
+             "children": [
+              {
+               "id": "njw",
+               "name": "Icon",
+               "children": [
+                {
+                 "id": "njx",
+                 "name": "hard-drives",
+                 "icon": "hard-drives",
+                 "style": {"size": 24, "color": "$color-text"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            },
+            {
+             "id": "njz",
+             "name": "Settings",
+             "component": "IOSTab",
+             "props": {"label": "Settings", "current": "yes"},
+             "children": [
+              {
+               "id": "nmf",
+               "name": "Icon",
+               "children": [
+                {"id": "nmg", "name": "gear", "icon": "gear", "style": {"size": 24, "color": "$color-accent"}}
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            }
+           ],
+           "style": {"pin": {"left": 16, "right": 16, "bottom": 26}}
+          },
+          {
+           "id": "nmh",
+           "name": "IOSHomeIndicator",
+           "component": "IOSHomeIndicator",
+           "props": {},
+           "style": {"pin": {"bottom": 8, "center_x": 0}}
+          }
+         ],
+         "style": {
+          "layout": "column",
+          "align": "stretch",
+          "width": 402,
+          "height": 874,
+          "clip": true,
+          "continuous": true,
+          "fill": "$ios-grouped",
+          "radius": 62,
+          "border": {"color": "$color-border", "width": 1}
+         }
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 12}
+      },
+      {
+       "id": "nmi",
+       "name": "B  /  Appearance and reading",
+       "children": [
+        {
+         "id": "nmj",
+         "name": "B  /  Appearance and reading",
+         "text": "B  /  Appearance and reading",
+         "style": {"size": 17, "color": "$color-text", "weight": 600}
+        },
+        {
+         "id": "nmk",
+         "name": "Also adjust code size relative t",
+         "text": "Also adjust code size relative to Dynamic Type and choose whether long diff lines wrap.",
+         "style": {
+          "size": 14,
+          "color": "$color-text-muted",
+          "weight": 400,
+          "width": "full",
+          "wrap": true,
+          "line_height": 19
+         }
+        },
+        {
+         "id": "nml",
+         "name": "iPhone",
+         "children": [
+          {"id": "nmm", "name": "IOSStatusBar", "component": "IOSStatusBar", "props": {}},
+          {"id": "nmn", "name": "Settings", "component": "IOSHeader", "props": {"title": "Settings", "mode": "large"}},
+          {
+           "id": "nmo",
+           "name": "Sections",
+           "children": [
+            {
+             "id": "nmp",
+             "name": "IOSSection",
+             "component": "IOSSection",
+             "props": {"header": "APPEARANCE", "kind": "plain", "noted": "no"},
+             "children": [
+              {
+               "id": "nmq",
+               "name": "Appearance",
+               "children": [
+                {
+                 "id": "nmr",
+                 "name": "IOSSegments",
+                 "component": "IOSSegments",
+                 "props": {},
+                 "children": [
+                  {
+                   "id": "nms",
+                   "name": "System",
+                   "component": "IOSSegment",
+                   "props": {"label": "System", "selected": "yes"}
+                  },
+                  {
+                   "id": "nmt",
+                   "name": "Light",
+                   "component": "IOSSegment",
+                   "props": {"label": "Light", "selected": "no"}
+                  },
+                  {
+                   "id": "nmu",
+                   "name": "Dark",
+                   "component": "IOSSegment",
+                   "props": {"label": "Dark", "selected": "no"}
+                  }
+                 ],
+                 "style": {"width": "full"}
+                },
+                {
+                 "id": "nmv",
+                 "name": "SettingsPreview",
+                 "component": "SettingsPreview",
+                 "props": {},
+                 "parts": {
+                  "Show me the change.": {"size": 16},
+                  "The preview now follows the them": {"size": 16},
+                  "let color = theme.accent": {"size": 14}
+                 }
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 16, "padding": [0, 16]}
+              }
+             ]
+            },
+            {
+             "id": "nmw",
+             "name": "IOSSection",
+             "component": "IOSSection",
+             "props": {"header": "READING", "noted": "no"},
+             "children": [
+              {
+               "id": "nmx",
+               "name": "Code size",
+               "component": "IOSItem",
+               "props": {"label": "Code size", "accessory": "updown"},
+               "children": [
+                {
+                 "id": "nmy",
+                 "name": "Default",
+                 "text": "Default",
+                 "style": {"size": 16, "color": "$color-text-muted", "weight": 400},
+                 "fills": "trailing"
+                }
+               ]
+              },
+              {
+               "id": "nmz",
+               "name": "Wrap diff lines",
+               "component": "IOSItem",
+               "props": {"label": "Wrap diff lines", "accessory": "none", "edge": "last"},
+               "children": [
+                {
+                 "id": "nn0",
+                 "name": "IOSSwitch",
+                 "component": "IOSSwitch",
+                 "props": {"on": "off"},
+                 "fills": "trailing"
+                }
+               ]
+              }
+             ]
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "gap": 26, "padding": [16, 0]}
+          },
+          {
+           "id": "nn1",
+           "name": "IOSTabBar",
+           "component": "IOSTabBar",
+           "props": {},
+           "children": [
+            {
+             "id": "nn2",
+             "name": "Sessions",
+             "component": "IOSTab",
+             "props": {"label": "Sessions", "current": "no"},
+             "children": [
+              {
+               "id": "nn3",
+               "name": "Icon",
+               "children": [
+                {
+                 "id": "nn4",
+                 "name": "terminal-window",
+                 "icon": "terminal-window",
+                 "style": {"size": 24, "color": "$color-text"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            },
+            {
+             "id": "nn5",
+             "name": "Servers",
+             "component": "IOSTab",
+             "props": {"label": "Servers", "current": "no"},
+             "children": [
+              {
+               "id": "nn6",
+               "name": "Icon",
+               "children": [
+                {
+                 "id": "nn7",
+                 "name": "hard-drives",
+                 "icon": "hard-drives",
+                 "style": {"size": 24, "color": "$color-text"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            },
+            {
+             "id": "nn8",
+             "name": "Settings",
+             "component": "IOSTab",
+             "props": {"label": "Settings", "current": "yes"},
+             "children": [
+              {
+               "id": "nn9",
+               "name": "Icon",
+               "children": [
+                {"id": "nna", "name": "gear", "icon": "gear", "style": {"size": 24, "color": "$color-accent"}}
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            }
+           ],
+           "style": {"pin": {"left": 16, "right": 16, "bottom": 26}}
+          },
+          {
+           "id": "nnb",
+           "name": "IOSHomeIndicator",
+           "component": "IOSHomeIndicator",
+           "props": {},
+           "style": {"pin": {"bottom": 8, "center_x": 0}}
+          }
+         ],
+         "style": {
+          "layout": "column",
+          "align": "stretch",
+          "width": 402,
+          "height": 874,
+          "clip": true,
+          "continuous": true,
+          "fill": "$ios-grouped",
+          "radius": 62,
+          "border": {"color": "$color-border", "width": 1}
+         }
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 12}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 36}
+    }
+   ],
+   "at": [0, 0],
+   "theme": "light"
+  }
+ ]
+}

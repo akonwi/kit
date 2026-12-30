@@ -1,7 +1,7 @@
 {
  "vellum": 2,
  "target": "web",
- "uses": ["../mica-forward.json"],
+ "uses": ["../mica-forward.json", "settings.json"],
  "tokens": {},
  "themes": {},
  "components": {
@@ -91,62 +91,7 @@
            "id": "n1f",
            "name": "Settings",
            "children": [
-            {
-             "id": "n1g",
-             "name": "Settings sections",
-             "children": [
-              {
-               "id": "n1h",
-               "name": "General",
-               "component": "MacRow",
-               "props": {"label": "General", "glyph": "gear", "lead": "glyph", "state": "rest"},
-               "style": {"radius": "$radius-full", "height": 34}
-              },
-              {
-               "id": "n1i",
-               "name": "Appearance",
-               "component": "MacRow",
-               "props": {"label": "Appearance", "glyph": "palette", "lead": "glyph", "state": "rest"},
-               "style": {"radius": "$radius-full", "height": 34}
-              },
-              {
-               "id": "n1j",
-               "name": "Workspace",
-               "component": "MacRow",
-               "props": {"label": "Workspace", "glyph": "square-split-horizontal", "lead": "glyph", "state": "rest"},
-               "style": {"radius": "$radius-full", "height": 34}
-              },
-              {
-               "id": "n1k",
-               "name": "Servers",
-               "component": "MacRow",
-               "props": {"label": "Servers", "glyph": "hard-drives", "lead": "glyph", "state": "selected"},
-               "style": {"radius": "$radius-full", "height": 34}
-              },
-              {
-               "id": "n1l",
-               "name": "Providers",
-               "component": "MacRow",
-               "props": {"label": "Providers", "glyph": "plugs-connected", "lead": "glyph", "state": "rest"},
-               "style": {"radius": "$radius-full", "height": 34}
-              },
-              {
-               "id": "n1m",
-               "name": "Models",
-               "component": "MacRow",
-               "props": {"label": "Models", "glyph": "robot", "lead": "glyph", "state": "rest"},
-               "style": {"radius": "$radius-full", "height": 34}
-              },
-              {
-               "id": "n1n",
-               "name": "Dictation",
-               "component": "MacRow",
-               "props": {"label": "Dictation", "glyph": "microphone", "lead": "glyph", "state": "rest"},
-               "style": {"radius": "$radius-full", "height": 34}
-              }
-             ],
-             "style": {"layout": "column", "align": "stretch", "gap": 2, "width": 184, "padding": [62, 8, 8, 8]}
-            },
+            {"id": "n1g", "name": "Settings sections", "component": "SettingsSidebar", "props": {"section": "Servers"}},
             {
              "id": "n1o",
              "name": "Servers",

@@ -50,3 +50,4 @@ as the target. Copying an image or file is a separate action.
 | Notes: the shared scratchpad, autosave, conflict review and recovery | [notes.md](notes.md) |
 | Shell: shared terminals, keyboard input, background tasks, logs and recovery | [shell.md](shell.md) |
 | Browser: Mac tabs, agent actions, page comments, screenshots, downloads and iPhone links | [browser.md](browser.md) |
+| Settings: appearance, workspace preferences and updates | [settings.md](settings.md) |

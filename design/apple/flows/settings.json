@@ -1,0 +1,2458 @@
+{
+ "vellum": 2,
+ "uses": ["../mica-forward.json"],
+ "tokens": {},
+ "themes": {},
+ "components": {
+  "SettingsSidebar": {
+   "name": "SettingsSidebar",
+   "props": {"section": "Appearance"},
+   "choices": {"section": ["Appearance", "Workspace", "Servers", "Models", "Providers", "Updates"]},
+   "children": [
+    {
+     "name": "Appearance",
+     "component": "MacRow",
+     "props": {"label": "Appearance", "glyph": "palette", "lead": "glyph"},
+     "style": {"radius": "$radius-full", "height": 34}
+    },
+    {
+     "name": "Workspace",
+     "component": "MacRow",
+     "props": {"label": "Workspace", "glyph": "square-split-horizontal", "lead": "glyph"},
+     "style": {"radius": "$radius-full", "height": 34}
+    },
+    {
+     "name": "Servers",
+     "component": "MacRow",
+     "props": {"label": "Servers", "glyph": "hard-drives", "lead": "glyph"},
+     "style": {"radius": "$radius-full", "height": 34}
+    },
+    {
+     "name": "Models",
+     "component": "MacRow",
+     "props": {"label": "Models", "glyph": "stack", "lead": "glyph"},
+     "style": {"radius": "$radius-full", "height": 34}
+    },
+    {
+     "name": "Providers",
+     "component": "MacRow",
+     "props": {"label": "Providers", "glyph": "plugs-connected", "lead": "glyph"},
+     "style": {"radius": "$radius-full", "height": 34}
+    },
+    {
+     "name": "Updates",
+     "component": "MacRow",
+     "props": {"label": "Updates", "glyph": "arrow-clockwise", "lead": "glyph"},
+     "style": {"radius": "$radius-full", "height": 34}
+    }
+   ],
+   "style": {"layout": "column", "align": "stretch", "width": 184, "gap": 2, "padding": [62, 8, 8, 8]},
+   "variants": [
+    {"when": {"section": "Appearance"}, "parts": {"Appearance": {"fill": "$mac-selection"}}},
+    {"when": {"section": "Workspace"}, "parts": {"Workspace": {"fill": "$mac-selection"}}},
+    {"when": {"section": "Servers"}, "parts": {"Servers": {"fill": "$mac-selection"}}},
+    {"when": {"section": "Models"}, "parts": {"Models": {"fill": "$mac-selection"}}},
+    {"when": {"section": "Providers"}, "parts": {"Providers": {"fill": "$mac-selection"}}},
+    {"when": {"section": "Updates"}, "parts": {"Updates": {"fill": "$mac-selection"}}}
+   ]
+  },
+  "SettingsPreview": {
+   "name": "SettingsPreview",
+   "children": [
+    {
+     "name": "User",
+     "children": [
+      {
+       "name": "Show me the change.",
+       "text": "Show me the change.",
+       "style": {"size": 13, "color": "$color-text", "weight": 400}
+      }
+     ],
+     "style": {
+      "layout": "row",
+      "align": "center",
+      "padding": [7, 11],
+      "fill": "$kit-user-turn",
+      "radius": 12,
+      "align_self": "start"
+     }
+    },
+    {
+     "name": "The preview now follows the them",
+     "text": "The preview now follows the theme.",
+     "style": {"size": 13, "color": "$color-text", "weight": 400}
+    },
+    {
+     "name": "Code",
+     "children": [
+      {
+       "name": "let color = theme.accent",
+       "text": "let color = theme.accent",
+       "style": {"size": 12, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+      }
+     ],
+     "style": {"layout": "row", "align": "center", "padding": [8, 10], "fill": "$color-text/5", "radius": 8}
+    }
+   ],
+   "style": {
+    "layout": "column",
+    "align": "stretch",
+    "gap": 10,
+    "padding": 14,
+    "fill": "$color-surface",
+    "radius": 12,
+    "continuous": true,
+    "border": {"width": 1, "color": "$color-border"},
+    "width": "full"
+   }
+  },
+  "FontSizeControl": {
+   "name": "FontSizeControl",
+   "props": {"value": "13 pt"},
+   "children": [
+    {"name": "Value", "text": "13 pt", "style": {"size": 13, "color": "$color-text", "weight": 500}, "slot": "value"},
+    {
+     "name": "Stepper",
+     "children": [
+      {"name": "More", "icon": "caret-up", "style": {"size": 10, "color": "$color-text"}},
+      {"name": "Less", "icon": "caret-down", "style": {"size": 10, "color": "$color-text"}}
+     ],
+     "style": {
+      "layout": "column",
+      "align": "stretch",
+      "padding": [2, 5],
+      "gap": 1,
+      "radius": 10,
+      "fill": "$color-fill-active"
+     }
+    }
+   ],
+   "style": {"layout": "row", "align": "center", "gap": 8}
+  }
+ },
+ "boards": [
+  {
+   "id": "n17",
+   "name": "01 · Mac appearance",
+   "style": {
+    "layout": "column",
+    "width": 2024,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n18",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n19",
+       "name": "SETTINGS   /   01    ·    MAC AP",
+       "text": "SETTINGS   /   01    ·    MAC APPEARANCE",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "n1a",
+       "name": "Choose a theme for each appearan",
+       "text": "Choose a theme for each appearance",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n1b",
+       "name": "Open Settings with ⌘, or from th",
+       "text": "Open Settings with ⌘, or from the Kit menu. Changes apply to every Kit window on this Mac.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1944}
+    },
+    {
+     "id": "n1c",
+     "name": "States",
+     "children": [
+      {
+       "id": "n1d",
+       "name": "System  /  light appearance",
+       "children": [
+        {
+         "id": "n1e",
+         "name": "System  /  light appearance",
+         "text": "System  /  light appearance",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1f",
+         "name": "MacWindow",
+         "component": "MacWindow",
+         "props": {},
+         "children": [
+          {
+           "id": "n1g",
+           "name": "Settings",
+           "children": [
+            {
+             "id": "n1h",
+             "name": "SettingsSidebar",
+             "component": "SettingsSidebar",
+             "props": {"section": "Appearance"}
+            },
+            {
+             "id": "n1i",
+             "name": "Appearance",
+             "children": [
+              {
+               "id": "n1j",
+               "name": "Appearance",
+               "text": "Appearance",
+               "style": {"size": 23, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n1k",
+               "name": "MacSection",
+               "component": "MacSection",
+               "props": {"header": "", "headed": "no"},
+               "children": [
+                {
+                 "id": "n1l",
+                 "name": "Mode",
+                 "component": "MacFormRow",
+                 "props": {"label": "Mode", "detail": "", "lines": "one", "edge": "last"},
+                 "children": [
+                  {
+                   "id": "n1m",
+                   "name": "MacSegments",
+                   "component": "MacSegments",
+                   "props": {},
+                   "children": [
+                    {
+                     "id": "n1n",
+                     "name": "System",
+                     "component": "MacSegment",
+                     "props": {"label": "System", "selected": "yes"}
+                    },
+                    {
+                     "id": "n1o",
+                     "name": "Light",
+                     "component": "MacSegment",
+                     "props": {"label": "Light", "selected": "no"}
+                    },
+                    {
+                     "id": "n1p",
+                     "name": "Dark",
+                     "component": "MacSegment",
+                     "props": {"label": "Dark", "selected": "no"}
+                    }
+                   ],
+                   "fills": "trailing"
+                  }
+                 ],
+                 "style": {"padding": [9, 14]}
+                }
+               ]
+              },
+              {
+               "id": "n1q",
+               "name": "Themes",
+               "children": [
+                {
+                 "id": "n1r",
+                 "name": "Light",
+                 "children": [
+                  {
+                   "id": "n1s",
+                   "name": "Label",
+                   "children": [
+                    {
+                     "id": "n1t",
+                     "name": "Light theme",
+                     "text": "Light theme",
+                     "style": {"size": 13, "color": "$color-text", "weight": 600}
+                    },
+                    {
+                     "id": "n1u",
+                     "name": "Space",
+                     "children": [],
+                     "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                    },
+                    {
+                     "id": "n1v",
+                     "name": "Active",
+                     "text": "Active",
+                     "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+                    }
+                   ],
+                   "style": {"layout": "row", "align": "center"}
+                  },
+                  {
+                   "id": "n1w",
+                   "name": "MacPopUp",
+                   "component": "MacPopUp",
+                   "props": {"value": "Kit light"},
+                   "style": {"width": "full"}
+                  },
+                  {
+                   "id": "n1x",
+                   "name": "SettingsPreview",
+                   "component": "SettingsPreview",
+                   "props": {},
+                   "theme": "light"
+                  }
+                 ],
+                 "style": {"layout": "column", "align": "stretch", "width": 0, "grow": 1, "gap": 10}
+                },
+                {
+                 "id": "n1z",
+                 "name": "Dark",
+                 "children": [
+                  {
+                   "id": "n20",
+                   "name": "Label",
+                   "children": [
+                    {
+                     "id": "n21",
+                     "name": "Dark theme",
+                     "text": "Dark theme",
+                     "style": {"size": 13, "color": "$color-text", "weight": 600}
+                    },
+                    {
+                     "id": "n22",
+                     "name": "Space",
+                     "children": [],
+                     "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                    }
+                   ],
+                   "style": {"layout": "row", "align": "center"}
+                  },
+                  {
+                   "id": "n23",
+                   "name": "MacPopUp",
+                   "component": "MacPopUp",
+                   "props": {"value": "Kit dark"},
+                   "style": {"width": "full"}
+                  },
+                  {
+                   "id": "n24",
+                   "name": "SettingsPreview",
+                   "component": "SettingsPreview",
+                   "props": {},
+                   "theme": "dark"
+                  }
+                 ],
+                 "style": {"layout": "column", "align": "stretch", "width": 0, "grow": 1, "gap": 10}
+                }
+               ],
+               "style": {"layout": "row", "align": "start", "gap": 16}
+              },
+              {
+               "id": "n25",
+               "name": "MacSection",
+               "component": "MacSection",
+               "props": {"header": "", "headed": "no"},
+               "children": [
+                {
+                 "id": "n26",
+                 "name": "Window glass",
+                 "component": "MacFormRow",
+                 "props": {"label": "Window glass", "detail": "", "lines": "one", "edge": "inner"},
+                 "children": [
+                  {
+                   "id": "n2d",
+                   "name": "MacSwitch",
+                   "component": "MacSwitch",
+                   "props": {"on": "on", "state": "rest"},
+                   "fills": "trailing"
+                  }
+                 ],
+                 "style": {"padding": [9, 14]}
+                },
+                {
+                 "id": "n2s",
+                 "name": "Tint with theme",
+                 "component": "MacFormRow",
+                 "props": {"label": "Tint with theme", "detail": "", "lines": "one", "edge": "last"},
+                 "children": [
+                  {
+                   "id": "n2t",
+                   "name": "MacSwitch",
+                   "component": "MacSwitch",
+                   "props": {"on": "on", "state": "rest"},
+                   "fills": "trailing"
+                  }
+                 ],
+                 "style": {"padding": [9, 14]}
+                }
+               ]
+              },
+              {
+               "id": "n2u",
+               "name": "Fonts",
+               "children": [
+                {
+                 "id": "n2v",
+                 "name": "Type",
+                 "children": [
+                  {
+                   "id": "n2w",
+                   "name": "Typography",
+                   "text": "Typography",
+                   "style": {"size": 14, "color": "$color-text", "weight": 600}
+                  },
+                  {
+                   "id": "n2x",
+                   "name": "Space",
+                   "children": [],
+                   "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                  },
+                  {
+                   "id": "n2y",
+                   "name": "Restore Defaults",
+                   "component": "MacButton",
+                   "props": {"label": "Restore Defaults", "variant": "default", "size": "small"}
+                  }
+                 ],
+                 "style": {"layout": "row", "align": "center"}
+                },
+                {
+                 "id": "n2z",
+                 "name": "MacSection",
+                 "component": "MacSection",
+                 "props": {"header": "", "headed": "no"},
+                 "children": [
+                  {
+                   "id": "n30",
+                   "name": "Interface",
+                   "component": "MacFormRow",
+                   "props": {"label": "Interface", "detail": "", "lines": "one", "edge": "inner"},
+                   "children": [
+                    {
+                     "id": "n31",
+                     "name": "MacPopUp",
+                     "component": "MacPopUp",
+                     "props": {"value": "System"},
+                     "style": {"width": 168},
+                     "fills": "trailing"
+                    },
+                    {
+                     "id": "n32",
+                     "name": "FontSizeControl",
+                     "component": "FontSizeControl",
+                     "props": {"value": "13 pt"},
+                     "fills": "trailing"
+                    }
+                   ],
+                   "style": {"padding": [9, 14]}
+                  },
+                  {
+                   "id": "n33",
+                   "name": "Code and technical text",
+                   "component": "MacFormRow",
+                   "props": {"label": "Code and technical text", "detail": "", "lines": "one", "edge": "last"},
+                   "children": [
+                    {
+                     "id": "n34",
+                     "name": "MacPopUp",
+                     "component": "MacPopUp",
+                     "props": {"value": "JetBrains Mono"},
+                     "style": {"width": 168},
+                     "fills": "trailing"
+                    },
+                    {
+                     "id": "n35",
+                     "name": "FontSizeControl",
+                     "component": "FontSizeControl",
+                     "props": {"value": "12 pt"},
+                     "fills": "trailing"
+                    }
+                   ],
+                   "style": {"padding": [9, 14]}
+                  }
+                 ]
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 8}
+              }
+             ],
+             "style": {
+              "layout": "column",
+              "align": "stretch",
+              "gap": 18,
+              "grow": 1,
+              "shrink": 1,
+              "fill": "$color-surface",
+              "padding": [24, 26]
+             }
+            }
+           ],
+           "style": {"layout": "row", "align": "stretch", "fill": "$mac-window", "width": "full", "height": "full"}
+          }
+         ],
+         "style": {"width": "full", "height": 690}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 800, "gap": 12}
+      },
+      {
+       "id": "n36",
+       "name": "Dark  /  Reduce Transparency on",
+       "children": [
+        {
+         "id": "n37",
+         "name": "Dark  /  Reduce Transparency on",
+         "text": "Dark  /  Reduce Transparency on",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n38",
+         "name": "MacWindow",
+         "component": "MacWindow",
+         "props": {},
+         "children": [
+          {
+           "id": "n39",
+           "name": "Settings",
+           "children": [
+            {
+             "id": "n3a",
+             "name": "SettingsSidebar",
+             "component": "SettingsSidebar",
+             "props": {"section": "Appearance"}
+            },
+            {
+             "id": "n3b",
+             "name": "Appearance",
+             "children": [
+              {
+               "id": "n3c",
+               "name": "Appearance",
+               "text": "Appearance",
+               "style": {"size": 23, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n3d",
+               "name": "MacSection",
+               "component": "MacSection",
+               "props": {"header": "", "headed": "no"},
+               "children": [
+                {
+                 "id": "n3e",
+                 "name": "Mode",
+                 "component": "MacFormRow",
+                 "props": {"label": "Mode", "detail": "", "lines": "one", "edge": "last"},
+                 "children": [
+                  {
+                   "id": "n3f",
+                   "name": "MacSegments",
+                   "component": "MacSegments",
+                   "props": {},
+                   "children": [
+                    {
+                     "id": "n3g",
+                     "name": "System",
+                     "component": "MacSegment",
+                     "props": {"label": "System", "selected": "no"}
+                    },
+                    {
+                     "id": "n3h",
+                     "name": "Light",
+                     "component": "MacSegment",
+                     "props": {"label": "Light", "selected": "no"}
+                    },
+                    {
+                     "id": "n3i",
+                     "name": "Dark",
+                     "component": "MacSegment",
+                     "props": {"label": "Dark", "selected": "yes"}
+                    }
+                   ],
+                   "fills": "trailing"
+                  }
+                 ],
+                 "style": {"padding": [9, 14]}
+                }
+               ]
+              },
+              {
+               "id": "n3j",
+               "name": "Themes",
+               "children": [
+                {
+                 "id": "n3k",
+                 "name": "Light",
+                 "children": [
+                  {
+                   "id": "n47",
+                   "name": "Label",
+                   "children": [
+                    {
+                     "id": "n48",
+                     "name": "Light theme",
+                     "text": "Light theme",
+                     "style": {"size": 13, "color": "$color-text", "weight": 600}
+                    },
+                    {
+                     "id": "n49",
+                     "name": "Space",
+                     "children": [],
+                     "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                    }
+                   ],
+                   "style": {"layout": "row", "align": "center"}
+                  },
+                  {
+                   "id": "n4a",
+                   "name": "MacPopUp",
+                   "component": "MacPopUp",
+                   "props": {"value": "Kit light"},
+                   "style": {"width": "full"}
+                  },
+                  {
+                   "id": "n4b",
+                   "name": "SettingsPreview",
+                   "component": "SettingsPreview",
+                   "props": {},
+                   "theme": "light",
+                   "parts": {
+                    "Show me the change.": {"size": 15},
+                    "The preview now follows the them": {"size": 15},
+                    "let color = theme.accent": {"size": 14}
+                   }
+                  }
+                 ],
+                 "style": {"layout": "column", "align": "stretch", "width": 0, "grow": 1, "gap": 10}
+                },
+                {
+                 "id": "n4c",
+                 "name": "Dark",
+                 "style": {"layout": "column", "align": "stretch", "width": 0, "grow": 1, "gap": 10},
+                 "children": [
+                  {
+                   "id": "n4d",
+                   "name": "Label",
+                   "children": [
+                    {
+                     "id": "n4e",
+                     "name": "Dark theme",
+                     "text": "Dark theme",
+                     "style": {"size": 13, "color": "$color-text", "weight": 600}
+                    },
+                    {
+                     "id": "n4f",
+                     "name": "Space",
+                     "children": [],
+                     "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                    },
+                    {
+                     "id": "n4g",
+                     "name": "Active",
+                     "text": "Active",
+                     "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+                    }
+                   ],
+                   "style": {"layout": "row", "align": "center"}
+                  },
+                  {
+                   "id": "n4h",
+                   "name": "MacPopUp",
+                   "component": "MacPopUp",
+                   "props": {"value": "Kit dark"},
+                   "style": {"width": "full"}
+                  },
+                  {
+                   "id": "n4l",
+                   "name": "SettingsPreview",
+                   "component": "SettingsPreview",
+                   "props": {},
+                   "theme": "dark",
+                   "parts": {
+                    "Show me the change.": {"size": 15},
+                    "The preview now follows the them": {"size": 15},
+                    "let color = theme.accent": {"size": 14}
+                   }
+                  }
+                 ]
+                }
+               ],
+               "style": {"layout": "row", "align": "start", "gap": 16}
+              },
+              {
+               "id": "n4m",
+               "name": "MacSection",
+               "component": "MacSection",
+               "props": {"header": "", "headed": "no"},
+               "children": [
+                {
+                 "id": "n4n",
+                 "name": "Window glass",
+                 "component": "MacFormRow",
+                 "props": {
+                  "label": "Window glass",
+                  "detail": "Off while Reduce Transparency is on.",
+                  "lines": "two",
+                  "edge": "inner"
+                 },
+                 "children": [
+                  {
+                   "id": "n4o",
+                   "name": "MacSwitch",
+                   "component": "MacSwitch",
+                   "props": {"on": "on", "state": "rest"},
+                   "fills": "trailing"
+                  }
+                 ],
+                 "style": {"padding": [9, 14]}
+                },
+                {
+                 "id": "n4p",
+                 "name": "Tint with theme",
+                 "component": "MacFormRow",
+                 "props": {"label": "Tint with theme", "detail": "", "lines": "one", "edge": "last"},
+                 "children": [
+                  {
+                   "id": "n4q",
+                   "name": "MacSwitch",
+                   "component": "MacSwitch",
+                   "props": {"on": "on", "state": "disabled"},
+                   "fills": "trailing"
+                  }
+                 ],
+                 "style": {"padding": [9, 14]}
+                }
+               ]
+              },
+              {
+               "id": "n4r",
+               "name": "Fonts",
+               "children": [
+                {
+                 "id": "n4s",
+                 "name": "Type",
+                 "children": [
+                  {
+                   "id": "n4t",
+                   "name": "Typography",
+                   "text": "Typography",
+                   "style": {"size": 14, "color": "$color-text", "weight": 600}
+                  },
+                  {
+                   "id": "n4u",
+                   "name": "Space",
+                   "children": [],
+                   "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                  },
+                  {
+                   "id": "n4v",
+                   "name": "Restore Defaults",
+                   "component": "MacButton",
+                   "props": {"label": "Restore Defaults", "variant": "default", "size": "small"}
+                  }
+                 ],
+                 "style": {"layout": "row", "align": "center"}
+                },
+                {
+                 "id": "n4w",
+                 "name": "MacSection",
+                 "component": "MacSection",
+                 "props": {"header": "", "headed": "no"},
+                 "children": [
+                  {
+                   "id": "n4x",
+                   "name": "Interface",
+                   "component": "MacFormRow",
+                   "props": {"label": "Interface", "detail": "", "lines": "one", "edge": "inner"},
+                   "children": [
+                    {
+                     "id": "n4y",
+                     "name": "MacPopUp",
+                     "component": "MacPopUp",
+                     "props": {"value": "System"},
+                     "style": {"width": 168},
+                     "fills": "trailing"
+                    },
+                    {
+                     "id": "n4z",
+                     "name": "FontSizeControl",
+                     "component": "FontSizeControl",
+                     "props": {"value": "15 pt"},
+                     "fills": "trailing"
+                    }
+                   ],
+                   "style": {"padding": [9, 14]}
+                  },
+                  {
+                   "id": "n50",
+                   "name": "Code and technical text",
+                   "component": "MacFormRow",
+                   "props": {"label": "Code and technical text", "detail": "", "lines": "one", "edge": "last"},
+                   "children": [
+                    {
+                     "id": "n51",
+                     "name": "MacPopUp",
+                     "component": "MacPopUp",
+                     "props": {"value": "JetBrains Mono"},
+                     "style": {"width": 168},
+                     "fills": "trailing"
+                    },
+                    {
+                     "id": "n52",
+                     "name": "FontSizeControl",
+                     "component": "FontSizeControl",
+                     "props": {"value": "14 pt"},
+                     "fills": "trailing"
+                    }
+                   ],
+                   "style": {"padding": [9, 14]}
+                  }
+                 ]
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 8}
+              }
+             ],
+             "style": {
+              "layout": "column",
+              "align": "stretch",
+              "gap": 18,
+              "grow": 1,
+              "shrink": 1,
+              "fill": "$color-surface",
+              "padding": [24, 26]
+             }
+            }
+           ],
+           "style": {"layout": "row", "align": "stretch", "fill": "$mac-window", "width": "full", "height": "full"}
+          }
+         ],
+         "style": {"width": "full", "height": 690},
+         "theme": "dark"
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 800, "gap": 12}
+      },
+      {
+       "id": "n53",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n54",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n55",
+         "name": "Mode",
+         "children": [
+          {
+           "id": "n56",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n57",
+           "name": "Mode",
+           "text": "Mode",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n58",
+           "name": "System follows macOS. Light and ",
+           "text": "System follows macOS. Light and Dark stay fixed. Mark the active slot, even if both slots use the same theme.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n59",
+         "name": "Themes",
+         "children": [
+          {
+           "id": "n5a",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n5b",
+           "name": "Themes",
+           "text": "Themes",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n5c",
+           "name": "Available themes",
+           "text": "List only available themes. If a saved theme is missing, show the built-in fallback in the picker and preview.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n5d",
+         "name": "Glass",
+         "children": [
+          {
+           "id": "n5e",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n5f",
+           "name": "Glass",
+           "text": "Glass",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n5g",
+           "name": "When the frame is opaque, disabl",
+           "text": "When the frame is opaque, disable tint without clearing its value. Hide both controls before macOS 26.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n5h",
+         "name": "Typography",
+         "children": [
+          {
+           "id": "n5i",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n5j",
+           "name": "Typography",
+           "text": "Typography",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n5k",
+           "name": "Both previews use the selected f",
+           "text": "Both previews use the selected fonts. Restore Defaults resets only typography.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 34}
+    }
+   ],
+   "at": [0, 0],
+   "theme": "light"
+  },
+  {
+   "id": "n5l",
+   "name": "02 · Mac workspace",
+   "style": {
+    "layout": "column",
+    "width": 1964,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n5m",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n5n",
+       "name": "SETTINGS   /   02    ·    MAC WO",
+       "text": "SETTINGS   /   02    ·    MAC WORKSPACE",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "n5o",
+       "name": "Set how tiles, conversations and",
+       "text": "Set how tiles, conversations and diffs behave",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n5p",
+       "name": "Settings and the controls in the",
+       "text": "Settings and the controls in the workspace change the same preferences. Switching sessions keeps those choices.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1884}
+    },
+    {
+     "id": "n5q",
+     "name": "States",
+     "children": [
+      {
+       "id": "n5r",
+       "name": "Defaults  /  unified diff",
+       "children": [
+        {
+         "id": "n5s",
+         "name": "Defaults  /  unified diff",
+         "text": "Defaults  /  unified diff",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n5t",
+         "name": "MacWindow",
+         "component": "MacWindow",
+         "props": {},
+         "children": [
+          {
+           "id": "n5u",
+           "name": "Settings",
+           "children": [
+            {"id": "n5v", "name": "SettingsSidebar", "component": "SettingsSidebar", "props": {"section": "Workspace"}},
+            {
+             "id": "n5w",
+             "name": "Workspace",
+             "children": [
+              {
+               "id": "n5x",
+               "name": "Workspace",
+               "text": "Workspace",
+               "style": {"size": 23, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n5y",
+               "name": "MacSection",
+               "component": "MacSection",
+               "props": {"header": "Tiles", "headed": "yes"},
+               "children": [
+                {
+                 "id": "n5z",
+                 "name": "Focus follows the pointer",
+                 "component": "MacFormRow",
+                 "props": {
+                  "label": "Focus follows the pointer",
+                  "detail": "Move the pointer into a tile to focus it.",
+                  "lines": "two",
+                  "edge": "last"
+                 },
+                 "children": [
+                  {
+                   "id": "n60",
+                   "name": "MacSwitch",
+                   "component": "MacSwitch",
+                   "props": {"on": "on", "state": "rest"},
+                   "fills": "trailing"
+                  }
+                 ],
+                 "style": {"padding": [9, 14]}
+                }
+               ]
+              },
+              {
+               "id": "n61",
+               "name": "MacSection",
+               "component": "MacSection",
+               "props": {"header": "Conversation", "headed": "yes"},
+               "children": [
+                {
+                 "id": "n62",
+                 "name": "Full-width transcript",
+                 "component": "MacFormRow",
+                 "props": {
+                  "label": "Full-width transcript",
+                  "detail": "Use the available width instead of a centered column.",
+                  "lines": "two",
+                  "edge": "last"
+                 },
+                 "children": [
+                  {
+                   "id": "n63",
+                   "name": "MacSwitch",
+                   "component": "MacSwitch",
+                   "props": {"on": "off", "state": "rest"},
+                   "fills": "trailing"
+                  }
+                 ],
+                 "style": {"padding": [9, 14]}
+                }
+               ]
+              },
+              {
+               "id": "n64",
+               "name": "MacSection",
+               "component": "MacSection",
+               "props": {"header": "Diff", "headed": "yes"},
+               "children": [
+                {
+                 "id": "n65",
+                 "name": "Diff layout",
+                 "component": "MacFormRow",
+                 "props": {"label": "Diff layout", "detail": "", "lines": "one", "edge": "inner"},
+                 "children": [
+                  {
+                   "id": "n66",
+                   "name": "MacPopUp",
+                   "component": "MacPopUp",
+                   "props": {"value": "Unified"},
+                   "style": {"width": 132},
+                   "fills": "trailing"
+                  }
+                 ],
+                 "style": {"padding": [9, 14]}
+                },
+                {
+                 "id": "n67",
+                 "name": "Wrap diff lines",
+                 "component": "MacFormRow",
+                 "props": {"label": "Wrap diff lines", "detail": "", "lines": "one", "edge": "last"},
+                 "children": [
+                  {
+                   "id": "n68",
+                   "name": "MacSwitch",
+                   "component": "MacSwitch",
+                   "props": {"on": "off", "state": "rest"},
+                   "fills": "trailing"
+                  }
+                 ],
+                 "style": {"padding": [9, 14]}
+                }
+               ]
+              }
+             ],
+             "style": {
+              "layout": "column",
+              "align": "stretch",
+              "gap": 18,
+              "grow": 1,
+              "shrink": 1,
+              "fill": "$color-surface",
+              "padding": [24, 26]
+             }
+            }
+           ],
+           "style": {"layout": "row", "align": "stretch", "fill": "$mac-window", "width": "full", "height": "full"}
+          }
+         ],
+         "style": {"width": "full", "height": 510}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 770, "gap": 12}
+      },
+      {
+       "id": "n69",
+       "name": "Click to focus  /  side by side where it fits",
+       "children": [
+        {
+         "id": "n6a",
+         "name": "Click to focus  /  side by side ",
+         "text": "Click to focus  /  side by side where it fits",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n6b",
+         "name": "MacWindow",
+         "component": "MacWindow",
+         "props": {},
+         "children": [
+          {
+           "id": "n6c",
+           "name": "Settings",
+           "children": [
+            {"id": "n6d", "name": "SettingsSidebar", "component": "SettingsSidebar", "props": {"section": "Workspace"}},
+            {
+             "id": "n6e",
+             "name": "Workspace",
+             "children": [
+              {
+               "id": "n6f",
+               "name": "Workspace",
+               "text": "Workspace",
+               "style": {"size": 23, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n6g",
+               "name": "MacSection",
+               "component": "MacSection",
+               "props": {"header": "Tiles", "headed": "yes"},
+               "children": [
+                {
+                 "id": "n6h",
+                 "name": "Focus follows the pointer",
+                 "component": "MacFormRow",
+                 "props": {
+                  "label": "Focus follows the pointer",
+                  "detail": "Move the pointer into a tile to focus it.",
+                  "lines": "two",
+                  "edge": "last"
+                 },
+                 "children": [
+                  {
+                   "id": "n6i",
+                   "name": "MacSwitch",
+                   "component": "MacSwitch",
+                   "props": {"on": "off", "state": "rest"},
+                   "fills": "trailing"
+                  }
+                 ],
+                 "style": {"padding": [9, 14]}
+                }
+               ]
+              },
+              {
+               "id": "n6j",
+               "name": "MacSection",
+               "component": "MacSection",
+               "props": {"header": "Conversation", "headed": "yes"},
+               "children": [
+                {
+                 "id": "n6k",
+                 "name": "Full-width transcript",
+                 "component": "MacFormRow",
+                 "props": {
+                  "label": "Full-width transcript",
+                  "detail": "Use the available width instead of a centered column.",
+                  "lines": "two",
+                  "edge": "last"
+                 },
+                 "children": [
+                  {
+                   "id": "n6l",
+                   "name": "MacSwitch",
+                   "component": "MacSwitch",
+                   "props": {"on": "on", "state": "rest"},
+                   "fills": "trailing"
+                  }
+                 ],
+                 "style": {"padding": [9, 14]}
+                }
+               ]
+              },
+              {
+               "id": "n6m",
+               "name": "MacSection",
+               "component": "MacSection",
+               "props": {"header": "Diff", "headed": "yes"},
+               "children": [
+                {
+                 "id": "n6n",
+                 "name": "Diff layout",
+                 "component": "MacFormRow",
+                 "props": {
+                  "label": "Diff layout",
+                  "detail": "Narrow panes always use one column.",
+                  "lines": "two",
+                  "edge": "inner"
+                 },
+                 "children": [
+                  {
+                   "id": "n6o",
+                   "name": "MacPopUp",
+                   "component": "MacPopUp",
+                   "props": {"value": "Side by side"},
+                   "style": {"width": 132},
+                   "fills": "trailing"
+                  }
+                 ],
+                 "style": {"padding": [9, 14]}
+                },
+                {
+                 "id": "n6p",
+                 "name": "Wrap diff lines",
+                 "component": "MacFormRow",
+                 "props": {"label": "Wrap diff lines", "detail": "", "lines": "one", "edge": "last"},
+                 "children": [
+                  {
+                   "id": "n6q",
+                   "name": "MacSwitch",
+                   "component": "MacSwitch",
+                   "props": {"on": "on", "state": "rest"},
+                   "fills": "trailing"
+                  }
+                 ],
+                 "style": {"padding": [9, 14]}
+                }
+               ]
+              }
+             ],
+             "style": {
+              "layout": "column",
+              "align": "stretch",
+              "gap": 18,
+              "grow": 1,
+              "shrink": 1,
+              "fill": "$color-surface",
+              "padding": [24, 26]
+             }
+            }
+           ],
+           "style": {"layout": "row", "align": "stretch", "fill": "$mac-window", "width": "full", "height": "full"}
+          }
+         ],
+         "style": {"width": "full", "height": 510}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 770, "gap": 12}
+      },
+      {
+       "id": "n6r",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n6s",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n6t",
+         "name": "Focus",
+         "children": [
+          {
+           "id": "n6u",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n6v",
+           "name": "Focus",
+           "text": "Focus",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n6w",
+           "name": "With pointer focus off, click a ",
+           "text": "With pointer focus off, click a tile to focus it. Keyboard navigation works either way.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n6x",
+         "name": "Width",
+         "children": [
+          {
+           "id": "n6y",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n6z",
+           "name": "Width",
+           "text": "Width",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n70",
+           "name": "Keep the same text in view when ",
+           "text": "Keep the same text in view when the reading column changes. The composer keeps its own width.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n71",
+         "name": "Diff",
+         "children": [
+          {
+           "id": "n72",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n73",
+           "name": "Diff",
+           "text": "Diff",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n74",
+           "name": "If a pane gets too narrow, use U",
+           "text": "If a pane gets too narrow, use Unified until it widens again. Keep the saved layout.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n75",
+         "name": "Wrapping",
+         "children": [
+          {
+           "id": "n76",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n77",
+           "name": "Wrapping",
+           "text": "Wrapping",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n78",
+           "name": "Wrap long lines in either layout",
+           "text": "Wrap long lines in either layout. Turning it off restores horizontal scrolling.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 34}
+    }
+   ],
+   "at": [2160, 0],
+   "theme": "light"
+  },
+  {
+   "id": "n79",
+   "name": "03 · Mac updates",
+   "style": {
+    "layout": "column",
+    "width": 1732,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n7a",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n7b",
+       "name": "SETTINGS   /   03    ·    MAC UP",
+       "text": "SETTINGS   /   03    ·    MAC UPDATES",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "n7c",
+       "name": "Update the app separately from K",
+       "text": "Update the app separately from Kit Server",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n7d",
+       "name": "Settings → Updates shows Kit for",
+       "text": "Settings → Updates shows Kit for Mac. Settings → Servers shows the local server’s version and restart action.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1652}
+    },
+    {
+     "id": "n7e",
+     "name": "States",
+     "children": [
+      {
+       "id": "n7f",
+       "name": "Automatic checks  /  stable releases",
+       "children": [
+        {
+         "id": "n7g",
+         "name": "Automatic checks  /  stable rele",
+         "text": "Automatic checks  /  stable releases",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n7h",
+         "name": "MacWindow",
+         "component": "MacWindow",
+         "props": {},
+         "children": [
+          {
+           "id": "n7i",
+           "name": "Settings",
+           "children": [
+            {"id": "n7j", "name": "SettingsSidebar", "component": "SettingsSidebar", "props": {"section": "Updates"}},
+            {
+             "id": "n7k",
+             "name": "Updates",
+             "children": [
+              {
+               "id": "n7l",
+               "name": "Updates",
+               "text": "Updates",
+               "style": {"size": 23, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n7m",
+               "name": "MacSection",
+               "component": "MacSection",
+               "props": {"header": "", "headed": "no"},
+               "children": [
+                {
+                 "id": "n7n",
+                 "name": "Kit 0.9.2",
+                 "component": "MacFormRow",
+                 "props": {
+                  "label": "Kit 0.9.2",
+                  "detail": "Kit checks for updates every two hours.",
+                  "lines": "two",
+                  "edge": "last"
+                 },
+                 "children": [
+                  {
+                   "id": "n7o",
+                   "name": "Check Now",
+                   "component": "MacButton",
+                   "props": {"label": "Check Now", "variant": "default", "size": "regular"},
+                   "fills": "trailing"
+                  }
+                 ],
+                 "style": {"padding": [9, 14]}
+                }
+               ]
+              },
+              {
+               "id": "n7p",
+               "name": "MacSection",
+               "component": "MacSection",
+               "props": {"header": "", "headed": "no"},
+               "children": [
+                {
+                 "id": "n7q",
+                 "name": "Get beta updates",
+                 "component": "MacFormRow",
+                 "props": {
+                  "label": "Get beta updates",
+                  "detail": "Includes Kit for Mac and Kit Server. Turning this off keeps installed versions until newer releases arrive.",
+                  "lines": "two",
+                  "edge": "last"
+                 },
+                 "children": [
+                  {
+                   "id": "n7r",
+                   "name": "MacSwitch",
+                   "component": "MacSwitch",
+                   "props": {"on": "off", "state": "rest"},
+                   "fills": "trailing"
+                  }
+                 ],
+                 "style": {"padding": [9, 14]}
+                }
+               ]
+              }
+             ],
+             "style": {
+              "layout": "column",
+              "align": "stretch",
+              "gap": 18,
+              "grow": 1,
+              "shrink": 1,
+              "fill": "$color-surface",
+              "padding": [24, 26]
+             }
+            }
+           ],
+           "style": {"layout": "row", "align": "stretch", "fill": "$mac-window", "width": "full", "height": "full"}
+          }
+         ],
+         "style": {"width": "full", "height": 420}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 770, "gap": 12}
+      },
+      {
+       "id": "n7s",
+       "name": "Available, downloading, ready, failed and development builds",
+       "children": [
+        {
+         "id": "n7v",
+         "name": "Available, downloading, ready, f",
+         "text": "Available, downloading, ready, failed and development builds",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n7w",
+         "name": "States",
+         "children": [
+          {
+           "id": "n7x",
+           "name": "MacSection",
+           "component": "MacSection",
+           "props": {"header": "", "headed": "no"},
+           "children": [
+            {
+             "id": "n7y",
+             "name": "Kit 0.9.2",
+             "component": "MacFormRow",
+             "props": {"label": "Kit 0.9.2", "detail": "Kit 0.9.3 is available.", "lines": "two", "edge": "last"},
+             "children": [
+              {
+               "id": "n7z",
+               "name": "Update…",
+               "component": "MacButton",
+               "props": {"label": "Update…", "variant": "default", "size": "regular"},
+               "fills": "trailing"
+              }
+             ],
+             "style": {"padding": [9, 14]}
+            }
+           ]
+          },
+          {
+           "id": "n80",
+           "name": "MacSection",
+           "component": "MacSection",
+           "props": {"header": "", "headed": "no"},
+           "children": [
+            {
+             "id": "n81",
+             "name": "Kit 0.9.2",
+             "component": "MacFormRow",
+             "props": {"label": "Kit 0.9.2", "detail": "Downloading Kit 0.9.3… 42%", "lines": "two", "edge": "last"},
+             "style": {"padding": [9, 14]}
+            }
+           ]
+          },
+          {
+           "id": "n82",
+           "name": "MacSection",
+           "component": "MacSection",
+           "props": {"header": "", "headed": "no"},
+           "children": [
+            {
+             "id": "n85",
+             "name": "Kit 0.9.2",
+             "component": "MacFormRow",
+             "props": {
+              "label": "Kit 0.9.2",
+              "detail": "Kit 0.9.3 installs when you relaunch or quit.",
+              "lines": "two",
+              "edge": "last"
+             },
+             "children": [
+              {
+               "id": "n86",
+               "name": "Relaunch to Update",
+               "component": "MacButton",
+               "props": {"label": "Relaunch to Update", "variant": "default", "size": "regular"},
+               "fills": "trailing"
+              }
+             ],
+             "style": {"padding": [9, 14]}
+            }
+           ]
+          },
+          {
+           "id": "n87",
+           "name": "MacSection",
+           "component": "MacSection",
+           "props": {"header": "", "headed": "no"},
+           "children": [
+            {
+             "id": "n88",
+             "name": "Kit 0.9.2",
+             "component": "MacFormRow",
+             "props": {"label": "Kit 0.9.2", "detail": "The download failed.", "lines": "two", "edge": "last"},
+             "children": [
+              {
+               "id": "n89",
+               "name": "Retry",
+               "component": "MacButton",
+               "props": {"label": "Retry", "variant": "default", "size": "regular"},
+               "fills": "trailing"
+              }
+             ],
+             "style": {"padding": [9, 14]}
+            }
+           ]
+          },
+          {
+           "id": "n8a",
+           "name": "MacSection",
+           "component": "MacSection",
+           "props": {"header": "", "headed": "no"},
+           "children": [
+            {
+             "id": "n8f",
+             "name": "Kit for Mac",
+             "component": "MacFormRow",
+             "props": {
+              "label": "Kit for Mac",
+              "detail": "Development builds don’t check for updates.",
+              "lines": "two",
+              "edge": "last"
+             },
+             "style": {"padding": [9, 14]}
+            }
+           ]
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 18, "width": "full"}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 538, "gap": 12}
+      },
+      {
+       "id": "n9w",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n9y",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n9z",
+         "name": "Check Now",
+         "children": [
+          {
+           "id": "na0",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "na1",
+           "name": "Check Now",
+           "text": "Check Now",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "na2",
+           "name": "Check both the app and the local",
+           "text": "Check both the app and the local server. Keep their results separate.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "na3",
+         "name": "Download",
+         "children": [
+          {
+           "id": "na4",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nac",
+           "name": "Download",
+           "text": "Download",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nad",
+           "name": "Show progress only when known. K",
+           "text": "Show progress only when known. Keep the version visible through failure and retry.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "nae",
+         "name": "Ready",
+         "children": [
+          {
+           "id": "naf",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nag",
+           "name": "Ready",
+           "text": "Ready",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nah",
+           "name": "Relaunch to Update installs the ",
+           "text": "Relaunch to Update installs the app. Closing Settings does not relaunch it.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "nai",
+         "name": "Development builds",
+         "children": [
+          {
+           "id": "naj",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nak",
+           "name": "Development builds",
+           "text": "Development builds",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nal",
+           "name": "Omit update actions and disable ",
+           "text": "Omit update actions and disable the beta switch.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 34}
+    }
+   ],
+   "at": [4320, 0],
+   "theme": "light"
+  },
+  {
+   "id": "n4i",
+   "name": "04 · iPhone appearance",
+   "style": {
+    "layout": "column",
+    "width": 1228,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n4j",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n4k",
+       "name": "SETTINGS   /   04    ·    IPHONE",
+       "text": "SETTINGS   /   04    ·    IPHONE APPEARANCE",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "nam",
+       "name": "Choose how Kit looks on this iPh",
+       "text": "Choose how Kit looks on this iPhone",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "nan",
+       "name": "Open Settings from the root tab ",
+       "text": "Open Settings from the root tab bar. The preview and the rest of Kit change immediately.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1148}
+    },
+    {
+     "id": "nao",
+     "name": "States",
+     "children": [
+      {
+       "id": "nap",
+       "name": "System  /  follow iOS",
+       "children": [
+        {
+         "id": "naq",
+         "name": "System  /  follow iOS",
+         "text": "System  /  follow iOS",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "nar",
+         "name": "iPhone",
+         "children": [
+          {"id": "nas", "name": "IOSStatusBar", "component": "IOSStatusBar", "props": {}},
+          {"id": "nat", "name": "Settings", "component": "IOSHeader", "props": {"title": "Settings", "mode": "large"}},
+          {
+           "id": "nau",
+           "name": "Sections",
+           "children": [
+            {
+             "id": "nav",
+             "name": "IOSSection",
+             "component": "IOSSection",
+             "props": {"header": "APPEARANCE", "kind": "plain", "noted": "no"},
+             "children": [
+              {
+               "id": "naw",
+               "name": "Appearance",
+               "children": [
+                {
+                 "id": "nax",
+                 "name": "IOSSegments",
+                 "component": "IOSSegments",
+                 "props": {},
+                 "children": [
+                  {
+                   "id": "nay",
+                   "name": "System",
+                   "component": "IOSSegment",
+                   "props": {"label": "System", "selected": "yes"}
+                  },
+                  {
+                   "id": "naz",
+                   "name": "Light",
+                   "component": "IOSSegment",
+                   "props": {"label": "Light", "selected": "no"}
+                  },
+                  {
+                   "id": "nb0",
+                   "name": "Dark",
+                   "component": "IOSSegment",
+                   "props": {"label": "Dark", "selected": "no"}
+                  }
+                 ],
+                 "style": {"width": "full"}
+                },
+                {
+                 "id": "nb1",
+                 "name": "SettingsPreview",
+                 "component": "SettingsPreview",
+                 "props": {},
+                 "parts": {
+                  "Show me the change.": {"size": 16},
+                  "The preview now follows the them": {"size": 16},
+                  "let color = theme.accent": {"size": 14}
+                 }
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 16, "padding": [0, 16]}
+              }
+             ]
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "gap": 26, "padding": [16, 0]}
+          },
+          {
+           "id": "nb2",
+           "name": "IOSTabBar",
+           "component": "IOSTabBar",
+           "props": {},
+           "children": [
+            {
+             "id": "nb3",
+             "name": "Sessions",
+             "component": "IOSTab",
+             "props": {"label": "Sessions", "current": "no"},
+             "children": [
+              {
+               "id": "nb4",
+               "name": "Icon",
+               "children": [
+                {
+                 "id": "nb5",
+                 "name": "terminal-window",
+                 "icon": "terminal-window",
+                 "style": {"size": 24, "color": "$color-text"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            },
+            {
+             "id": "nb6",
+             "name": "Servers",
+             "component": "IOSTab",
+             "props": {"label": "Servers", "current": "no"},
+             "children": [
+              {
+               "id": "nb7",
+               "name": "Icon",
+               "children": [
+                {
+                 "id": "njf",
+                 "name": "hard-drives",
+                 "icon": "hard-drives",
+                 "style": {"size": 24, "color": "$color-text"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            },
+            {
+             "id": "njg",
+             "name": "Settings",
+             "component": "IOSTab",
+             "props": {"label": "Settings", "current": "yes"},
+             "children": [
+              {
+               "id": "njh",
+               "name": "Icon",
+               "children": [
+                {"id": "nji", "name": "gear", "icon": "gear", "style": {"size": 24, "color": "$color-accent"}}
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            }
+           ],
+           "style": {"pin": {"left": 16, "right": 16, "bottom": 26}}
+          },
+          {
+           "id": "njw",
+           "name": "IOSHomeIndicator",
+           "component": "IOSHomeIndicator",
+           "props": {},
+           "style": {"pin": {"bottom": 8, "center_x": 0}}
+          }
+         ],
+         "style": {
+          "layout": "column",
+          "align": "stretch",
+          "width": 402,
+          "height": 874,
+          "clip": true,
+          "continuous": true,
+          "fill": "$ios-grouped",
+          "radius": 62,
+          "border": {"color": "$color-border", "width": 1}
+         }
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 12}
+      },
+      {
+       "id": "njx",
+       "name": "Dark  /  fixed appearance",
+       "children": [
+        {
+         "id": "njz",
+         "name": "Dark  /  fixed appearance",
+         "text": "Dark  /  fixed appearance",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "nmf",
+         "name": "iPhone",
+         "children": [
+          {"id": "nmg", "name": "IOSStatusBar", "component": "IOSStatusBar", "props": {}},
+          {"id": "nmh", "name": "Settings", "component": "IOSHeader", "props": {"title": "Settings", "mode": "large"}},
+          {
+           "id": "nmi",
+           "name": "Sections",
+           "children": [
+            {
+             "id": "nmj",
+             "name": "IOSSection",
+             "component": "IOSSection",
+             "props": {"header": "APPEARANCE", "kind": "plain", "noted": "no"},
+             "children": [
+              {
+               "id": "nmk",
+               "name": "Appearance",
+               "children": [
+                {
+                 "id": "nml",
+                 "name": "IOSSegments",
+                 "component": "IOSSegments",
+                 "props": {},
+                 "children": [
+                  {
+                   "id": "nmm",
+                   "name": "System",
+                   "component": "IOSSegment",
+                   "props": {"label": "System", "selected": "no"}
+                  },
+                  {
+                   "id": "nmn",
+                   "name": "Light",
+                   "component": "IOSSegment",
+                   "props": {"label": "Light", "selected": "no"}
+                  },
+                  {
+                   "id": "nmo",
+                   "name": "Dark",
+                   "component": "IOSSegment",
+                   "props": {"label": "Dark", "selected": "yes"}
+                  }
+                 ],
+                 "style": {"width": "full"}
+                },
+                {
+                 "id": "nmp",
+                 "name": "SettingsPreview",
+                 "component": "SettingsPreview",
+                 "props": {},
+                 "parts": {
+                  "Show me the change.": {"size": 16},
+                  "The preview now follows the them": {"size": 16},
+                  "let color = theme.accent": {"size": 14}
+                 }
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 16, "padding": [0, 16]}
+              }
+             ]
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "gap": 26, "padding": [16, 0]}
+          },
+          {
+           "id": "nmq",
+           "name": "IOSTabBar",
+           "component": "IOSTabBar",
+           "props": {},
+           "children": [
+            {
+             "id": "nmr",
+             "name": "Sessions",
+             "component": "IOSTab",
+             "props": {"label": "Sessions", "current": "no"},
+             "children": [
+              {
+               "id": "nms",
+               "name": "Icon",
+               "children": [
+                {
+                 "id": "nmt",
+                 "name": "terminal-window",
+                 "icon": "terminal-window",
+                 "style": {"size": 24, "color": "$color-text"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            },
+            {
+             "id": "nmu",
+             "name": "Servers",
+             "component": "IOSTab",
+             "props": {"label": "Servers", "current": "no"},
+             "children": [
+              {
+               "id": "nmv",
+               "name": "Icon",
+               "children": [
+                {
+                 "id": "nmw",
+                 "name": "hard-drives",
+                 "icon": "hard-drives",
+                 "style": {"size": 24, "color": "$color-text"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            },
+            {
+             "id": "nmx",
+             "name": "Settings",
+             "component": "IOSTab",
+             "props": {"label": "Settings", "current": "yes"},
+             "children": [
+              {
+               "id": "nmy",
+               "name": "Icon",
+               "children": [
+                {"id": "nmz", "name": "gear", "icon": "gear", "style": {"size": 24, "color": "$color-accent"}}
+               ],
+               "style": {"layout": "row", "align": "center"},
+               "fills": "icon"
+              }
+             ]
+            }
+           ],
+           "style": {"pin": {"left": 16, "right": 16, "bottom": 26}, "glass": {"scheme": "dark"}}
+          },
+          {
+           "id": "nn0",
+           "name": "IOSHomeIndicator",
+           "component": "IOSHomeIndicator",
+           "props": {},
+           "style": {"pin": {"bottom": 8, "center_x": 0}}
+          }
+         ],
+         "style": {
+          "layout": "column",
+          "align": "stretch",
+          "width": 402,
+          "height": 874,
+          "clip": true,
+          "continuous": true,
+          "fill": "$ios-grouped",
+          "radius": 62,
+          "border": {"color": "$color-border", "width": 1}
+         },
+         "theme": "dark"
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 12}
+      },
+      {
+       "id": "nn1",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "nn2",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "nn3",
+         "name": "Mode",
+         "children": [
+          {
+           "id": "nn4",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nn5",
+           "name": "Mode",
+           "text": "Mode",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nn6",
+           "name": "System follows iOS, including sc",
+           "text": "System follows iOS, including scheduled changes. Light and Dark stay fixed.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "nn7",
+         "name": "Preview",
+         "children": [
+          {
+           "id": "nn8",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nn9",
+           "name": "Preview",
+           "text": "Preview",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nna",
+           "name": "Show a message, reply and code s",
+           "text": "Show a message, reply and code sample using the same preview as Mac. Follow Dynamic Type.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "nnb",
+         "name": "Scope",
+         "children": [
+          {
+           "id": "nnc",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nnd",
+           "name": "Scope",
+           "text": "Scope",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nne",
+           "name": "Remember this choice on this iPh",
+           "text": "Remember this choice on this iPhone. It doesn’t change other devices or server settings.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "nnf",
+         "name": "Navigation",
+         "children": [
+          {
+           "id": "nng",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nnh",
+           "name": "Navigation",
+           "text": "Navigation",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nni",
+           "name": "Return to Sessions or Servers wi",
+           "text": "Return to Sessions or Servers with the tab bar. Keep the session’s draft and reading position.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 34}
+    }
+   ],
+   "at": [6480, 0],
+   "theme": "light"
+  }
+ ]
+}

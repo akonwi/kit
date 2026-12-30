@@ -59,7 +59,8 @@ session and comes back when the session is reopened.
   at least two tiles.
 - While zoomed, the button is on and the tile says how many tiles it covers
   ("Zoomed · 2 tiles hidden"). The others keep their state behind it.
-- The transcript keeps its reading width and centres.
+- The transcript keeps its [width preference](settings.md#workspace-02).
+  By default the reading column stays centered.
 - The zoom ends on ⇧⌘↩ again, on focusing another tile (⌥⌘ + arrow), on
   selecting a pane in a hidden tile, and on opening, splitting, moving or
   joining panes.
