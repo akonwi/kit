@@ -421,10 +421,12 @@
        },
        "children": [
         {
-         "name": "Stop",
-         "component": "IOSPill",
-         "props": {"label": "Stop", "variant": "destructive", "size": "small"},
-         "fills": "trailing"
+         "name": "Stop task",
+         "component": "IOSCircle",
+         "props": {"glyph": "square.fill", "variant": "destructive", "state": "rest"},
+         "fills": "trailing",
+         "style": {"width": 44, "height": 44},
+         "parts": {"Glyph": {"size": 16}}
         }
        ]
       },
@@ -792,10 +794,12 @@
              "children": [
               {
                "id": "n2z",
-               "name": "Stop",
-               "component": "MacButton",
-               "props": {"label": "Stop", "variant": "danger", "size": "regular", "state": "rest"},
-               "fills": "action"
+               "name": "Stop task",
+               "component": "IOSCircle",
+               "props": {"glyph": "square.fill", "variant": "destructive", "state": "rest"},
+               "fills": "action",
+               "style": {"width": 36, "height": 36},
+               "parts": {"Glyph": {"size": 14}}
               }
              ]
             },
@@ -2917,10 +2921,12 @@
              "children": [
               {
                "id": "n1ej",
-               "name": "Stop",
-               "component": "MacButton",
-               "props": {"label": "Stop", "variant": "danger", "size": "regular", "state": "rest"},
-               "fills": "action"
+               "name": "Stop task",
+               "component": "IOSCircle",
+               "props": {"glyph": "square.fill", "variant": "destructive", "state": "rest"},
+               "fills": "action",
+               "style": {"width": 36, "height": 36},
+               "parts": {"Glyph": {"size": 14}}
               }
              ]
             },
@@ -3200,14 +3206,16 @@
              "id": "n1fh",
              "name": "TaskHeader",
              "component": "TaskHeader",
-             "props": {"command": "go test ./internal/session/...", "detail": "Running · 0:45"},
+             "props": {"command": "go test ./internal/session/...", "detail": "Stopping… · 0:45"},
              "children": [
               {
                "id": "n1fi",
-               "name": "Stopping…",
-               "component": "MacButton",
-               "props": {"label": "Stopping…", "variant": "danger", "size": "regular", "state": "disabled"},
-               "fills": "action"
+               "name": "Stop task",
+               "component": "IOSCircle",
+               "props": {"glyph": "square.fill", "variant": "destructive", "state": "disabled"},
+               "fills": "action",
+               "style": {"width": 36, "height": 36},
+               "parts": {"Glyph": {"size": 14}}
               }
              ]
             },
@@ -3333,11 +3341,12 @@
              "children": [
               {
                "id": "n1fu",
-               "name": "Stop",
-               "component": "IOSPill",
-               "props": {"label": "Stop", "variant": "destructive", "size": "large"},
+               "name": "Stop task",
+               "component": "IOSCircle",
+               "props": {"glyph": "square.fill", "variant": "destructive", "state": "rest"},
                "fills": "action",
-               "style": {"height": 44}
+               "style": {"width": 44, "height": 44},
+               "parts": {"Glyph": {"size": 16}}
               }
              ]
             },

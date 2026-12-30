@@ -129,8 +129,11 @@ from the terminal. Don’t draw an additional input field or a second title.
   count, previous, next and close. Keep the match anchored as output grows.
   Escape closes Find. A tap on the log never opens a keyboard. Closing a log
   releases its reader, not the task.
-- **Stop** requests cancellation of this run by ID. Show **Stopping…**
-  and disable repeat requests in every presentation on this client. Keep
+- In the list and log, use a circular icon button with a filled stop square.
+  Give it a **Stop task** tooltip on Mac and include the task key in its
+  accessible name. Keep a 44 pt touch target.
+- **Stop** requests cancellation of this run by ID. Change **Running** to
+  **Stopping…** and disable the icon everywhere on this client. Keep
   reading output. Never infer success from sending the request. If the
   run finished first, use its real outcome. On rejection, show the reason
   beside the action and restore Stop if still running. After a lost reply,
