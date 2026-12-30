@@ -18,7 +18,8 @@ session and comes back when the session is reopened.
 
 - The **+** after a tile's tabs focuses that tile and opens a menu of panes:
   Browser, Diff, Scratchpad, Terminal, then Open file… (⌘O).
-- A pane that is already open in the session has a check. Choosing it
+- [Browser](browser.md) always opens a new tab with the address focused.
+- A single-instance pane already open in the session has a check. Choosing it
   selects that pane in whichever tile holds it; it never opens a second copy.
 - **Terminal** opens a submenu of live shells and **New Terminal** when
   the session's server supports them. Check individual open shells. Closing
@@ -130,6 +131,8 @@ first.
 - Chat, Diff and Files keep the composer above the tab bar, with one shared
   draft, so a follow-up can be sent from any of them. Notes and Shell hide
   the composer, and the draft waits in Chat.
+- Web links open in the [system browser](browser.md). Mac browser tabs
+  don’t appear on iPhone.
 - [Shell](shell.md) lists the session's interactive terminals and read-only
   task logs. Stop targets a running task. Back from either detail returns to
   Shell without stopping the process.
@@ -189,4 +192,3 @@ first.
 
 - Where the iPhone's Diff names a target other than Uncommitted or Branch,
   such as a commit a comment was written on.
-- Whether the iPhone shows a session's browser tabs, and where.

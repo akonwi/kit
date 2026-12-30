@@ -1,0 +1,5093 @@
+{
+ "vellum": 2,
+ "target": "web",
+ "uses": ["../mica-forward.json", "review.json"],
+ "icons": "../../icons-mica",
+ "tokens": {},
+ "themes": {},
+ "components": {
+  "BrowserToolbar": {
+   "name": "BrowserToolbar",
+   "props": {"host": "fieldwork.example", "path": "/reports/week-24", "width": "wide", "load": "idle"},
+   "choices": {"width": ["wide", "compact"], "load": ["idle", "busy"]},
+   "children": [
+    {
+     "name": "Controls",
+     "children": [
+      {
+       "name": "Back",
+       "component": "MacToolbarItem",
+       "props": {"glyph": "caret-left"},
+       "style": {"width": 28, "min_width": 28, "height": 28, "padding": 0},
+       "parts": {"Glyph": {"size": 14}}
+      },
+      {
+       "name": "Forward",
+       "component": "MacToolbarItem",
+       "props": {"glyph": "caret-right"},
+       "style": {"width": 28, "min_width": 28, "height": 28, "padding": 0},
+       "parts": {"Glyph": {"size": 14}}
+      },
+      {
+       "name": "Reload",
+       "component": "MacToolbarItem",
+       "props": {"glyph": "arrow-clockwise"},
+       "style": {"width": 28, "min_width": 28, "height": 28, "padding": 0},
+       "parts": {"Glyph": {"size": 14}}
+      },
+      {
+       "name": "Stop",
+       "component": "MacToolbarItem",
+       "props": {"glyph": "xmark"},
+       "style": {"width": 28, "min_width": 28, "height": 28, "padding": 0},
+       "parts": {"Glyph": {"size": 14}}
+      },
+      {
+       "name": "Address",
+       "children": [
+        {
+         "name": "Host",
+         "text": "fieldwork.example",
+         "style": {"size": 13, "color": "$color-text", "weight": 400},
+         "slot": "host"
+        },
+        {
+         "name": "Path",
+         "text": "/reports/week-24",
+         "style": {"size": 13, "color": "$color-text-muted", "weight": 400},
+         "slot": "path"
+        }
+       ],
+       "style": {
+        "layout": "row",
+        "align": "center",
+        "height": 30,
+        "grow": 1,
+        "basis": 0,
+        "clip": true,
+        "radius": 9,
+        "fill": "$color-text/6",
+        "padding": [0, 10]
+       }
+      },
+      {
+       "name": "Annotate",
+       "component": "MacToolbarItem",
+       "props": {"glyph": "cursor-click"},
+       "style": {"width": 28, "min_width": 28, "height": 28, "padding": 0},
+       "parts": {"Glyph": {"size": 14}}
+      },
+      {
+       "name": "Screenshot",
+       "component": "MacToolbarItem",
+       "props": {"glyph": "camera"},
+       "style": {"width": 28, "min_width": 28, "height": 28, "padding": 0},
+       "parts": {"Glyph": {"size": 14}}
+      },
+      {
+       "name": "Copy address",
+       "component": "MacToolbarItem",
+       "props": {"glyph": "copy"},
+       "style": {"width": 28, "min_width": 28, "height": 28, "padding": 0},
+       "parts": {"Glyph": {"size": 14}}
+      },
+      {
+       "name": "Open externally",
+       "component": "MacToolbarItem",
+       "props": {"glyph": "arrow-square-out"},
+       "style": {"width": 28, "min_width": 28, "height": 28, "padding": 0},
+       "parts": {"Glyph": {"size": 14}}
+      },
+      {
+       "name": "More",
+       "component": "MacToolbarItem",
+       "props": {"glyph": "ellipsis"},
+       "style": {"width": 28, "min_width": 28, "height": 28, "padding": 0},
+       "parts": {"Glyph": {"size": 14}}
+      }
+     ],
+     "style": {"layout": "row", "align": "center", "gap": 4, "padding": [5, 10, 7, 10]}
+    },
+    {
+     "name": "Track",
+     "children": [
+      {
+       "name": "Progress",
+       "children": [],
+       "style": {"layout": "row", "align": "center", "width": "54%", "height": 2, "fill": "$color-accent"}
+      }
+     ],
+     "style": {"layout": "row", "align": "center", "height": 2}
+    }
+   ],
+   "style": {"layout": "column", "align": "stretch"},
+   "variants": [
+    {
+     "when": {"width": "compact"},
+     "parts": {
+      "Annotate": {"hidden": true},
+      "Screenshot": {"hidden": true},
+      "Copy address": {"hidden": true},
+      "Open externally": {"hidden": true}
+     }
+    },
+    {"when": {"width": "wide"}, "parts": {"More": {"hidden": true}}},
+    {"when": {"load": "idle"}, "parts": {"Progress": {"hidden": true}, "Stop": {"hidden": true}}},
+    {"when": {"load": "busy"}, "parts": {"Reload": {"hidden": true}}}
+   ]
+  },
+  "ReportChart": {
+   "name": "ReportChart",
+   "props": {},
+   "children": [
+    {
+     "name": "Legend",
+     "children": [
+      {"name": "Visits", "text": "Visits", "style": {"size": 16, "color": "#173e35", "weight": 600}},
+      {"name": "Space", "children": [], "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}},
+      {"name": "June 8–14", "text": "June 8–14", "style": {"size": 13, "color": "#63746e", "weight": 400}}
+     ],
+     "style": {"layout": "row", "align": "center"}
+    },
+    {
+     "name": "Metric",
+     "children": [
+      {"name": "12,480", "text": "12,480", "style": {"size": 32, "color": "#173e35", "weight": 600}},
+      {"name": "↗  18.6%", "text": "↗  18.6%", "style": {"size": 14, "color": "#307764", "weight": 600}}
+     ],
+     "style": {"layout": "row", "align": "center", "gap": 12}
+    },
+    {
+     "name": "Days",
+     "children": [
+      {
+       "name": "Day",
+       "children": [
+        {
+         "name": "Bar",
+         "children": [],
+         "style": {"layout": "row", "align": "center", "height": 49, "radius": 4, "fill": "#307764"}
+        },
+        {"name": "Mon", "text": "Mon", "style": {"size": 12, "color": "#63746e", "weight": 400}}
+       ],
+       "style": {"layout": "column", "align": "stretch", "gap": 8, "grow": 1, "basis": 0}
+      },
+      {
+       "name": "Day",
+       "children": [
+        {
+         "name": "Bar",
+         "children": [],
+         "style": {"layout": "row", "align": "center", "height": 76, "radius": 4, "fill": "#307764"}
+        },
+        {"name": "Tue", "text": "Tue", "style": {"size": 12, "color": "#63746e", "weight": 400}}
+       ],
+       "style": {"layout": "column", "align": "stretch", "gap": 8, "grow": 1, "basis": 0}
+      },
+      {
+       "name": "Day",
+       "children": [
+        {
+         "name": "Bar",
+         "children": [],
+         "style": {"layout": "row", "align": "center", "height": 70, "radius": 4, "fill": "#307764"}
+        },
+        {"name": "Wed", "text": "Wed", "style": {"size": 12, "color": "#63746e", "weight": 400}}
+       ],
+       "style": {"layout": "column", "align": "stretch", "gap": 8, "grow": 1, "basis": 0}
+      },
+      {
+       "name": "Day",
+       "children": [
+        {
+         "name": "Bar",
+         "children": [],
+         "style": {"layout": "row", "align": "center", "height": 97, "radius": 4, "fill": "#307764"}
+        },
+        {"name": "Thu", "text": "Thu", "style": {"size": 12, "color": "#63746e", "weight": 400}}
+       ],
+       "style": {"layout": "column", "align": "stretch", "gap": 8, "grow": 1, "basis": 0}
+      },
+      {
+       "name": "Day",
+       "children": [
+        {
+         "name": "Bar",
+         "children": [],
+         "style": {"layout": "row", "align": "center", "height": 111, "radius": 4, "fill": "#e59c56"}
+        },
+        {"name": "Fri", "text": "Fri", "style": {"size": 12, "color": "#63746e", "weight": 400}}
+       ],
+       "style": {"layout": "column", "align": "stretch", "gap": 8, "grow": 1, "basis": 0}
+      },
+      {
+       "name": "Day",
+       "children": [
+        {
+         "name": "Bar",
+         "children": [],
+         "style": {"layout": "row", "align": "center", "height": 53, "radius": 4, "fill": "#307764"}
+        },
+        {"name": "Sat", "text": "Sat", "style": {"size": 12, "color": "#63746e", "weight": 400}}
+       ],
+       "style": {"layout": "column", "align": "stretch", "gap": 8, "grow": 1, "basis": 0}
+      },
+      {
+       "name": "Day",
+       "children": [
+        {
+         "name": "Bar",
+         "children": [],
+         "style": {"layout": "row", "align": "center", "height": 68, "radius": 4, "fill": "#307764"}
+        },
+        {"name": "Sun", "text": "Sun", "style": {"size": 12, "color": "#63746e", "weight": 400}}
+       ],
+       "style": {"layout": "column", "align": "stretch", "gap": 8, "grow": 1, "basis": 0}
+      }
+     ],
+     "style": {"layout": "row", "align": "end", "gap": 12}
+    }
+   ],
+   "style": {
+    "layout": "column",
+    "align": "stretch",
+    "padding": 22,
+    "gap": 12,
+    "fill": "#ffffff",
+    "radius": 12,
+    "border": {"color": "#d6dfd7", "width": 1}
+   },
+   "variants": []
+  },
+  "ReportExample": {
+   "name": "ReportExample",
+   "props": {},
+   "children": [
+    {
+     "name": "Header",
+     "children": [
+      {"name": "stack", "icon": "stack", "style": {"size": 22, "color": "#307764"}},
+      {"name": "Fieldwork", "text": "Fieldwork", "style": {"size": 18, "color": "#173e35", "weight": 700}},
+      {"name": "Space", "children": [], "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}},
+      {"name": "Reports", "text": "Reports", "style": {"size": 13, "color": "#173e35", "weight": 600}},
+      {"name": "Account", "text": "Account", "style": {"size": 13, "color": "#63746e", "weight": 400}}
+     ],
+     "style": {"layout": "row", "align": "center", "gap": 14, "height": 56}
+    },
+    {"name": "Divider", "children": [], "style": {"layout": "row", "align": "center", "height": 1, "fill": "#d6dfd7"}},
+    {
+     "name": "Heading",
+     "children": [
+      {"name": "Weekly report", "text": "Weekly report", "style": {"size": 24, "color": "#173e35", "weight": 650}},
+      {"name": "Space", "children": [], "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}},
+      {
+       "name": "Download",
+       "children": [
+        {"name": "arrow-down", "icon": "arrow-down", "style": {"size": 15, "color": "#fbfaf4"}},
+        {"name": "Export PDF", "text": "Export PDF", "style": {"size": 13, "color": "#fbfaf4", "weight": 600}}
+       ],
+       "style": {
+        "layout": "row",
+        "align": "center",
+        "width": 122,
+        "height": 36,
+        "fill": "#173e35",
+        "justify": "center",
+        "radius": 8,
+        "gap": 6
+       }
+      }
+     ],
+     "style": {"layout": "row", "align": "center", "height": 86}
+    },
+    {"name": "ReportChart", "component": "ReportChart", "props": {}},
+    {
+     "name": "More",
+     "children": [
+      {"name": "Traffic sources", "text": "Traffic sources", "style": {"size": 17, "color": "#173e35", "weight": 600}},
+      {"name": "Space", "children": [], "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}},
+      {"name": "View all →", "text": "View all →", "style": {"size": 13, "color": "#307764", "weight": 600}}
+     ],
+     "style": {"layout": "row", "align": "center", "height": 66}
+    },
+    {
+     "name": "Source",
+     "children": [
+      {"name": "Direct", "text": "Direct", "style": {"size": 14, "color": "#63746e", "weight": 400}},
+      {"name": "Space", "children": [], "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}},
+      {"name": "6,840", "text": "6,840", "style": {"size": 14, "color": "#173e35", "weight": 600}}
+     ],
+     "style": {"layout": "row", "align": "center", "height": 40}
+    },
+    {
+     "name": "Source",
+     "children": [
+      {"name": "Search", "text": "Search", "style": {"size": 14, "color": "#63746e", "weight": 400}},
+      {"name": "Space", "children": [], "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}},
+      {"name": "3,790", "text": "3,790", "style": {"size": 14, "color": "#173e35", "weight": 600}}
+     ],
+     "style": {"layout": "row", "align": "center", "height": 40}
+    },
+    {
+     "name": "Source",
+     "children": [
+      {"name": "Referrals", "text": "Referrals", "style": {"size": 14, "color": "#63746e", "weight": 400}},
+      {"name": "Space", "children": [], "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}},
+      {"name": "1,850", "text": "1,850", "style": {"size": 14, "color": "#173e35", "weight": 600}}
+     ],
+     "style": {"layout": "row", "align": "center", "height": 40}
+    }
+   ],
+   "style": {"layout": "column", "align": "stretch", "padding": [0, 26, 32, 26], "fill": "#fbfaf4"},
+   "variants": []
+  }
+ },
+ "boards": [
+  {
+   "id": "n18",
+   "name": "01 · Navigation",
+   "style": {
+    "layout": "column",
+    "width": 1562,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n19",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n1a",
+       "name": "BROWSER  /  01    ·    NAVIGATIO",
+       "text": "BROWSER  /  01    ·    NAVIGATION",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono", "tracking": 0.06}
+      },
+      {
+       "id": "n1b",
+       "name": "Open a page in a tile",
+       "text": "Open a page in a tile",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n1c",
+       "name": "The page runs on this Mac. Kit d",
+       "text": "The page runs on this Mac. Kit draws the tabs and toolbar; the site keeps its colours.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1380}
+    },
+    {
+     "id": "n1d",
+     "name": "States",
+     "children": [
+      {
+       "id": "n1e",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "n1f",
+         "name": "Mac  /  + → Browser",
+         "children": [
+          {
+           "id": "n1g",
+           "name": "Mac  /  + → Browser",
+           "text": "Mac  /  + → Browser",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n1h",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n1i",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "n1j",
+               "name": "New tab",
+               "component": "PaneTab",
+               "props": {"label": "New tab", "state": "focused", "glyph": "globe", "mark": "none"}
+              },
+              {"id": "n1k", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "n1l",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n1m",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "n1n",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "n1o",
+             "name": "BrowserToolbar",
+             "component": "BrowserToolbar",
+             "props": {"width": "wide", "load": "idle", "host": "Enter address", "path": ""},
+             "parts": {
+              "Forward": {"opacity": 0.35},
+              "Back": {"opacity": 0.3},
+              "Reload": {"opacity": 0.3},
+              "Copy address": {"opacity": 0.3},
+              "Open externally": {"opacity": 0.3},
+              "Annotate": {"opacity": 0.3},
+              "Screenshot": {"opacity": 0.3},
+              "Address": {"border": {"color": "$color-accent", "width": 2}},
+              "Host": {"color": "$color-text-muted"}
+             }
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"color": "$color-accent", "width": 1},
+            "height": 164
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "n1p",
+         "name": "Mac  /  loaded",
+         "children": [
+          {
+           "id": "n1q",
+           "name": "Mac  /  loaded",
+           "text": "Mac  /  loaded",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n1r",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n1s",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "n1t",
+               "name": "Weekly report",
+               "component": "PaneTab",
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+              },
+              {"id": "n1u", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "n1v",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n1w",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "n1x",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "n1z",
+             "name": "BrowserToolbar",
+             "component": "BrowserToolbar",
+             "props": {"width": "wide", "load": "idle", "host": "fieldwork.example", "path": "/reports/week-24"},
+             "parts": {"Forward": {"opacity": 0.35}}
+            },
+            {
+             "id": "n20",
+             "name": "Page",
+             "children": [
+              {"id": "n21", "name": "ReportExample", "component": "ReportExample", "props": {}}
+             ],
+             "style": {"layout": "column", "align": "stretch", "height": 474, "clip": true, "fill": "#fbfaf4"}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"color": "$color-accent", "width": 1}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 674, "gap": 26}
+      },
+      {
+       "id": "n22",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "n23",
+         "name": "Address  /  editing",
+         "children": [
+          {
+           "id": "n24",
+           "name": "Address  /  editing",
+           "text": "Address  /  editing",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n25",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n26",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "n2d",
+               "name": "Weekly report",
+               "component": "PaneTab",
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+              },
+              {"id": "n2s", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "n2t",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n2u",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "n2v",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "n2w",
+             "name": "BrowserToolbar",
+             "component": "BrowserToolbar",
+             "props": {
+              "width": "compact",
+              "load": "idle",
+              "host": "https://fieldwork.example/reports/week-24",
+              "path": ""
+             },
+             "parts": {
+              "Forward": {"opacity": 0.35},
+              "Address": {"border": {"color": "$color-accent", "width": 2}},
+              "Host": {"color": "$color-text"}
+             }
+            },
+            {
+             "id": "n2x",
+             "name": "Page",
+             "children": [
+              {"id": "n2y", "name": "ReportExample", "component": "ReportExample", "props": {}}
+             ],
+             "style": {"layout": "column", "align": "stretch", "height": 90, "clip": true, "fill": "#fbfaf4"}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"color": "$color-accent", "width": 1}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "n2z",
+         "name": "Loading  /  Stop replaces Reload",
+         "children": [
+          {
+           "id": "n30",
+           "name": "Loading  /  Stop replaces Reload",
+           "text": "Loading  /  Stop replaces Reload",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n31",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n32",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "n33",
+               "name": "Weekly report",
+               "component": "PaneTab",
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+              },
+              {"id": "n34", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "n35",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n36",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "n37",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "n38",
+             "name": "BrowserToolbar",
+             "component": "BrowserToolbar",
+             "props": {"width": "compact", "load": "busy", "host": "fieldwork.example", "path": "/reports/week-24"},
+             "parts": {"Forward": {"opacity": 0.35}}
+            },
+            {
+             "id": "n39",
+             "name": "Page",
+             "children": [
+              {"id": "n3a", "name": "ReportExample", "component": "ReportExample", "props": {}}
+             ],
+             "style": {"layout": "column", "align": "stretch", "height": 116, "clip": true, "fill": "#fbfaf4"}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"color": "$color-accent", "width": 1}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "n3b",
+         "name": "Narrow tile  /  More",
+         "children": [
+          {
+           "id": "n3c",
+           "name": "Narrow tile  /  More",
+           "text": "Narrow tile  /  More",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n3d",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n3e",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "n3f",
+               "name": "Weekly report",
+               "component": "PaneTab",
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+              },
+              {"id": "n3g", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "n3h",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n3i",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "n3j",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "n3k",
+             "name": "BrowserToolbar",
+             "component": "BrowserToolbar",
+             "props": {"width": "compact", "load": "idle", "host": "fieldwork.example", "path": "/reports/week-24"},
+             "parts": {"Forward": {"opacity": 0.35}, "More": {"fill": "$color-accent/15"}}
+            },
+            {
+             "id": "n47",
+             "name": "Page",
+             "children": [
+              {"id": "n48", "name": "ReportExample", "component": "ReportExample", "props": {}}
+             ],
+             "style": {"layout": "column", "align": "stretch", "height": 178, "clip": true, "fill": "#fbfaf4"}
+            },
+            {
+             "id": "n49",
+             "name": "Menu backdrop",
+             "children": [],
+             "style": {
+              "layout": "row",
+              "align": "center",
+              "width": 236,
+              "height": 104,
+              "radius": 14,
+              "fill": "$color-surface",
+              "pin": {"right": 10, "top": 80}
+             }
+            },
+            {
+             "id": "n4a",
+             "name": "MacMenu",
+             "component": "MacMenu",
+             "props": {},
+             "children": [
+              {
+               "id": "n4b",
+               "name": "Annotate",
+               "component": "MacMenuItem",
+               "props": {"label": "Annotate", "glyph": "cursor-click"}
+              },
+              {
+               "id": "n4c",
+               "name": "Screenshot",
+               "component": "MacMenuItem",
+               "props": {"label": "Screenshot", "glyph": "camera"}
+              },
+              {
+               "id": "n4d",
+               "name": "Copy Address",
+               "component": "MacMenuItem",
+               "props": {"label": "Copy Address", "glyph": "copy"}
+              },
+              {
+               "id": "n4e",
+               "name": "Open in Default Browser",
+               "component": "MacMenuItem",
+               "props": {"label": "Open in Default Browser", "glyph": "arrow-square-out"}
+              }
+             ],
+             "style": {"width": 236, "pin": {"right": 10, "top": 80}, "fill": "$color-surface"}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"color": "$color-accent", "width": 1}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 456, "gap": 26}
+      },
+      {
+       "id": "n4f",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n4g",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n4h",
+         "name": "New tab",
+         "children": [
+          {
+           "id": "n4i",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n4j",
+           "name": "New tab",
+           "text": "New tab",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n4k",
+           "name": "Focus the address on open. Type ",
+           "text": "Focus the address on open. Type an address or local path. Return navigates; Escape restores the current address. Never search.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n4l",
+         "name": "Address",
+         "children": [
+          {
+           "id": "n4m",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n4n",
+           "name": "Address",
+           "text": "Address",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n4o",
+           "name": "Emphasize the host and port. Edi",
+           "text": "Emphasize the host and port. Editing reveals the full address without credentials.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n4p",
+         "name": "History",
+         "children": [
+          {
+           "id": "n4q",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n4r",
+           "name": "History",
+           "text": "History",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n4s",
+           "name": "Back and Forward belong to this ",
+           "text": "Back and Forward belong to this tab. Disable either at its limit. Keep the controls in place while a page loads.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n4t",
+         "name": "Available width",
+         "children": [
+          {
+           "id": "n4u",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n4v",
+           "name": "Available width",
+           "text": "Available width",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n4w",
+           "name": "Move page actions into More befo",
+           "text": "Move page actions into More before crowding the address field. Use the same order and labels as the toolbar.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n4x",
+         "name": "Keep the page",
+         "children": [
+          {
+           "id": "n4y",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n4z",
+           "name": "Keep the page",
+           "text": "Keep the page",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n18x",
+           "name": "Moving a tab keeps its live page",
+           "text": "Moving a tab keeps its live page, form entries, scroll position and history.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 288, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 32}
+    }
+   ],
+   "at": [0, 0],
+   "theme": "light"
+  },
+  {
+   "id": "n50",
+   "name": "02 · Links and tabs",
+   "style": {
+    "layout": "column",
+    "width": 1562,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n51",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n52",
+       "name": "BROWSER  /  02    ·    LINKS AND",
+       "text": "BROWSER  /  02    ·    LINKS AND TABS",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono", "tracking": 0.06}
+      },
+      {
+       "id": "n53",
+       "name": "Follow a link from Chat",
+       "text": "Follow a link from Chat",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n54",
+       "name": "On Mac, open a page beside the c",
+       "text": "On Mac, open a page beside the conversation. On iPhone, hand the link to the system browser and keep Chat in place.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1380}
+    },
+    {
+     "id": "n55",
+     "name": "States",
+     "children": [
+      {
+       "id": "n56",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "n57",
+         "name": "Mac  /  secondary click in the transcript",
+         "children": [
+          {
+           "id": "n58",
+           "name": "Mac  /  secondary click in the t",
+           "text": "Mac  /  secondary click in the transcript",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n59",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n5a",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "n5b",
+               "name": "Agent",
+               "component": "PaneTab",
+               "props": {"label": "Agent", "state": "focused", "glyph": "chat-circle", "mark": "none"}
+              },
+              {"id": "n5c", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "n5d",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n5e",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "n5f",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "n5g",
+             "name": "Chat",
+             "children": [
+              {
+               "id": "n5h",
+               "name": "Message",
+               "children": [
+                {
+                 "id": "n5i",
+                 "name": "Check the report before I send i",
+                 "text": "Check the report before I send it.",
+                 "style": {
+                  "size": 15,
+                  "color": "$color-text",
+                  "weight": 400,
+                  "wrap": true,
+                  "grow": 1,
+                  "basis": 0,
+                  "line_height": 21
+                 }
+                }
+               ],
+               "style": {
+                "layout": "row",
+                "align": "center",
+                "padding": [12, 16],
+                "fill": "$color-accent/11",
+                "radius": 14
+               }
+              },
+              {
+               "id": "n5j",
+               "name": "The report is ready. Friday had ",
+               "text": "The report is ready. Friday had the most visits.",
+               "style": {
+                "size": 15,
+                "color": "$color-text",
+                "weight": 400,
+                "width": "full",
+                "wrap": true,
+                "line_height": 20
+               }
+              },
+              {
+               "id": "n5k",
+               "name": "Weekly report ↗",
+               "text": "Weekly report ↗",
+               "style": {"size": 15, "color": "$color-accent", "weight": 500}
+              },
+              {
+               "id": "n5l",
+               "name": "MacMenu",
+               "component": "MacMenu",
+               "props": {},
+               "children": [
+                {
+                 "id": "n5m",
+                 "name": "Open Link",
+                 "component": "MacMenuItem",
+                 "props": {"label": "Open Link", "glyph": "globe"}
+                },
+                {
+                 "id": "n5n",
+                 "name": "Open in Default Browser",
+                 "component": "MacMenuItem",
+                 "props": {"label": "Open in Default Browser", "glyph": "arrow-square-out"}
+                },
+                {
+                 "id": "n5o",
+                 "name": "Copy Link",
+                 "component": "MacMenuItem",
+                 "props": {"label": "Copy Link", "glyph": "copy"}
+                }
+               ],
+               "style": {"width": 236, "pin": {"left": 108, "top": 140}, "fill": "$color-surface"}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 12, "padding": [12, 24]}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "height": 310
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "n5p",
+         "name": "Mac  /  a page opens another tab",
+         "children": [
+          {
+           "id": "n5q",
+           "name": "Mac  /  a page opens another tab",
+           "text": "Mac  /  a page opens another tab",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n5r",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n5s",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "n5t",
+               "name": "Weekly report",
+               "component": "PaneTab",
+               "props": {"label": "Weekly report", "state": "rest", "glyph": "globe", "mark": "none"}
+              },
+              {
+               "id": "n5u",
+               "name": "Reports",
+               "component": "PaneTab",
+               "props": {"label": "Reports", "state": "focused", "glyph": "globe", "mark": "none"}
+              },
+              {"id": "n5v", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "n5w",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n5x",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "n5y",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "n5z",
+             "name": "BrowserToolbar",
+             "component": "BrowserToolbar",
+             "props": {"width": "wide", "load": "idle", "host": "fieldwork.example", "path": "/reports"},
+             "parts": {"Forward": {"opacity": 0.35}}
+            },
+            {
+             "id": "n60",
+             "name": "Page",
+             "children": [
+              {"id": "n61", "name": "ReportExample", "component": "ReportExample", "props": {}}
+             ],
+             "style": {"layout": "column", "align": "stretch", "height": 285, "clip": true, "fill": "#fbfaf4"}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"color": "$color-accent", "width": 1}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 728, "gap": 26}
+      },
+      {
+       "id": "n62",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "n63",
+         "name": "iPhone  /  tap Weekly report",
+         "children": [
+          {
+           "id": "n64",
+           "name": "iPhone  /  tap Weekly report",
+           "text": "iPhone  /  tap Weekly report",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n65",
+           "name": "Check weekly traffic",
+           "component": "Phone",
+           "props": {"title": "Check weekly traffic", "subtitle": "~/fieldwork · main"},
+           "children": [
+            {
+             "id": "n66",
+             "name": "Message",
+             "children": [
+              {
+               "id": "n67",
+               "name": "Check the report before I send i",
+               "text": "Check the report before I send it.",
+               "style": {
+                "size": 15,
+                "color": "$color-text",
+                "weight": 400,
+                "wrap": true,
+                "grow": 1,
+                "basis": 0,
+                "line_height": 21
+               }
+              }
+             ],
+             "style": {
+              "layout": "row",
+              "align": "center",
+              "padding": [12, 16],
+              "fill": "$color-accent/11",
+              "radius": 14
+             }
+            },
+            {
+             "id": "n68",
+             "name": "The report is ready. Friday had ",
+             "text": "The report is ready. Friday had the most visits.",
+             "style": {
+              "size": 16,
+              "color": "$color-text",
+              "weight": 400,
+              "width": "full",
+              "wrap": true,
+              "line_height": 21
+             }
+            },
+            {
+             "id": "n69",
+             "name": "Weekly report ↗",
+             "text": "Weekly report ↗",
+             "style": {"size": 15, "color": "$color-accent", "weight": 500}
+            },
+            {
+             "id": "n6a",
+             "name": "PhoneComposer",
+             "component": "PhoneComposer",
+             "props": {"text": "Ask Kit…"},
+             "fills": "bottom"
+            },
+            {
+             "id": "n6b",
+             "name": "IOSTabBar",
+             "component": "IOSTabBar",
+             "props": {},
+             "children": [
+              {
+               "id": "n6c",
+               "name": "Chat",
+               "component": "IOSTab",
+               "props": {"label": "Chat", "current": "yes"},
+               "children": [
+                {
+                 "id": "n6d",
+                 "name": "Icon",
+                 "children": [
+                  {
+                   "id": "n6e",
+                   "name": "chat-circle",
+                   "icon": "chat-circle",
+                   "style": {"size": 24, "color": "$color-accent"}
+                  }
+                 ],
+                 "style": {"layout": "row", "align": "center", "width": 24, "height": 24, "justify": "center"},
+                 "fills": "icon"
+                }
+               ]
+              },
+              {
+               "id": "n6f",
+               "name": "Diff",
+               "component": "IOSTab",
+               "props": {"label": "Diff", "current": "no"},
+               "children": [
+                {
+                 "id": "n6g",
+                 "name": "Icon",
+                 "children": [
+                  {
+                   "id": "n6h",
+                   "name": "arrows-left-right",
+                   "icon": "arrows-left-right",
+                   "style": {"size": 24, "color": "$color-text"}
+                  }
+                 ],
+                 "style": {"layout": "row", "align": "center", "width": 24, "height": 24, "justify": "center"},
+                 "fills": "icon"
+                }
+               ]
+              },
+              {
+               "id": "n6i",
+               "name": "Files",
+               "component": "IOSTab",
+               "props": {"label": "Files", "current": "no"},
+               "children": [
+                {
+                 "id": "n6j",
+                 "name": "Icon",
+                 "children": [
+                  {"id": "n6k", "name": "files", "icon": "files", "style": {"size": 24, "color": "$color-text"}}
+                 ],
+                 "style": {"layout": "row", "align": "center", "width": 24, "height": 24, "justify": "center"},
+                 "fills": "icon"
+                }
+               ]
+              },
+              {
+               "id": "n6l",
+               "name": "Notes",
+               "component": "IOSTab",
+               "props": {"label": "Notes", "current": "no"},
+               "children": [
+                {
+                 "id": "n6m",
+                 "name": "Icon",
+                 "children": [
+                  {"id": "n6n", "name": "note", "icon": "note", "style": {"size": 24, "color": "$color-text"}}
+                 ],
+                 "style": {"layout": "row", "align": "center", "width": 24, "height": 24, "justify": "center"},
+                 "fills": "icon"
+                }
+               ]
+              },
+              {
+               "id": "n6o",
+               "name": "Shell",
+               "component": "IOSTab",
+               "props": {"label": "Shell", "current": "no"},
+               "children": [
+                {
+                 "id": "n6p",
+                 "name": "Icon",
+                 "children": [
+                  {
+                   "id": "n6q",
+                   "name": "terminal-window",
+                   "icon": "terminal-window",
+                   "style": {"size": 24, "color": "$color-text"}
+                  }
+                 ],
+                 "style": {"layout": "row", "align": "center", "width": 24, "height": 24, "justify": "center"},
+                 "fills": "icon"
+                }
+               ]
+              }
+             ],
+             "fills": "bottom",
+             "style": {"width": "full"}
+            }
+           ],
+           "style": {"height": 738},
+           "parts": {"Content": {"padding": [18, 16], "gap": 18}}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 26}
+      },
+      {
+       "id": "n6r",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n6s",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n6t",
+         "name": "From Chat",
+         "children": [
+          {
+           "id": "n6u",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n6v",
+           "name": "From Chat",
+           "text": "From Chat",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n6w",
+           "name": "Open Link shows a new browser ta",
+           "text": "Open Link shows a new browser tab beside Agent. ⌘-click opens the default browser. Copy Link keeps the address.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n6x",
+         "name": "From a page",
+         "children": [
+          {
+           "id": "n6y",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n6z",
+           "name": "From a page",
+           "text": "From a page",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n70",
+           "name": "Follow ordinary links here. ⌘-cl",
+           "text": "Follow ordinary links here. ⌘-click or middle-click opens a new Kit tab after its opener. Add Shift to stay on the first tab.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n71",
+         "name": "On iPhone",
+         "children": [
+          {
+           "id": "n72",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n73",
+           "name": "On iPhone",
+           "text": "On iPhone",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n74",
+           "name": "No Browser tab. Returning from t",
+           "text": "No Browser tab. Returning from the browser keeps the draft, position and selection. File links and session mentions stay in Kit.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n75",
+         "name": "Sign-in",
+         "children": [
+          {
+           "id": "n76",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n77",
+           "name": "Sign-in",
+           "text": "Sign-in",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n78",
+           "name": "On Mac the sign-in page closes o",
+           "text": "On Mac the sign-in page closes once Kit receives the redirect. On iPhone return to the waiting request and paste the final address.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 288, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 32}
+    }
+   ],
+   "at": [1680, 0],
+   "theme": "light"
+  },
+  {
+   "id": "n79",
+   "name": "03 · Agent and page tools",
+   "style": {
+    "layout": "column",
+    "width": 1562,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n7a",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n7b",
+       "name": "BROWSER  /  03    ·    AGENT AND",
+       "text": "BROWSER  /  03    ·    AGENT AND PAGE TOOLS",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono", "tracking": 0.06}
+      },
+      {
+       "id": "n7c",
+       "name": "See where the agent acts",
+       "text": "See where the agent acts",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n7d",
+       "name": "The agent pointer sits above the",
+       "text": "The agent pointer sits above the live page. Revealing a tab never takes the keyboard away from the person typing.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1380}
+    },
+    {
+     "id": "n7e",
+     "name": "States",
+     "children": [
+      {
+       "id": "n7f",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "n7g",
+         "name": "Mac  /  clicking Export PDF",
+         "children": [
+          {
+           "id": "n7h",
+           "name": "Mac  /  clicking Export PDF",
+           "text": "Mac  /  clicking Export PDF",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n7i",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n7j",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "n7k",
+               "name": "Weekly report",
+               "component": "PaneTab",
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+              },
+              {"id": "n7l", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "n7m",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n7n",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "n7o",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "n7p",
+             "name": "BrowserToolbar",
+             "component": "BrowserToolbar",
+             "props": {"width": "wide", "load": "idle", "host": "fieldwork.example", "path": "/reports/week-24"},
+             "parts": {"Forward": {"opacity": 0.35}}
+            },
+            {
+             "id": "n7q",
+             "name": "Page",
+             "children": [
+              {"id": "n7r", "name": "ReportExample", "component": "ReportExample", "props": {}},
+              {
+               "id": "n7s",
+               "name": "Click",
+               "children": [],
+               "style": {
+                "layout": "row",
+                "align": "center",
+                "width": 36,
+                "height": 36,
+                "radius": 18,
+                "border": {"width": 2, "color": "$color-accent"},
+                "pin": {"top": 87, "right": 81}
+               }
+              },
+              {
+               "id": "n7v",
+               "name": "Agent pointer",
+               "style": {"width": 22, "height": 28, "pin": {"right": 79, "top": 103}},
+               "vector": {
+                "view": [0, 0, 22, 28],
+                "paths": [
+                 {
+                  "path": "M2 2 L2 21 L7 17 L11 26 L15 24 L11 15 L19 15 Z",
+                  "fill": "$color-accent",
+                  "stroke": "#ffffff",
+                  "stroke_width": 1.5,
+                  "join": "round"
+                 }
+                ]
+               }
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "height": 426, "clip": true, "fill": "#fbfaf4"}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"color": "$color-accent", "width": 1}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "n7w",
+         "name": "Agent  /  focus remains in the draft",
+         "children": [
+          {
+           "id": "n7x",
+           "name": "Agent  /  focus remains in the d",
+           "text": "Agent  /  focus remains in the draft",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n7y",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n7z",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "n80",
+               "name": "Agent",
+               "component": "PaneTab",
+               "props": {"label": "Agent", "state": "focused", "glyph": "chat-circle", "mark": "none"}
+              },
+              {"id": "n81", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "n82",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n85",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "n86",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "n87",
+             "name": "Draft",
+             "children": [
+              {
+               "id": "n88",
+               "name": "Composer",
+               "component": "Composer",
+               "props": {"state": "running"},
+               "children": [
+                {
+                 "id": "n89",
+                 "name": "Compare it with last week.",
+                 "text": "Compare it with last week.",
+                 "style": {"size": 15, "color": "$color-text", "weight": 400},
+                 "fills": "draft"
+                }
+               ]
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "padding": 16}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "fill": "$color-surface", "radius": 12, "clip": true}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 674, "gap": 26}
+      },
+      {
+       "id": "n8a",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "n8f",
+         "name": "Find  /  current match",
+         "children": [
+          {
+           "id": "n9w",
+           "name": "Find  /  current match",
+           "text": "Find  /  current match",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n9y",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n9z",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "na0",
+               "name": "Weekly report",
+               "component": "PaneTab",
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+              },
+              {"id": "na1", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "na2",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "na3",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "na4",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "nac",
+             "name": "BrowserToolbar",
+             "component": "BrowserToolbar",
+             "props": {"width": "compact", "load": "idle", "host": "fieldwork.example", "path": "/reports/week-24"},
+             "parts": {"Forward": {"opacity": 0.35}}
+            },
+            {
+             "id": "nad",
+             "name": "Find",
+             "children": [
+              {
+               "id": "nae",
+               "name": "MacSearchField",
+               "component": "MacSearchField",
+               "props": {"query": "Visits", "state": "typing"},
+               "style": {"width": 212}
+              },
+              {
+               "id": "naf",
+               "name": "1 of 1",
+               "text": "1 of 1",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+              },
+              {
+               "id": "nag",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {"id": "nah", "name": "caret-up", "icon": "caret-up", "style": {"size": 16, "color": "$color-text"}},
+              {
+               "id": "nai",
+               "name": "chevron-down",
+               "icon": "chevron-down",
+               "style": {"size": 16, "color": "$color-text"}
+              },
+              {"id": "naj", "name": "xmark", "icon": "xmark", "style": {"size": 16, "color": "$color-text"}}
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 16, "padding": [6, 14, 10, 14]}
+            },
+            {
+             "id": "nak",
+             "name": "Page",
+             "children": [
+              {"id": "nal", "name": "ReportExample", "component": "ReportExample", "props": {}},
+              {
+               "id": "nam",
+               "name": "Match",
+               "children": [],
+               "style": {
+                "layout": "row",
+                "align": "center",
+                "fill": "#ffc75566",
+                "pin": {"left": 47, "top": 164},
+                "width": 46,
+                "height": 22,
+                "radius": 4
+               }
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "height": 292, "clip": true, "fill": "#fbfaf4"}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"color": "$color-accent", "width": 1}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "nan",
+         "name": "Copy Address  /  brief confirmation",
+         "children": [
+          {
+           "id": "nao",
+           "name": "Copy Address  /  brief confirmat",
+           "text": "Copy Address  /  brief confirmation",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "nap",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "naq",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "nar",
+               "name": "Weekly report",
+               "component": "PaneTab",
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+              },
+              {"id": "nas", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "nat",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "nau",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "nav",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "naw",
+             "name": "BrowserToolbar",
+             "component": "BrowserToolbar",
+             "props": {"width": "compact", "load": "idle", "host": "Address copied", "path": ""},
+             "parts": {"Forward": {"opacity": 0.35}}
+            },
+            {
+             "id": "nax",
+             "name": "Page",
+             "children": [
+              {"id": "nay", "name": "ReportExample", "component": "ReportExample", "props": {}}
+             ],
+             "style": {"layout": "column", "align": "stretch", "height": 130, "clip": true, "fill": "#fbfaf4"}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"color": "$color-accent", "width": 1}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 456, "gap": 26}
+      },
+      {
+       "id": "naz",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "nb0",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "nb1",
+         "name": "Agent pointer",
+         "children": [
+          {
+           "id": "nb2",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nb3",
+           "name": "Agent pointer",
+           "text": "Agent pointer",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nb4",
+           "name": "Glide to the target, show a ring",
+           "text": "Glide to the target, show a ring on press and fade when done. The pointer never intercepts input or appears in captures.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "nb5",
+         "name": "Scope",
+         "children": [
+          {
+           "id": "nb6",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nb7",
+           "name": "Scope",
+           "text": "Scope",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "njf",
+           "name": "Use only this session’s browser ",
+           "text": "Use only this session’s browser tabs. Exclude tabs waiting for a sign-in redirect. A hidden session stays hidden.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "njg",
+         "name": "Find",
+         "children": [
+          {
+           "id": "njh",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nji",
+           "name": "Find",
+           "text": "Find",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "njw",
+           "name": "⌘F searches this page. Step thro",
+           "text": "⌘F searches this page. Step through matches, then Escape to return focus to the page.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "njx",
+         "name": "Copy Address",
+         "children": [
+          {
+           "id": "njz",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nmf",
+           "name": "Copy Address",
+           "text": "Copy Address",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nmg",
+           "name": "Copy the full address without cr",
+           "text": "Copy the full address without credentials. Confirm in the field, not in a toast.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "nmh",
+         "name": "Zoom",
+         "children": [
+          {
+           "id": "nmi",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nmj",
+           "name": "Zoom",
+           "text": "Zoom",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nmk",
+           "name": "⌘+ and ⌘− resize the page, not t",
+           "text": "⌘+ and ⌘− resize the page, not the tile controls. ⌘0 restores actual size.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 288, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 32}
+    }
+   ],
+   "at": [3360, 0],
+   "theme": "light"
+  },
+  {
+   "id": "nml",
+   "name": "04 · Element comments",
+   "style": {
+    "layout": "column",
+    "width": 1562,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "nmm",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "nmn",
+       "name": "BROWSER  /  04    ·    ELEMENT C",
+       "text": "BROWSER  /  04    ·    ELEMENT COMMENTS",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono", "tracking": 0.06}
+      },
+      {
+       "id": "nmo",
+       "name": "Comment on a page element",
+       "text": "Comment on a page element",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "nmp",
+       "name": "Annotate selects an element inst",
+       "text": "Annotate selects an element instead of activating it. The comment waits with the next message in this session.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1380}
+    },
+    {
+     "id": "nmq",
+     "name": "States",
+     "children": [
+      {
+       "id": "nmr",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "nms",
+         "name": "Annotate  /  hover",
+         "children": [
+          {
+           "id": "nmt",
+           "name": "Annotate  /  hover",
+           "text": "Annotate  /  hover",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "nmu",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "nmv",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "nmw",
+               "name": "Weekly report",
+               "component": "PaneTab",
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+              },
+              {"id": "nmx", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "nmy",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "nmz",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "nn0",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "nn1",
+             "name": "BrowserToolbar",
+             "component": "BrowserToolbar",
+             "props": {"width": "wide", "load": "idle", "host": "fieldwork.example", "path": "/reports/week-24"},
+             "parts": {"Forward": {"opacity": 0.35}, "Annotate": {"fill": "$color-accent/15"}}
+            },
+            {
+             "id": "nn2",
+             "name": "Mode",
+             "children": [
+              {
+               "id": "nn3",
+               "name": "Annotating",
+               "text": "Annotating",
+               "style": {"size": 13, "color": "$color-text", "weight": 500}
+              },
+              {
+               "id": "nn4",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "nn5",
+               "name": "↑ ↓  Parent or child",
+               "text": "↑ ↓  Parent or child",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+              },
+              {
+               "id": "nn6",
+               "name": "Done",
+               "component": "MacButton",
+               "props": {"label": "Done", "variant": "default", "size": "small"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [7, 14], "gap": 10, "fill": "$color-text/6"}
+            },
+            {
+             "id": "nn7",
+             "name": "Page",
+             "children": [
+              {"id": "nn8", "name": "ReportExample", "component": "ReportExample", "props": {}},
+              {
+               "id": "nn9",
+               "name": "Target",
+               "children": [],
+               "style": {
+                "layout": "row",
+                "align": "center",
+                "pin": {"right": 24, "top": 80},
+                "width": 126,
+                "height": 40,
+                "radius": 8,
+                "fill": "$color-accent/10",
+                "border": {"color": "$color-accent", "width": 2}
+               }
+              },
+              {
+               "id": "nna",
+               "name": "Target label",
+               "children": [
+                {
+                 "id": "nnb",
+                 "name": "button  ·  122 × 36",
+                 "text": "button  ·  122 × 36",
+                 "style": {"size": 12, "color": "$color-surface", "weight": 400, "font": "$font-mono"}
+                }
+               ],
+               "style": {
+                "layout": "row",
+                "align": "center",
+                "fill": "$color-text",
+                "padding": [5, 8],
+                "radius": 6,
+                "pin": {"right": 24, "top": 124}
+               }
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "height": 168, "clip": true, "fill": "#fbfaf4"}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"color": "$color-accent", "width": 1}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "nnc",
+         "name": "Selected  /  write a comment",
+         "children": [
+          {
+           "id": "nnd",
+           "name": "Selected  /  write a comment",
+           "text": "Selected  /  write a comment",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "nne",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "nnf",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "nng",
+               "name": "Weekly report",
+               "component": "PaneTab",
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+              },
+              {"id": "nnh", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "nni",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "nnj",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "nnk",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "nnl",
+             "name": "BrowserToolbar",
+             "component": "BrowserToolbar",
+             "props": {"width": "wide", "load": "idle", "host": "fieldwork.example", "path": "/reports/week-24"},
+             "parts": {"Forward": {"opacity": 0.35}, "Annotate": {"fill": "$color-accent/15"}}
+            },
+            {
+             "id": "nnm",
+             "name": "Mode",
+             "children": [
+              {
+               "id": "nnn",
+               "name": "Annotating",
+               "text": "Annotating",
+               "style": {"size": 13, "color": "$color-text", "weight": 500}
+              },
+              {
+               "id": "nno",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "nnp",
+               "name": "↑ ↓  Parent or child",
+               "text": "↑ ↓  Parent or child",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+              },
+              {
+               "id": "nnq",
+               "name": "Done",
+               "component": "MacButton",
+               "props": {"label": "Done", "variant": "default", "size": "small"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [7, 14], "gap": 10, "fill": "$color-text/6"}
+            },
+            {
+             "id": "nnr",
+             "name": "Page",
+             "children": [
+              {"id": "nns", "name": "ReportExample", "component": "ReportExample", "props": {}},
+              {
+               "id": "nnt",
+               "name": "Target",
+               "children": [],
+               "style": {
+                "layout": "row",
+                "align": "center",
+                "pin": {"right": 24, "top": 80},
+                "width": 126,
+                "height": 40,
+                "radius": 8,
+                "fill": "$color-accent/10",
+                "border": {"color": "$color-accent", "width": 2}
+               }
+              },
+              {
+               "id": "nnu",
+               "name": "Surface",
+               "children": [
+                {
+                 "id": "nnv",
+                 "name": "Path",
+                 "children": [
+                  {
+                   "id": "nnw",
+                   "name": "main  ›  header  ›",
+                   "text": "main  ›  header  ›",
+                   "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+                  },
+                  {
+                   "id": "nnx",
+                   "name": "button",
+                   "text": "button",
+                   "style": {"size": 13, "color": "$color-text", "weight": 500}
+                  },
+                  {
+                   "id": "nny",
+                   "name": "Space",
+                   "children": [],
+                   "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                  },
+                  {"id": "nnz", "name": "arrow-up", "icon": "arrow-up", "style": {"size": 14, "color": "$color-text"}},
+                  {
+                   "id": "no0",
+                   "name": "arrow-down",
+                   "icon": "arrow-down",
+                   "style": {"size": 14, "color": "$color-text-muted"}
+                  }
+                 ],
+                 "style": {"layout": "row", "align": "center", "gap": 8}
+                },
+                {
+                 "id": "no1",
+                 "name": "Attach screenshot",
+                 "component": "MacCheckbox",
+                 "props": {"value": "on", "label": "Attach screenshot"}
+                },
+                {
+                 "id": "no2",
+                 "name": "CommentBox",
+                 "component": "CommentBox",
+                 "props": {"text": "Rename this to Download PDF."},
+                 "style": {"fill": "$color-surface-raised"}
+                }
+               ],
+               "style": {
+                "layout": "column",
+                "align": "stretch",
+                "fill": "$color-surface",
+                "radius": 12,
+                "clip": true,
+                "padding": 12,
+                "gap": 12,
+                "pin": {"top": 130, "right": 26},
+                "width": 342,
+                "shadow": {"x": 0, "y": 6, "blur": 24, "color": "#00000030"}
+               }
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "height": 374, "clip": true, "fill": "#fbfaf4"}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"color": "$color-accent", "width": 1}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 674, "gap": 26}
+      },
+      {
+       "id": "no3",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "no4",
+         "name": "Agent  /  ready to send",
+         "children": [
+          {
+           "id": "no5",
+           "name": "Agent  /  ready to send",
+           "text": "Agent  /  ready to send",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "no6",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "no7",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "no8",
+               "name": "Agent",
+               "component": "PaneTab",
+               "props": {"label": "Agent", "state": "focused", "glyph": "chat-circle", "mark": "none"}
+              },
+              {"id": "no9", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "noa",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "nob",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "noc",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "nod",
+             "name": "Composer",
+             "children": [
+              {
+               "id": "noe",
+               "name": "Composer",
+               "component": "Composer",
+               "props": {},
+               "children": [
+                {
+                 "id": "nof",
+                 "name": "Chip",
+                 "children": [
+                  {
+                   "id": "nog",
+                   "name": "cursor-click",
+                   "icon": "cursor-click",
+                   "style": {"size": 14, "color": "$color-text"}
+                  },
+                  {
+                   "id": "noh",
+                   "name": "button · Rename this to Download",
+                   "text": "button · Rename this to Download PDF.",
+                   "style": {"size": 13, "color": "$color-text", "weight": 400}
+                  },
+                  {"id": "noi", "name": "xmark", "icon": "xmark", "style": {"size": 12, "color": "$color-text-muted"}}
+                 ],
+                 "style": {
+                  "layout": "row",
+                  "align": "center",
+                  "gap": 7,
+                  "fill": "$color-text/6",
+                  "padding": [6, 10],
+                  "radius": 12
+                 },
+                 "fills": "chips"
+                }
+               ]
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "padding": 16}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "fill": "$color-surface", "radius": 12, "clip": true}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "noj",
+         "name": "Chip  /  inspect the captured element",
+         "children": [
+          {
+           "id": "nok",
+           "name": "Chip  /  inspect the captured el",
+           "text": "Chip  /  inspect the captured element",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "nol",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "nom",
+             "name": "Target",
+             "children": [
+              {
+               "id": "non",
+               "name": "button",
+               "text": "button",
+               "style": {"size": 14, "color": "$color-text", "weight": 600, "font": "$font-mono"}
+              },
+              {
+               "id": "noo",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "nop",
+               "name": "fieldwork.example",
+               "text": "fieldwork.example",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+              }
+             ],
+             "style": {"layout": "row", "align": "center"}
+            },
+            {
+             "id": "noq",
+             "name": "Rename this to Download PDF.",
+             "text": "Rename this to Download PDF.",
+             "style": {
+              "size": 15,
+              "color": "$color-text",
+              "weight": 400,
+              "width": "full",
+              "wrap": true,
+              "line_height": 20
+             }
+            },
+            {
+             "id": "nor",
+             "name": "Crop",
+             "children": [
+              {
+               "id": "nos",
+               "name": "Download",
+               "children": [
+                {"id": "not", "name": "arrow-down", "icon": "arrow-down", "style": {"size": 15, "color": "#fbfaf4"}},
+                {
+                 "id": "nou",
+                 "name": "Export PDF",
+                 "text": "Export PDF",
+                 "style": {"size": 13, "color": "#fbfaf4", "weight": 600}
+                }
+               ],
+               "style": {
+                "layout": "row",
+                "align": "center",
+                "width": 122,
+                "height": 36,
+                "fill": "#173e35",
+                "justify": "center",
+                "radius": 8,
+                "gap": 6
+               }
+              }
+             ],
+             "style": {
+              "layout": "row",
+              "align": "center",
+              "fill": "#fbfaf4",
+              "radius": 9,
+              "padding": 10,
+              "justify": "center"
+             }
+            },
+            {
+             "id": "nov",
+             "name": "main › header › button",
+             "text": "main › header › button",
+             "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "padding": 20,
+            "gap": 16
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "now",
+         "name": "Chip  /  image upload failed",
+         "children": [
+          {
+           "id": "nox",
+           "name": "Chip  /  image upload failed",
+           "text": "Chip  /  image upload failed",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "noy",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "noz",
+             "name": "Rename this to Download PDF.",
+             "text": "Rename this to Download PDF.",
+             "style": {
+              "size": 15,
+              "color": "$color-text",
+              "weight": 400,
+              "width": "full",
+              "wrap": true,
+              "line_height": 20
+             }
+            },
+            {
+             "id": "np0",
+             "name": "Warning",
+             "children": [
+              {"id": "np1", "name": "warning", "icon": "warning", "style": {"size": 16, "color": "$color-warn-text"}},
+              {
+               "id": "np2",
+               "name": "Screenshot upload failed.",
+               "text": "Screenshot upload failed.",
+               "style": {"size": 13, "color": "$color-warn-text", "weight": 400}
+              },
+              {
+               "id": "np3",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "np4",
+               "name": "Send Without It",
+               "component": "MacButton",
+               "props": {"label": "Send Without It", "variant": "default", "size": "small"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 8}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "padding": 18,
+            "gap": 16
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 456, "gap": 26}
+      },
+      {
+       "id": "np5",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "np6",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "np7",
+         "name": "Pick",
+         "children": [
+          {
+           "id": "np8",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "np9",
+           "name": "Pick",
+           "text": "Pick",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "npa",
+           "name": "Click to select. Hold ⌘ for the ",
+           "text": "Click to select. Hold ⌘ for the innermost element. A frame from another site selects as a whole.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "npb",
+         "name": "Refine",
+         "children": [
+          {
+           "id": "npc",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "npd",
+           "name": "Refine",
+           "text": "Refine",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "npe",
+           "name": "Choose an ancestor or step with ",
+           "text": "Choose an ancestor or step with ↑ and ↓. Keep the draft while changing the target.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "npf",
+         "name": "Comment",
+         "children": [
+          {
+           "id": "npg",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nph",
+           "name": "Comment",
+           "text": "Comment",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "npi",
+           "name": "Return adds the comment. Escape ",
+           "text": "Return adds the comment. Escape cancels the current selection. Done returns to browsing.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "npj",
+         "name": "Screenshot",
+         "children": [
+          {
+           "id": "npk",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "npl",
+           "name": "Screenshot",
+           "text": "Screenshot",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "npm",
+           "name": "Remember Attach screenshot. Capt",
+           "text": "Remember Attach screenshot. Capture only the visible element and a small margin, without Kit overlays.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "npn",
+         "name": "Send",
+         "children": [
+          {
+           "id": "npo",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "npp",
+           "name": "Send",
+           "text": "Send",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nrj",
+           "name": "A chip holds the original captur",
+           "text": "A chip holds the original capture, not a live reference. Removing it leaves the page alone. A failed upload blocks sending until resolved.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 288, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 32}
+    }
+   ],
+   "at": [0, 1150],
+   "theme": "light"
+  },
+  {
+   "id": "nrk",
+   "name": "05 · Screenshots",
+   "style": {
+    "layout": "column",
+    "width": 1562,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "nrl",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n18y",
+       "name": "BROWSER  /  05    ·    SCREENSHO",
+       "text": "BROWSER  /  05    ·    SCREENSHOTS",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono", "tracking": 0.06}
+      },
+      {
+       "id": "n18z",
+       "name": "Capture the page, not the browse",
+       "text": "Capture the page, not the browser",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n190",
+       "name": "Click an element, drag a rectang",
+       "text": "Click an element, drag a rectangle or press Return for the visible area. Preview the result before attaching it.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1380}
+    },
+    {
+     "id": "nrp",
+     "name": "States",
+     "children": [
+      {
+       "id": "n191",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "n192",
+         "name": "Screenshot  /  drag a region",
+         "children": [
+          {
+           "id": "n193",
+           "name": "Screenshot  /  drag a region",
+           "text": "Screenshot  /  drag a region",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n194",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n195",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "n196",
+               "name": "Weekly report",
+               "component": "PaneTab",
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+              },
+              {"id": "n197", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "n198",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n199",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "n19a",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "n19b",
+             "name": "BrowserToolbar",
+             "component": "BrowserToolbar",
+             "props": {"width": "wide", "load": "idle", "host": "fieldwork.example", "path": "/reports/week-24"},
+             "parts": {"Forward": {"opacity": 0.35}, "Screenshot": {"fill": "$color-accent/15"}}
+            },
+            {
+             "id": "n19c",
+             "name": "Mode",
+             "children": [
+              {
+               "id": "n19d",
+               "name": "Click an element or drag a regio",
+               "text": "Click an element or drag a region",
+               "style": {"size": 13, "color": "$color-text", "weight": 500}
+              },
+              {
+               "id": "n19e",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n19f",
+               "name": "Cancel",
+               "component": "MacButton",
+               "props": {"label": "Cancel", "variant": "default", "size": "small"}
+              },
+              {
+               "id": "n19g",
+               "name": "Visible Area  ↵",
+               "component": "MacButton",
+               "props": {"label": "Visible Area  ↵", "variant": "primary", "size": "small"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [7, 14], "gap": 10, "fill": "$color-text/6"}
+            },
+            {
+             "id": "n19h",
+             "name": "Page",
+             "children": [
+              {"id": "n19i", "name": "ReportExample", "component": "ReportExample", "props": {}},
+              {
+               "id": "n19j",
+               "name": "Target",
+               "children": [],
+               "style": {
+                "layout": "row",
+                "align": "center",
+                "pin": {"top": 143, "left": 26},
+                "width": 622,
+                "height": 258,
+                "radius": 8,
+                "fill": "$color-accent/10",
+                "border": {"color": "$color-accent", "width": 2}
+               }
+              },
+              {
+               "id": "n19k",
+               "name": "Target label",
+               "children": [
+                {
+                 "id": "n19l",
+                 "name": "622 × 258",
+                 "text": "622 × 258",
+                 "style": {"size": 12, "color": "$color-surface", "weight": 400, "font": "$font-mono"}
+                }
+               ],
+               "style": {
+                "layout": "row",
+                "align": "center",
+                "fill": "$color-text",
+                "padding": [5, 8],
+                "radius": 6,
+                "pin": {"left": 46, "top": 150}
+               }
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "height": 428, "clip": true, "fill": "#fbfaf4"}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"color": "$color-accent", "width": 1}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "n19m",
+         "name": "Screenshot  /  target disappeared",
+         "children": [
+          {
+           "id": "n19n",
+           "name": "Screenshot  /  target disappeare",
+           "text": "Screenshot  /  target disappeared",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n19o",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n19p",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "n19q",
+               "name": "Weekly report",
+               "component": "PaneTab",
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+              },
+              {"id": "n19r", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "n19s",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n19t",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "n19u",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "n19v",
+             "name": "BrowserToolbar",
+             "component": "BrowserToolbar",
+             "props": {"width": "wide", "load": "idle", "host": "fieldwork.example", "path": "/reports/week-24"},
+             "parts": {"Forward": {"opacity": 0.35}, "Screenshot": {"fill": "$color-accent/15"}}
+            },
+            {
+             "id": "n19w",
+             "name": "Mode",
+             "children": [
+              {
+               "id": "n19x",
+               "name": "The element is no longer on the ",
+               "text": "The element is no longer on the page.",
+               "style": {"size": 13, "color": "$color-text", "weight": 500}
+              },
+              {
+               "id": "n19y",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n19z",
+               "name": "Cancel",
+               "component": "MacButton",
+               "props": {"label": "Cancel", "variant": "default", "size": "small"}
+              },
+              {
+               "id": "n1a0",
+               "name": "Visible Area  ↵",
+               "component": "MacButton",
+               "props": {"label": "Visible Area  ↵", "variant": "primary", "size": "small"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [7, 14], "gap": 10, "fill": "$color-text/6"}
+            },
+            {
+             "id": "n1a1",
+             "name": "Page",
+             "children": [
+              {"id": "n1a2", "name": "ReportExample", "component": "ReportExample", "props": {}}
+             ],
+             "style": {"layout": "column", "align": "stretch", "height": 88, "clip": true, "fill": "#fbfaf4"}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"color": "$color-accent", "width": 1}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 674, "gap": 26}
+      },
+      {
+       "id": "n1a3",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "n1a4",
+         "name": "Preview  /  selected region",
+         "children": [
+          {
+           "id": "n1a5",
+           "name": "Preview  /  selected region",
+           "text": "Preview  /  selected region",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n1a6",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n1a7",
+             "name": "Header",
+             "children": [
+              {
+               "id": "n1a8",
+               "name": "Screenshot",
+               "text": "Screenshot",
+               "style": {"size": 16, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n1a9",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {"id": "n1aa", "name": "xmark", "icon": "xmark", "style": {"size": 14, "color": "$color-text"}}
+             ],
+             "style": {"layout": "row", "align": "center"}
+            },
+            {"id": "n1ab", "name": "ReportChart", "component": "ReportChart", "props": {}},
+            {
+             "id": "n1ac",
+             "name": "Actions",
+             "children": [
+              {
+               "id": "n1ad",
+               "name": "Copy",
+               "component": "MacButton",
+               "props": {"label": "Copy", "variant": "default", "size": "regular"}
+              },
+              {
+               "id": "n1ae",
+               "name": "Save",
+               "component": "MacButton",
+               "props": {"label": "Save", "variant": "default", "size": "regular"}
+              },
+              {
+               "id": "n1af",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n1ag",
+               "name": "Add to Message",
+               "component": "MacButton",
+               "props": {"label": "Add to Message", "variant": "primary", "size": "regular"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 10}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "gap": 16,
+            "padding": 18
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "n1ah",
+         "name": "Saved  /  preview feedback",
+         "children": [
+          {
+           "id": "n1ai",
+           "name": "Saved  /  preview feedback",
+           "text": "Saved  /  preview feedback",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n1aj",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n1ak",
+             "name": "Saved",
+             "children": [
+              {
+               "id": "n1al",
+               "name": "Saved to Downloads",
+               "text": "Saved to Downloads",
+               "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
+              },
+              {
+               "id": "n1am",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n1an",
+               "name": "Show in Finder",
+               "component": "MacButton",
+               "props": {"label": "Show in Finder", "variant": "default", "size": "small"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center"}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "padding": 16
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "n1ao",
+         "name": "Agent  /  attached to the draft",
+         "children": [
+          {
+           "id": "n1ap",
+           "name": "Agent  /  attached to the draft",
+           "text": "Agent  /  attached to the draft",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n1aq",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n1ar",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "n1as",
+               "name": "Agent",
+               "component": "PaneTab",
+               "props": {"label": "Agent", "state": "focused", "glyph": "chat-circle", "mark": "none"}
+              },
+              {"id": "n1at", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "n1au",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n1av",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "n1aw",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "n1ax",
+             "name": "Composer",
+             "children": [
+              {
+               "id": "n1ay",
+               "name": "Composer",
+               "component": "Composer",
+               "props": {},
+               "children": [
+                {
+                 "id": "n1az",
+                 "name": "Chip",
+                 "children": [
+                  {"id": "n1b0", "name": "image", "icon": "image", "style": {"size": 14, "color": "$color-text"}},
+                  {
+                   "id": "n1b1",
+                   "name": "Screenshot.png",
+                   "text": "Screenshot.png",
+                   "style": {"size": 13, "color": "$color-text", "weight": 400}
+                  },
+                  {"id": "n1b2", "name": "xmark", "icon": "xmark", "style": {"size": 12, "color": "$color-text-muted"}}
+                 ],
+                 "style": {
+                  "layout": "row",
+                  "align": "center",
+                  "gap": 7,
+                  "fill": "$color-text/6",
+                  "padding": [6, 10],
+                  "radius": 12
+                 },
+                 "fills": "chips"
+                }
+               ]
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "padding": 16}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "fill": "$color-surface", "radius": 12, "clip": true}
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 456, "gap": 26}
+      },
+      {
+       "id": "n1b3",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n1b4",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1b5",
+         "name": "One mode at a time",
+         "children": [
+          {
+           "id": "n1b6",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1b7",
+           "name": "One mode at a time",
+           "text": "One mode at a time",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1b8",
+           "name": "Selecting Screenshot ends Annota",
+           "text": "Selecting Screenshot ends Annotate. Capture gestures never activate the site. Escape cancels.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1b9",
+         "name": "Visible area",
+         "children": [
+          {
+           "id": "n1ba",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1bb",
+           "name": "Visible area",
+           "text": "Visible area",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1bc",
+           "name": "Crop to the page viewport. Exclu",
+           "text": "Crop to the page viewport. Exclude the toolbar, pointer and selection outlines. Do not scroll to stitch a full page.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1bd",
+         "name": "Preview",
+         "children": [
+          {
+           "id": "n1be",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1bf",
+           "name": "Preview",
+           "text": "Preview",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1bg",
+           "name": "Copy puts the image on the clipb",
+           "text": "Copy puts the image on the clipboard. Save writes a PNG to Downloads. Both leave the preview open.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1bh",
+         "name": "Add to Message",
+         "children": [
+          {
+           "id": "n1bi",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1bj",
+           "name": "Add to Message",
+           "text": "Add to Message",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1bk",
+           "name": "Use the session’s attachment flo",
+           "text": "Use the session’s attachment flow. Preserve the draft. Nothing is sent until Send.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1bl",
+         "name": "Try again",
+         "children": [
+          {
+           "id": "n1bm",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1bn",
+           "name": "Try again",
+           "text": "Try again",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1bo",
+           "name": "Keep the picker open after a fai",
+           "text": "Keep the picker open after a failed capture. Select another target, capture the visible area or cancel.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 288, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 32}
+    }
+   ],
+   "at": [1680, 1150],
+   "theme": "light"
+  },
+  {
+   "id": "nue",
+   "name": "06 · Page requests",
+   "style": {
+    "layout": "column",
+    "width": 1562,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "nuf",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "nug",
+       "name": "BROWSER  /  06    ·    PAGE REQU",
+       "text": "BROWSER  /  06    ·    PAGE REQUESTS",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono", "tracking": 0.06}
+      },
+      {
+       "id": "nuh",
+       "name": "Let the person answer",
+       "text": "Let the person answer",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "nui",
+       "name": "An offscreen page can wait witho",
+       "text": "An offscreen page can wait without interrupting the current task. When shown, its sheet names the site asking.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1380}
+    },
+    {
+     "id": "nuj",
+     "name": "States",
+     "children": [
+      {
+       "id": "nuk",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "nul",
+         "name": "Download  /  no recent user action",
+         "children": [
+          {
+           "id": "num",
+           "name": "Download  /  no recent user acti",
+           "text": "Download  /  no recent user action",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "nun",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "nuo",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "nup",
+               "name": "Weekly report",
+               "component": "PaneTab",
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+              },
+              {"id": "nuq", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "nur",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "nus",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "nut",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "nuu",
+             "name": "BrowserToolbar",
+             "component": "BrowserToolbar",
+             "props": {"width": "wide", "load": "idle", "host": "fieldwork.example", "path": "/reports/week-24"},
+             "parts": {"Forward": {"opacity": 0.35}}
+            },
+            {
+             "id": "nuv",
+             "name": "Page",
+             "children": [
+              {"id": "nuw", "name": "ReportExample", "component": "ReportExample", "props": {}}
+             ],
+             "style": {"layout": "column", "align": "stretch", "height": 303, "clip": true, "fill": "#fbfaf4"}
+            },
+            {
+             "id": "nux",
+             "name": "Window sheet",
+             "children": [
+              {
+               "id": "nuy",
+               "name": "Download “week-24.pdf”?",
+               "component": "MacSheet",
+               "props": {"title": "Download “week-24.pdf”?"},
+               "children": [
+                {
+                 "id": "nuz",
+                 "name": "Decision",
+                 "children": [
+                  {
+                   "id": "nv0",
+                   "name": "fieldwork.example wants to downl",
+                   "text": "fieldwork.example wants to download a file.",
+                   "style": {
+                    "size": 14,
+                    "color": "$color-text",
+                    "weight": 400,
+                    "width": "full",
+                    "wrap": true,
+                    "line_height": 19
+                   }
+                  },
+                  {
+                   "id": "nv1",
+                   "name": "Don’t allow more downloads from this page",
+                   "component": "MacCheckbox",
+                   "props": {"label": "Don’t allow more downloads from this page"}
+                  }
+                 ],
+                 "style": {"layout": "column", "align": "stretch", "gap": 16}
+                },
+                {
+                 "id": "nv2",
+                 "name": "Don’t Allow",
+                 "component": "MacButton",
+                 "props": {"label": "Don’t Allow", "variant": "default", "size": "regular"},
+                 "fills": "actions"
+                },
+                {
+                 "id": "nv3",
+                 "name": "Allow",
+                 "component": "MacButton",
+                 "props": {"label": "Allow", "variant": "primary", "size": "regular"},
+                 "fills": "actions"
+                }
+               ],
+               "style": {"width": 390, "fill": "$color-surface", "pin": {"center_x": 0, "center_y": 0}}
+              }
+             ],
+             "style": {
+              "layout": "column",
+              "align": "stretch",
+              "pin": {"top": 0, "left": 0, "bottom": 0, "right": 0},
+              "fill": "#00000044"
+             }
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"color": "$color-accent", "width": 1}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "nv4",
+         "name": "Page dialog  /  confirm",
+         "children": [
+          {
+           "id": "nv5",
+           "name": "Page dialog  /  confirm",
+           "text": "Page dialog  /  confirm",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "nv6",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "nv7",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "nv8",
+               "name": "Weekly report",
+               "component": "PaneTab",
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+              },
+              {"id": "nv9", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "nva",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "nvb",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "nvc",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "nvd",
+             "name": "BrowserToolbar",
+             "component": "BrowserToolbar",
+             "props": {"width": "wide", "load": "idle", "host": "fieldwork.example", "path": "/reports/week-24"},
+             "parts": {"Forward": {"opacity": 0.35}}
+            },
+            {
+             "id": "nve",
+             "name": "Page",
+             "children": [
+              {"id": "nvf", "name": "ReportExample", "component": "ReportExample", "props": {}}
+             ],
+             "style": {"layout": "column", "align": "stretch", "height": 248, "clip": true, "fill": "#fbfaf4"}
+            },
+            {
+             "id": "nvg",
+             "name": "Window sheet",
+             "children": [
+              {
+               "id": "nvh",
+               "name": "fieldwork.example",
+               "component": "MacSheet",
+               "props": {"title": "fieldwork.example"},
+               "children": [
+                {
+                 "id": "nvi",
+                 "name": "Decision",
+                 "children": [
+                  {
+                   "id": "nvj",
+                   "name": "Discard unsaved changes?",
+                   "text": "Discard unsaved changes?",
+                   "style": {
+                    "size": 14,
+                    "color": "$color-text",
+                    "weight": 400,
+                    "width": "full",
+                    "wrap": true,
+                    "line_height": 19
+                   }
+                  },
+                  {
+                   "id": "nvk",
+                   "name": "Don’t allow more dialogs from this page",
+                   "component": "MacCheckbox",
+                   "props": {"label": "Don’t allow more dialogs from this page"}
+                  }
+                 ],
+                 "style": {"layout": "column", "align": "stretch", "gap": 16}
+                },
+                {
+                 "id": "nvl",
+                 "name": "Cancel",
+                 "component": "MacButton",
+                 "props": {"label": "Cancel", "variant": "default", "size": "regular"},
+                 "fills": "actions"
+                },
+                {
+                 "id": "nvm",
+                 "name": "OK",
+                 "component": "MacButton",
+                 "props": {"label": "OK", "variant": "primary", "size": "regular"},
+                 "fills": "actions"
+                }
+               ],
+               "style": {"width": 390, "fill": "$color-surface", "pin": {"center_x": 0, "center_y": 0}}
+              }
+             ],
+             "style": {
+              "layout": "column",
+              "align": "stretch",
+              "pin": {"top": 0, "left": 0, "bottom": 0, "right": 0},
+              "fill": "#00000044"
+             }
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"color": "$color-accent", "width": 1}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 674, "gap": 26}
+      },
+      {
+       "id": "nvn",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "nvo",
+         "name": "Background tab  /  waiting for an answer",
+         "children": [
+          {
+           "id": "nvp",
+           "name": "Background tab  /  waiting for a",
+           "text": "Background tab  /  waiting for an answer",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "nvz",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "nw0",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "nw1",
+               "name": "Agent",
+               "component": "PaneTab",
+               "props": {"label": "Agent", "state": "focused", "glyph": "chat-circle", "mark": "none"}
+              },
+              {
+               "id": "nw2",
+               "name": "Weekly report",
+               "component": "PaneTab",
+               "props": {"label": "Weekly report", "state": "rest", "glyph": "globe", "mark": "waiting"}
+              },
+              {"id": "nwg", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "nwh",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "nwj",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "nz8",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "nz9",
+             "name": "Message",
+             "children": [
+              {
+               "id": "nza",
+               "name": "The report is ready to download.",
+               "text": "The report is ready to download.",
+               "style": {
+                "size": 15,
+                "color": "$color-text",
+                "weight": 400,
+                "width": "full",
+                "wrap": true,
+                "line_height": 20
+               }
+              },
+              {
+               "id": "nzb",
+               "name": "Weekly report ↗",
+               "text": "Weekly report ↗",
+               "style": {"size": 15, "color": "$color-accent", "weight": 500}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "padding": 24, "gap": 16}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "height": 174
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "nzc",
+         "name": "Window toast  /  complete",
+         "children": [
+          {
+           "id": "nzs",
+           "name": "Window toast  /  complete",
+           "text": "Window toast  /  complete",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "nzt",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "nzu",
+             "name": "MacToast",
+             "component": "MacToast",
+             "props": {
+              "message": "Downloaded week-24.pdf",
+              "action": "Show in Finder",
+              "glyph": "check-circle",
+              "lead": "glyph",
+              "act": "yes"
+             }
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "padding": 20,
+            "gap": 14
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "nzv",
+         "name": "Window toast  /  persistent error",
+         "children": [
+          {
+           "id": "nzw",
+           "name": "Window toast  /  persistent erro",
+           "text": "Window toast  /  persistent error",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n119",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n11a",
+             "name": "MacToast",
+             "component": "MacToast",
+             "props": {
+              "message": "Couldn’t save week-24.pdf. The disk is full.",
+              "tone": "danger",
+              "lead": "glyph",
+              "act": "no"
+             }
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "padding": 20,
+            "gap": 14
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "n11b",
+         "name": "App link  /  user clicked a mail address",
+         "children": [
+          {
+           "id": "n11c",
+           "name": "App link  /  user clicked a mail",
+           "text": "App link  /  user clicked a mail address",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n11d",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n11e",
+             "name": "Open Mail?",
+             "component": "MacAlert",
+             "props": {"title": "Open Mail?", "message": "fieldwork.example wants to open Mail."},
+             "children": [
+              {
+               "id": "n11f",
+               "name": "Cancel",
+               "component": "MacButton",
+               "props": {"label": "Cancel", "variant": "default", "size": "regular"},
+               "style": {"grow": 1}
+              },
+              {
+               "id": "n11g",
+               "name": "Open",
+               "component": "MacButton",
+               "props": {"label": "Open", "variant": "primary", "size": "regular"},
+               "style": {"grow": 1}
+              }
+             ],
+             "style": {"width": 376}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "padding": 20,
+            "gap": 14
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 456, "gap": 26}
+      },
+      {
+       "id": "n11h",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n11i",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n11j",
+         "name": "Who can approve",
+         "children": [
+          {
+           "id": "n11k",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n11l",
+           "name": "Who can approve",
+           "text": "Who can approve",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n11m",
+           "name": "Agent clicks never authorize a d",
+           "text": "Agent clicks never authorize a download. Only the person can allow it. Keep the original request while it waits.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n11n",
+         "name": "One page",
+         "children": [
+          {
+           "id": "n11o",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n11u",
+           "name": "One page",
+           "text": "One page",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n11v",
+           "name": "Suppress further requests of the",
+           "text": "Suppress further requests of the selected kind until navigation. Leaving the page declines an unanswered download.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n11w",
+         "name": "File chooser",
+         "children": [
+          {
+           "id": "n11z",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n121",
+           "name": "File chooser",
+           "text": "File chooser",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n122",
+           "name": "Use the system picker for a pers",
+           "text": "Use the system picker for a person choosing files. A hidden tab waits with the same mark as a page dialog.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n123",
+         "name": "Destination",
+         "children": [
+          {
+           "id": "n124",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n125",
+           "name": "Destination",
+           "text": "Destination",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n126",
+           "name": "Save in Downloads without replac",
+           "text": "Save in Downloads without replacing an existing file. Show in Finder reveals the actual saved copy.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n127",
+         "name": "Other apps",
+         "children": [
+          {
+           "id": "n128",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n129",
+           "name": "Other apps",
+           "text": "Other apps",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n12a",
+           "name": "Ask before handing a user-clicke",
+           "text": "Ask before handing a user-clicked link to another app. Refuse automatic launches.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 288, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 32}
+    }
+   ],
+   "at": [3360, 1150],
+   "theme": "light"
+  },
+  {
+   "id": "n12b",
+   "name": "07 · Local pages and recovery",
+   "style": {
+    "layout": "column",
+    "width": 1562,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n12c",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n12d",
+       "name": "BROWSER  /  07    ·    LOCAL PAG",
+       "text": "BROWSER  /  07    ·    LOCAL PAGES AND RECOVERY",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono", "tracking": 0.06}
+      },
+      {
+       "id": "n12e",
+       "name": "Keep page failures in the browse",
+       "text": "Keep page failures in the browser tab",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n12f",
+       "name": "A page can fail while the sessio",
+       "text": "A page can fail while the session is healthy. A session can disconnect while its pages keep working.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1380}
+    },
+    {
+     "id": "n12u",
+     "name": "States",
+     "children": [
+      {
+       "id": "n132",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "n13g",
+         "name": "This Mac  /  local HTML report",
+         "children": [
+          {
+           "id": "n13h",
+           "name": "This Mac  /  local HTML report",
+           "text": "This Mac  /  local HTML report",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n13i",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n13j",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "n13k",
+               "name": "Weekly report",
+               "component": "PaneTab",
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+              },
+              {"id": "n13l", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "n13m",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n13n",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "n13o",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "n13p",
+             "name": "BrowserToolbar",
+             "component": "BrowserToolbar",
+             "props": {"width": "wide", "load": "idle", "host": "file:///Users/alex/Reports/week-24.html", "path": ""},
+             "parts": {"Forward": {"opacity": 0.35}}
+            },
+            {
+             "id": "n13q",
+             "name": "Page",
+             "children": [
+              {"id": "n13r", "name": "ReportExample", "component": "ReportExample", "props": {}}
+             ],
+             "style": {"layout": "column", "align": "stretch", "height": 394, "clip": true, "fill": "#fbfaf4"}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"color": "$color-accent", "width": 1}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "n13s",
+         "name": "Remote session  /  local development server",
+         "children": [
+          {
+           "id": "n13t",
+           "name": "Remote session  /  local develop",
+           "text": "Remote session  /  local development server",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n16y",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n16z",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "n170",
+               "name": "Weekly report",
+               "component": "PaneTab",
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+              },
+              {"id": "n175", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "n176",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n17c",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "n17d",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "n17e",
+             "name": "BrowserToolbar",
+             "component": "BrowserToolbar",
+             "props": {"width": "wide", "load": "idle", "host": "localhost:5173", "path": "/reports/week-24"},
+             "parts": {"Forward": {"opacity": 0.35}}
+            },
+            {
+             "id": "n17f",
+             "name": "Page",
+             "children": [
+              {"id": "n17g", "name": "ReportExample", "component": "ReportExample", "props": {}}
+             ],
+             "style": {"layout": "column", "align": "stretch", "height": 118, "clip": true, "fill": "#fbfaf4"}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"color": "$color-accent", "width": 1}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 674, "gap": 26}
+      },
+      {
+       "id": "n17h",
+       "name": "Examples",
+       "children": [
+        {
+         "id": "n17i",
+         "name": "Invalid address  /  edit the field",
+         "children": [
+          {
+           "id": "n17j",
+           "name": "Invalid address  /  edit the fie",
+           "text": "Invalid address  /  edit the field",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n17k",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n17l",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "n17m",
+               "name": "New tab",
+               "component": "PaneTab",
+               "props": {"label": "New tab", "state": "focused", "glyph": "globe", "mark": "none"}
+              },
+              {"id": "n17n", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "n17o",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n17p",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "n17q",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "n17r",
+             "name": "BrowserToolbar",
+             "component": "BrowserToolbar",
+             "props": {"width": "compact", "load": "idle", "host": "weekly report", "path": ""},
+             "parts": {
+              "Forward": {"opacity": 0.35},
+              "Address": {"border": {"color": "$color-accent", "width": 2}},
+              "Host": {"color": "$color-text"}
+             }
+            },
+            {
+             "id": "n17s",
+             "name": "Failure",
+             "children": [
+              {"id": "n17t", "name": "warning", "icon": "warning", "style": {"size": 22, "color": "$color-warn-text"}},
+              {
+               "id": "n17u",
+               "name": "Can’t open “weekly report”",
+               "text": "Can’t open “weekly report”",
+               "style": {"size": 17, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n17v",
+               "name": "That isn’t a web address or a fi",
+               "text": "That isn’t a web address or a file.",
+               "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
+              }
+             ],
+             "style": {"layout": "column", "align": "center", "height": 216, "justify": "center", "gap": 12}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"color": "$color-accent", "width": 1}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        },
+        {
+         "id": "n17w",
+         "name": "Load failed  /  retry this address",
+         "children": [
+          {
+           "id": "n17x",
+           "name": "Load failed  /  retry this addre",
+           "text": "Load failed  /  retry this address",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+          },
+          {
+           "id": "n17y",
+           "name": "Surface",
+           "children": [
+            {
+             "id": "n17z",
+             "name": "Tabs",
+             "children": [
+              {
+               "id": "n180",
+               "name": "localhost",
+               "component": "PaneTab",
+               "props": {"label": "localhost", "state": "focused", "glyph": "globe", "mark": "none"}
+              },
+              {"id": "n181", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
+              {
+               "id": "n182",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n183",
+               "name": "square-split-horizontal",
+               "icon": "square-split-horizontal",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              },
+              {
+               "id": "n184",
+               "name": "arrows-out-simple",
+               "icon": "arrows-out-simple",
+               "style": {"size": 16, "color": "$color-text-muted"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "padding": [8, 14, 8, 8], "gap": 14}
+            },
+            {
+             "id": "n185",
+             "name": "BrowserToolbar",
+             "component": "BrowserToolbar",
+             "props": {"width": "compact", "load": "idle", "host": "localhost:5173", "path": "/reports/week-24"},
+             "parts": {"Forward": {"opacity": 0.35}}
+            },
+            {
+             "id": "n186",
+             "name": "Failure",
+             "children": [
+              {"id": "n187", "name": "warning", "icon": "warning", "style": {"size": 22, "color": "$color-warn-text"}},
+              {
+               "id": "n188",
+               "name": "Can’t reach localhost",
+               "text": "Can’t reach localhost",
+               "style": {"size": 17, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n189",
+               "name": "Could not connect to the server.",
+               "text": "Could not connect to the server.",
+               "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
+              },
+              {
+               "id": "n18a",
+               "name": "Try Again",
+               "component": "MacButton",
+               "props": {"label": "Try Again", "variant": "primary", "size": "regular"}
+              }
+             ],
+             "style": {"layout": "column", "align": "center", "height": 216, "justify": "center", "gap": 12}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"color": "$color-accent", "width": 1}
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 456, "gap": 26}
+      },
+      {
+       "id": "n18b",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n18c",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n18d",
+         "name": "Local files",
+         "children": [
+          {
+           "id": "n18e",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n18f",
+           "name": "Local files",
+           "text": "Local files",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n18g",
+           "name": "An absolute path or file URL ent",
+           "text": "An absolute path or file URL entered here points to this Mac. A remote session file link still opens in Files.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n18h",
+         "name": "Development server",
+         "children": [
+          {
+           "id": "n18i",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n18j",
+           "name": "Development server",
+           "text": "Development server",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n18k",
+           "name": "localhost means this Mac, not th",
+           "text": "localhost means this Mac, not the session’s server. Keep the port visible.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n18l",
+         "name": "Retry",
+         "children": [
+          {
+           "id": "n18m",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n18n",
+           "name": "Retry",
+           "text": "Retry",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n18o",
+           "name": "Only show Try Again for a valid ",
+           "text": "Only show Try Again for a valid address. A page process that exits gets one automatic reload before the failure appears.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n18p",
+         "name": "Session offline",
+         "children": [
+          {
+           "id": "n18q",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n18r",
+           "name": "Session offline",
+           "text": "Session offline",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n18s",
+           "name": "Keep browsing, copying and savin",
+           "text": "Keep browsing, copying and saving. Disable actions that need a connection to the session. Workspace owns the retry banner.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n18t",
+         "name": "Restore",
+         "children": [
+          {
+           "id": "n18u",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n18v",
+           "name": "Restore",
+           "text": "Restore",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n18w",
+           "name": "Keep the last address, not crede",
+           "text": "Keep the last address, not credentials or history. Load restored pages on demand, not all at once.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 288, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 32}
+    }
+   ],
+   "at": [0, 2300],
+   "theme": "light"
+  }
+ ]
+}

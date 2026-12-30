@@ -36,3 +36,4 @@ for instant loads and keep existing content visible during refresh.
 | Files: path search, source, Find, comments, previews and recovery | [files.md](files.md) |
 | Notes: the shared scratchpad, autosave, conflict review and recovery | [notes.md](notes.md) |
 | Shell: shared terminals, keyboard input, background tasks, logs and recovery | [shell.md](shell.md) |
+| Browser: Mac tabs, agent actions, page comments, screenshots, downloads and iPhone links | [browser.md](browser.md) |
