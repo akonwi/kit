@@ -1396,18 +1396,14 @@
               {
                "id": "n6t",
                "name": "Actions",
+               "style": {"layout": "row", "align": "center", "gap": 8, "padding": 14, "justify": "end"},
                "children": [
                 {
                  "id": "nji",
                  "name": "Use shared",
                  "component": "MacButton",
-                 "props": {"label": "Use shared", "variant": "default", "size": "regular"}
-                },
-                {
-                 "id": "nng",
-                 "name": "Space",
-                 "children": [],
-                 "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                 "props": {"label": "Use shared", "variant": "default", "size": "regular"},
+                 "style": {"justify": "center"}
                 },
                 {
                  "id": "nnh",
@@ -1415,8 +1411,7 @@
                  "component": "MacButton",
                  "props": {"label": "Replace shared with mine", "variant": "danger", "size": "regular"}
                 }
-               ],
-               "style": {"layout": "row", "align": "center", "gap": 10, "padding": 14}
+               ]
               }
              ],
              "style": {"layout": "column", "align": "stretch"}
@@ -2031,19 +2026,13 @@
               {
                "id": "n17m",
                "name": "Actions",
-               "style": {"layout": "row", "align": "center", "gap": 10, "padding": 14},
+               "style": {"layout": "row", "align": "center", "gap": 8, "padding": 14, "justify": "end"},
                "children": [
                 {
                  "id": "n17n",
                  "name": "Use shared",
                  "component": "MacButton",
                  "props": {"label": "Use shared", "variant": "default", "size": "regular"}
-                },
-                {
-                 "id": "n17p",
-                 "name": "Space",
-                 "children": [],
-                 "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
                 },
                 {
                  "id": "n17o",
@@ -2935,19 +2924,13 @@
               {
                "id": "n1an",
                "name": "Actions",
-               "style": {"layout": "row", "align": "center", "gap": 10, "padding": 14},
+               "style": {"layout": "row", "align": "center", "gap": 8, "padding": 14, "justify": "end"},
                "children": [
                 {
                  "id": "n1ao",
                  "name": "Use shared",
                  "component": "MacButton",
                  "props": {"label": "Use shared", "variant": "default", "size": "regular"}
-                },
-                {
-                 "id": "n1aq",
-                 "name": "Space",
-                 "children": [],
-                 "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
                 },
                 {
                  "id": "n1ap",
@@ -4473,6 +4456,7 @@
               {
                "id": "nnv",
                "name": "Actions",
+               "style": {"layout": "row", "align": "center", "gap": 8, "padding": 14, "justify": "end"},
                "children": [
                 {
                  "id": "nnx",
@@ -4481,19 +4465,12 @@
                  "props": {"label": "Use shared", "variant": "default", "size": "regular"}
                 },
                 {
-                 "id": "nny",
-                 "name": "Space",
-                 "children": [],
-                 "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-                },
-                {
                  "id": "nnz",
                  "name": "Replace shared with mine",
                  "component": "MacButton",
                  "props": {"label": "Replace shared with mine", "variant": "danger", "size": "regular"}
                 }
-               ],
-               "style": {"layout": "row", "align": "center", "gap": 10, "padding": 14}
+               ]
               }
              ],
              "style": {"layout": "column", "align": "stretch"}

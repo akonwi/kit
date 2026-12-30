@@ -154,11 +154,12 @@ keep review available and check the revision before retrying.
   timer unless blocked by a conflict.
 - Measure the available width and scaled text. Wrap notices before clipping
   actions; move the action below the message, aligned right. In review,
-  put **Use shared** first and **Replace shared with mine** last. Stack
-  them at full width when they don't fit in a row. Keep touch targets at
-  least 44 pt. Reserve space for the last line above the actions, tab
-  bar and keyboard. At large text sizes allow scrolling to reach every
-  action rather than shrinking labels.
+  group **Use shared** and **Replace shared with mine** at the trailing
+  edge, 8 pt apart, in that order. Stack them at full width when they
+  don't fit in a row. Keep touch targets at least 44 pt. Reserve space
+  for the last line above the actions, tab bar and keyboard. At large
+  text sizes allow scrolling to reach every action rather than shrinking
+  labels.
 - VoiceOver identifies the editor, sharing scope and errors. Routine saves
   are silent.
   Announce a conflict once, not every keystroke or countdown tick. Read
