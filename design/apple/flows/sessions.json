@@ -571,6 +571,174 @@
      }
     }
    ]
+  },
+  "PhoneDetails": {
+   "name": "PhoneDetails",
+   "props": {"context": "known", "usage": "known"},
+   "choices": {"context": ["known", "unknown"], "usage": ["known", "unknown"]},
+   "children": [
+    {
+     "children": [
+      {
+       "children": [
+        {
+         "name": "Title",
+         "style": {"color": "$color-text", "size": 20, "weight": 700},
+         "text": "Document the OKLCH helper"
+        },
+        {
+         "name": "Where",
+         "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 12},
+         "text": "This Mac · ~/kit"
+        }
+       ],
+       "name": "Text",
+       "style": {"gap": 2, "grow": 1, "layout": "column", "padding": [0, 0, 0, 4]}
+      },
+      {
+       "children": [
+        {"icon": "xmark", "name": "X", "style": {"color": "$color-text-muted", "size": 13}}
+       ],
+       "name": "Close",
+       "style": {
+        "align": "center",
+        "border": {"color": "$color-border", "width": 0.5},
+        "fill": "$ios-cell",
+        "height": 32,
+        "justify": "center",
+        "layout": "row",
+        "radius": "$radius-full",
+        "width": 32
+       }
+      }
+     ],
+     "name": "Top",
+     "style": {"align": "center", "gap": 10, "layout": "row"}
+    },
+    {
+     "children": [
+      {"name": "H", "style": {"color": "$color-text-muted", "margin": [0, 0, 0, 16], "size": 13}, "text": "CONTEXT"},
+      {
+       "children": [
+        {
+         "children": [
+          {
+           "children": [
+            {"name": "P", "style": {"color": "$color-text", "grow": 1, "size": 17}, "text": "41% used"},
+            {
+             "name": "N",
+             "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 13},
+             "text": "82k / 200k"
+            }
+           ],
+           "name": "Top10",
+           "style": {"align": "baseline", "layout": "row", "width": "full"}
+          },
+          {
+           "children": [
+            {"name": "Fill", "style": {"fill": "$color-text", "height": 6, "radius": "$radius-full", "width": "41%"}}
+           ],
+           "name": "Bar",
+           "style": {
+            "fill": "$color-fill-active",
+            "height": 6,
+            "layout": "row",
+            "radius": "$radius-full",
+            "width": "full"
+           }
+          }
+         ],
+         "name": "contextData",
+         "style": {"gap": 8, "layout": "column", "padding": [14, 16]}
+        },
+        {
+         "name": "contextMissing",
+         "children": [
+          {
+           "name": "Context size unknown",
+           "text": "Context size unknown",
+           "style": {"size": 16, "color": "$color-text-muted", "weight": 400}
+          }
+         ],
+         "style": {"layout": "row", "align": "center", "padding": [14, 16], "hidden": true}
+        }
+       ],
+       "name": "Card",
+       "style": {"align": "stretch", "continuous": true, "fill": "$ios-cell", "layout": "column", "radius": 10}
+      }
+     ],
+     "name": "Context",
+     "style": {"align": "stretch", "gap": 6, "layout": "column"}
+    },
+    {
+     "children": [
+      {"name": "H18", "style": {"color": "$color-text-muted", "margin": [0, 0, 0, 16], "size": 13}, "text": "USAGE"},
+      {
+       "children": [
+        {
+         "children": [
+          {
+           "children": [
+            {"name": "L", "style": {"color": "$color-text-muted", "size": 13}, "text": "Input"},
+            {"name": "V", "style": {"color": "$color-text", "font": "$font-mono", "size": 15}, "text": "1.24M"}
+           ],
+           "name": "Input",
+           "style": {"gap": 2, "grow": 1, "layout": "column"}
+          },
+          {
+           "children": [
+            {"name": "L25", "style": {"color": "$color-text-muted", "size": 13}, "text": "Output"},
+            {"name": "V26", "style": {"color": "$color-text", "font": "$font-mono", "size": 15}, "text": "48.2k"}
+           ],
+           "name": "Output",
+           "style": {"gap": 2, "grow": 1, "layout": "column"}
+          },
+          {
+           "children": [
+            {"name": "L28", "style": {"color": "$color-text-muted", "size": 13}, "text": "Cost"},
+            {"name": "V29", "style": {"color": "$color-text", "font": "$font-mono", "size": 15}, "text": "$3.12"}
+           ],
+           "name": "Cost",
+           "style": {"gap": 2, "grow": 1, "layout": "column"}
+          }
+         ],
+         "name": "usageData",
+         "style": {"gap": 12, "layout": "row", "padding": [12, 16]}
+        },
+        {
+         "name": "usageMissing",
+         "children": [
+          {
+           "name": "Usage unavailable",
+           "text": "Usage unavailable",
+           "style": {"size": 16, "color": "$color-text-muted", "weight": 400}
+          }
+         ],
+         "style": {"layout": "row", "align": "center", "padding": [14, 16], "hidden": true}
+        }
+       ],
+       "name": "Card19",
+       "style": {"align": "stretch", "continuous": true, "fill": "$ios-cell", "layout": "column", "radius": 10}
+      }
+     ],
+     "name": "Usage",
+     "style": {"align": "stretch", "gap": 6, "layout": "column"}
+    }
+   ],
+   "style": {
+    "align": "stretch",
+    "continuous": true,
+    "fill": "$ios-grouped",
+    "gap": 18,
+    "layout": "column",
+    "padding": [24, 16, 0, 16],
+    "radius": 38,
+    "shadow": {"blur": 20, "color": "#0000001f", "x": 0, "y": -2}
+   },
+   "variants": [
+    {"when": {"context": "unknown"}, "parts": {"contextData": {"hidden": true}, "contextMissing": {"hidden": false}}},
+    {"when": {"usage": "unknown"}, "parts": {"usageData": {"hidden": true}, "usageMissing": {"hidden": false}}}
+   ]
   }
  },
  "boards": [
@@ -8331,213 +8499,10 @@
             },
             {
              "id": "n26p",
-             "children": [
-              {
-               "id": "n26q",
-               "children": [
-                {
-                 "id": "n26r",
-                 "children": [
-                  {
-                   "id": "n26s",
-                   "name": "Title",
-                   "style": {"color": "$color-text", "size": 20, "weight": 700},
-                   "text": "Document the OKLCH helper"
-                  },
-                  {
-                   "id": "n26t",
-                   "name": "Where",
-                   "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 12},
-                   "text": "This Mac · ~/kit"
-                  }
-                 ],
-                 "name": "Text",
-                 "style": {"gap": 2, "grow": 1, "layout": "column", "padding": [0, 0, 0, 4]}
-                },
-                {
-                 "id": "n26u",
-                 "children": [
-                  {"id": "n26v", "icon": "xmark", "name": "X", "style": {"color": "$color-text-muted", "size": 13}}
-                 ],
-                 "name": "Close",
-                 "style": {
-                  "align": "center",
-                  "border": {"color": "$color-border", "width": 0.5},
-                  "fill": "$ios-cell",
-                  "height": 32,
-                  "justify": "center",
-                  "layout": "row",
-                  "radius": "$radius-full",
-                  "width": 32
-                 }
-                }
-               ],
-               "name": "Top",
-               "style": {"align": "center", "gap": 10, "layout": "row"}
-              },
-              {
-               "id": "n26w",
-               "children": [
-                {
-                 "id": "n26x",
-                 "name": "H",
-                 "style": {"color": "$color-text-muted", "margin": [0, 0, 0, 16], "size": 13},
-                 "text": "CONTEXT"
-                },
-                {
-                 "id": "n26y",
-                 "children": [
-                  {
-                   "id": "n26z",
-                   "children": [
-                    {
-                     "id": "n270",
-                     "children": [
-                      {
-                       "id": "n271",
-                       "name": "P",
-                       "style": {"color": "$color-text", "grow": 1, "size": 17},
-                       "text": "41% used"
-                      },
-                      {
-                       "id": "n272",
-                       "name": "N",
-                       "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 13},
-                       "text": "82k / 200k"
-                      }
-                     ],
-                     "name": "Top",
-                     "style": {"align": "baseline", "layout": "row", "width": "full"}
-                    },
-                    {
-                     "id": "n273",
-                     "children": [
-                      {
-                       "id": "n274",
-                       "name": "Fill",
-                       "style": {"fill": "$color-text", "height": 6, "radius": "$radius-full", "width": "41%"}
-                      }
-                     ],
-                     "name": "Bar",
-                     "style": {
-                      "fill": "$color-fill-active",
-                      "height": 6,
-                      "layout": "row",
-                      "radius": "$radius-full",
-                      "width": "full"
-                     }
-                    }
-                   ],
-                   "name": "Body",
-                   "style": {"gap": 8, "layout": "column", "padding": [14, 16]}
-                  }
-                 ],
-                 "name": "Card",
-                 "style": {
-                  "align": "stretch",
-                  "continuous": true,
-                  "fill": "$ios-cell",
-                  "layout": "column",
-                  "radius": 10
-                 }
-                }
-               ],
-               "name": "Context",
-               "style": {"align": "stretch", "gap": 6, "layout": "column"}
-              },
-              {
-               "id": "n275",
-               "children": [
-                {
-                 "id": "n276",
-                 "name": "H",
-                 "style": {"color": "$color-text-muted", "margin": [0, 0, 0, 16], "size": 13},
-                 "text": "USAGE"
-                },
-                {
-                 "id": "n277",
-                 "children": [
-                  {
-                   "id": "n278",
-                   "children": [
-                    {
-                     "id": "n279",
-                     "children": [
-                      {"id": "n27a", "name": "L", "style": {"color": "$color-text-muted", "size": 13}, "text": "Input"},
-                      {
-                       "id": "n27b",
-                       "name": "V",
-                       "style": {"color": "$color-text", "font": "$font-mono", "size": 15},
-                       "text": "1.24M"
-                      }
-                     ],
-                     "name": "Input",
-                     "style": {"gap": 2, "grow": 1, "layout": "column"}
-                    },
-                    {
-                     "id": "n27c",
-                     "children": [
-                      {
-                       "id": "n27d",
-                       "name": "L",
-                       "style": {"color": "$color-text-muted", "size": 13},
-                       "text": "Output"
-                      },
-                      {
-                       "id": "n27e",
-                       "name": "V",
-                       "style": {"color": "$color-text", "font": "$font-mono", "size": 15},
-                       "text": "48.2k"
-                      }
-                     ],
-                     "name": "Output",
-                     "style": {"gap": 2, "grow": 1, "layout": "column"}
-                    },
-                    {
-                     "id": "n27f",
-                     "children": [
-                      {"id": "n27g", "name": "L", "style": {"color": "$color-text-muted", "size": 13}, "text": "Cost"},
-                      {
-                       "id": "n27h",
-                       "name": "V",
-                       "style": {"color": "$color-text", "font": "$font-mono", "size": 15},
-                       "text": "$3.12"
-                      }
-                     ],
-                     "name": "Cost",
-                     "style": {"gap": 2, "grow": 1, "layout": "column"}
-                    }
-                   ],
-                   "name": "Body",
-                   "style": {"gap": 12, "layout": "row", "padding": [12, 16]}
-                  }
-                 ],
-                 "name": "Card",
-                 "style": {
-                  "align": "stretch",
-                  "continuous": true,
-                  "fill": "$ios-cell",
-                  "layout": "column",
-                  "radius": 10
-                 }
-                }
-               ],
-               "name": "Usage",
-               "style": {"align": "stretch", "gap": 6, "layout": "column"}
-              }
-             ],
-             "name": "Sheet",
-             "style": {
-              "align": "stretch",
-              "continuous": true,
-              "fill": "$ios-grouped",
-              "gap": 18,
-              "layout": "column",
-              "padding": [24, 16, 0, 16],
-              "pin": {"bottom": 0, "left": 0, "right": 0, "top": 437},
-              "radius": 38,
-              "shadow": {"blur": 20, "color": "#0000001f", "x": 0, "y": -2}
-             }
+             "name": "PhoneDetails",
+             "component": "PhoneDetails",
+             "props": {},
+             "style": {"pin": {"bottom": 0, "left": 0, "right": 0, "top": 437}}
             }
            ],
            "fills": "overlay",

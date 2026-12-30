@@ -1,0 +1,2701 @@
+{
+ "vellum": 2,
+ "uses": ["composer.json", "sessions.json"],
+ "tokens": {},
+ "themes": {},
+ "components": {},
+ "boards": [
+  {
+   "id": "nts",
+   "name": "01 · Mac details",
+   "style": {
+    "layout": "column",
+    "width": 1564,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "ntt",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "ntu",
+       "name": "SESSION DETAILS   /   01    ·   ",
+       "text": "SESSION DETAILS   /   01    ·    MAC DETAILS",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "ntv",
+       "name": "Check context and cumulative usa",
+       "text": "Check context and cumulative usage",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "ntw",
+       "name": "Open debug in the palette. Conte",
+       "text": "Open debug in the palette. Context measures the space in use now. Usage counts the entire session.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1484}
+    },
+    {
+     "id": "ntx",
+     "name": "States",
+     "children": [
+      {
+       "id": "nty",
+       "name": "Session  /  complete figures",
+       "children": [
+        {
+         "id": "ntz",
+         "name": "Session  /  complete figures",
+         "text": "Session  /  complete figures",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "nu0",
+         "name": "MacMenu",
+         "component": "MacMenu",
+         "props": {},
+         "children": [
+          {
+           "id": "nu1",
+           "name": "Session details",
+           "component": "PickerHeading",
+           "props": {"title": "Session details", "detail": "Document the OKLCH helper"}
+          },
+          {"id": "nuj", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+          {
+           "id": "nuk",
+           "name": "Scroll",
+           "children": [
+            {
+             "id": "nul",
+             "name": "Configuration",
+             "children": [
+              {
+               "id": "num",
+               "name": "Configuration",
+               "text": "Configuration",
+               "style": {"size": 14, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "nun",
+               "name": "Model",
+               "children": [
+                {
+                 "id": "nuo",
+                 "name": "Model",
+                 "text": "Model",
+                 "style": {"size": 13, "color": "$color-text-muted", "weight": 400, "width": 94}
+                },
+                {
+                 "id": "nup",
+                 "name": "GPT-6 Luna",
+                 "text": "GPT-6 Luna",
+                 "style": {
+                  "size": 13,
+                  "color": "$color-text",
+                  "weight": 400,
+                  "font": "$font-body",
+                  "grow": 1,
+                  "shrink": 1,
+                  "wrap": true
+                 }
+                }
+               ],
+               "style": {"layout": "row", "align": "start", "gap": 14}
+              },
+              {
+               "id": "nuq",
+               "name": "Thinking",
+               "children": [
+                {
+                 "id": "nur",
+                 "name": "Thinking",
+                 "text": "Thinking",
+                 "style": {"size": 13, "color": "$color-text-muted", "weight": 400, "width": 94}
+                },
+                {
+                 "id": "nus",
+                 "name": "medium",
+                 "text": "medium",
+                 "style": {
+                  "size": 13,
+                  "color": "$color-text",
+                  "weight": 400,
+                  "font": "$font-body",
+                  "grow": 1,
+                  "shrink": 1,
+                  "wrap": true
+                 }
+                }
+               ],
+               "style": {"layout": "row", "align": "start", "gap": 14}
+              },
+              {
+               "id": "nut",
+               "name": "Parent",
+               "children": [
+                {
+                 "id": "nuu",
+                 "name": "Parent",
+                 "text": "Parent",
+                 "style": {"size": 13, "color": "$color-text-muted", "weight": 400, "width": 94}
+                },
+                {
+                 "id": "nuv",
+                 "name": "None",
+                 "text": "None",
+                 "style": {
+                  "size": 13,
+                  "color": "$color-text",
+                  "weight": 400,
+                  "font": "$font-body",
+                  "grow": 1,
+                  "shrink": 1,
+                  "wrap": true
+                 }
+                }
+               ],
+               "style": {"layout": "row", "align": "start", "gap": 14}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 10}
+            },
+            {
+             "id": "nuw",
+             "name": "Context",
+             "children": [
+              {
+               "id": "nux",
+               "name": "Context",
+               "text": "Context",
+               "style": {"size": 14, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "nuy",
+               "name": "Context",
+               "children": [
+                {
+                 "id": "nuz",
+                 "name": "41% used",
+                 "text": "41% used",
+                 "style": {"size": 14, "color": "$color-text", "weight": 500}
+                },
+                {
+                 "id": "nv0",
+                 "name": "Space",
+                 "children": [],
+                 "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                },
+                {
+                 "id": "nv1",
+                 "name": "82,000 / 200,000 tokens",
+                 "text": "82,000 / 200,000 tokens",
+                 "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center"}
+              },
+              {
+               "id": "nv2",
+               "name": "Track",
+               "children": [
+                {
+                 "id": "nv3",
+                 "name": "Used",
+                 "children": [],
+                 "style": {
+                  "layout": "row",
+                  "align": "center",
+                  "width": "41%",
+                  "height": 6,
+                  "radius": 3,
+                  "fill": "$color-text"
+                 }
+                }
+               ],
+               "style": {"layout": "row", "align": "center", "height": 6, "fill": "$color-fill-active", "radius": 3}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 10}
+            },
+            {
+             "id": "nv4",
+             "name": "Cumulative usage",
+             "children": [
+              {
+               "id": "nv5",
+               "name": "Cumulative usage",
+               "text": "Cumulative usage",
+               "style": {"size": 14, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "nv6",
+               "name": "Figures",
+               "children": [
+                {
+                 "id": "nv7",
+                 "name": "Tokens",
+                 "children": [
+                  {
+                   "id": "nv8",
+                   "name": "Input",
+                   "children": [
+                    {
+                     "id": "nv9",
+                     "name": "Input",
+                     "text": "Input",
+                     "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+                    },
+                    {
+                     "id": "nva",
+                     "name": "1,240,000",
+                     "text": "1,240,000",
+                     "style": {"size": 14, "color": "$color-text", "weight": 500, "font": "$font-mono"}
+                    }
+                   ],
+                   "style": {"layout": "column", "align": "stretch", "gap": 4, "grow": 1, "width": 0}
+                  },
+                  {
+                   "id": "nvb",
+                   "name": "Output",
+                   "children": [
+                    {
+                     "id": "nvc",
+                     "name": "Output",
+                     "text": "Output",
+                     "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+                    },
+                    {
+                     "id": "nvd",
+                     "name": "48,200",
+                     "text": "48,200",
+                     "style": {"size": 14, "color": "$color-text", "weight": 500, "font": "$font-mono"}
+                    }
+                   ],
+                   "style": {"layout": "column", "align": "stretch", "gap": 4, "grow": 1, "width": 0}
+                  },
+                  {
+                   "id": "nve",
+                   "name": "Reasoning",
+                   "children": [
+                    {
+                     "id": "nvf",
+                     "name": "Reasoning",
+                     "text": "Reasoning",
+                     "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+                    },
+                    {
+                     "id": "nvg",
+                     "name": "12,800",
+                     "text": "12,800",
+                     "style": {"size": 14, "color": "$color-text", "weight": 500, "font": "$font-mono"}
+                    }
+                   ],
+                   "style": {"layout": "column", "align": "stretch", "gap": 4, "grow": 1, "width": 0}
+                  }
+                 ],
+                 "style": {"layout": "row", "align": "center", "gap": 12}
+                },
+                {
+                 "id": "nvh",
+                 "name": "Cache",
+                 "children": [
+                  {
+                   "id": "nvi",
+                   "name": "Cache read",
+                   "children": [
+                    {
+                     "id": "nvj",
+                     "name": "Cache read",
+                     "text": "Cache read",
+                     "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+                    },
+                    {
+                     "id": "nvk",
+                     "name": "860,000",
+                     "text": "860,000",
+                     "style": {"size": 14, "color": "$color-text", "weight": 500, "font": "$font-mono"}
+                    }
+                   ],
+                   "style": {"layout": "column", "align": "stretch", "gap": 4, "grow": 1, "width": 0}
+                  },
+                  {
+                   "id": "nvl",
+                   "name": "Cache write",
+                   "children": [
+                    {
+                     "id": "nvm",
+                     "name": "Cache write",
+                     "text": "Cache write",
+                     "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+                    },
+                    {
+                     "id": "nvn",
+                     "name": "42,000",
+                     "text": "42,000",
+                     "style": {"size": 14, "color": "$color-text", "weight": 500, "font": "$font-mono"}
+                    }
+                   ],
+                   "style": {"layout": "column", "align": "stretch", "gap": 4, "grow": 1, "width": 0}
+                  },
+                  {
+                   "id": "nvo",
+                   "name": "Cost",
+                   "children": [
+                    {
+                     "id": "nvp",
+                     "name": "Cost",
+                     "text": "Cost",
+                     "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+                    },
+                    {
+                     "id": "nvz",
+                     "name": "$3.12",
+                     "text": "$3.12",
+                     "style": {"size": 14, "color": "$color-text", "weight": 500, "font": "$font-mono"}
+                    }
+                   ],
+                   "style": {"layout": "column", "align": "stretch", "gap": 4, "grow": 1, "width": 0}
+                  }
+                 ],
+                 "style": {"layout": "row", "align": "center", "gap": 12}
+                },
+                {
+                 "id": "nw0",
+                 "name": "Divider",
+                 "children": [],
+                 "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+                },
+                {
+                 "id": "nw1",
+                 "name": "Total",
+                 "children": [
+                  {
+                   "id": "nw2",
+                   "name": "Total tokens",
+                   "text": "Total tokens",
+                   "style": {"size": 13, "color": "$color-text", "weight": 500}
+                  },
+                  {
+                   "id": "nwg",
+                   "name": "Space",
+                   "children": [],
+                   "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                  },
+                  {
+                   "id": "nwh",
+                   "name": "2,190,200",
+                   "text": "2,190,200",
+                   "style": {"size": 14, "color": "$color-text", "weight": 600, "font": "$font-mono"}
+                  }
+                 ],
+                 "style": {"layout": "row", "align": "center"}
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 12}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 10}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "gap": 15, "min_height": 362, "padding": [6, 16]}
+          },
+          {"id": "nwj", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+          {
+           "id": "nz8",
+           "name": "Navigation",
+           "children": [
+            {
+             "id": "nz9",
+             "name": "Back",
+             "component": "MacButton",
+             "props": {"label": "Back", "variant": "default", "size": "small"}
+            }
+           ],
+           "style": {"layout": "row", "align": "center", "padding": [3, 14, 6, 14]}
+          }
+         ],
+         "style": {"width": "full"}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 570, "gap": 12}
+      },
+      {
+       "id": "nza",
+       "name": "Fork  /  totals not reported",
+       "children": [
+        {
+         "id": "nzb",
+         "name": "Fork  /  totals not reported",
+         "text": "Fork  /  totals not reported",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "nzc",
+         "name": "MacMenu",
+         "component": "MacMenu",
+         "props": {},
+         "children": [
+          {
+           "id": "nzs",
+           "name": "Session details",
+           "component": "PickerHeading",
+           "props": {"title": "Session details", "detail": "Test color conversion"}
+          },
+          {"id": "nzt", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+          {
+           "id": "nzu",
+           "name": "Scroll",
+           "children": [
+            {
+             "id": "nzv",
+             "name": "Configuration",
+             "children": [
+              {
+               "id": "nzw",
+               "name": "Configuration",
+               "text": "Configuration",
+               "style": {"size": 14, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n119",
+               "name": "Model",
+               "children": [
+                {
+                 "id": "n11a",
+                 "name": "Model",
+                 "text": "Model",
+                 "style": {"size": 13, "color": "$color-text-muted", "weight": 400, "width": 94}
+                },
+                {
+                 "id": "n11b",
+                 "name": "GPT-6 Luna",
+                 "text": "GPT-6 Luna",
+                 "style": {
+                  "size": 13,
+                  "color": "$color-text",
+                  "weight": 400,
+                  "font": "$font-body",
+                  "grow": 1,
+                  "shrink": 1,
+                  "wrap": true
+                 }
+                }
+               ],
+               "style": {"layout": "row", "align": "start", "gap": 14}
+              },
+              {
+               "id": "n11c",
+               "name": "Thinking",
+               "children": [
+                {
+                 "id": "n11d",
+                 "name": "Thinking",
+                 "text": "Thinking",
+                 "style": {"size": 13, "color": "$color-text-muted", "weight": 400, "width": 94}
+                },
+                {
+                 "id": "n11e",
+                 "name": "default",
+                 "text": "default",
+                 "style": {
+                  "size": 13,
+                  "color": "$color-text",
+                  "weight": 400,
+                  "font": "$font-body",
+                  "grow": 1,
+                  "shrink": 1,
+                  "wrap": true
+                 }
+                }
+               ],
+               "style": {"layout": "row", "align": "start", "gap": 14}
+              },
+              {
+               "id": "n11f",
+               "name": "Parent",
+               "children": [
+                {
+                 "id": "n11g",
+                 "name": "Parent",
+                 "text": "Parent",
+                 "style": {"size": 13, "color": "$color-text-muted", "weight": 400, "width": 94}
+                },
+                {
+                 "id": "n11h",
+                 "name": "Document the OKLCH helper (sessi",
+                 "text": "Document the OKLCH helper (session_7af3)",
+                 "style": {
+                  "size": 13,
+                  "color": "$color-text",
+                  "weight": 400,
+                  "font": "$font-body",
+                  "grow": 1,
+                  "shrink": 1,
+                  "wrap": true
+                 }
+                }
+               ],
+               "style": {"layout": "row", "align": "start", "gap": 14}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 10}
+            },
+            {
+             "id": "n11i",
+             "name": "Context",
+             "children": [
+              {
+               "id": "n11j",
+               "name": "Context",
+               "text": "Context",
+               "style": {"size": 14, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n11k",
+               "name": "Context size unknown",
+               "text": "Context size unknown",
+               "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 10}
+            },
+            {
+             "id": "n11l",
+             "name": "Cumulative usage",
+             "children": [
+              {
+               "id": "n11m",
+               "name": "Cumulative usage",
+               "text": "Cumulative usage",
+               "style": {"size": 14, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n11n",
+               "name": "Usage unavailable",
+               "text": "Usage unavailable",
+               "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 10}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "gap": 15, "min_height": 362, "padding": [6, 16]}
+          },
+          {"id": "n11o", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+          {
+           "id": "n11u",
+           "name": "Navigation",
+           "children": [
+            {
+             "id": "n11v",
+             "name": "Back",
+             "component": "MacButton",
+             "props": {"label": "Back", "variant": "default", "size": "small"}
+            }
+           ],
+           "style": {"layout": "row", "align": "center", "padding": [3, 14, 6, 14]}
+          }
+         ],
+         "style": {"width": "full"}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 570, "gap": 12}
+      },
+      {
+       "id": "n11w",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n11z",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n121",
+         "name": "Navigation",
+         "children": [
+          {
+           "id": "n122",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n123",
+           "name": "Navigation",
+           "text": "Navigation",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n124",
+           "name": "Back returns to the command list",
+           "text": "Back returns to the command list. Escape closes the palette and restores focus.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n125",
+         "name": "Configuration",
+         "children": [
+          {
+           "id": "n126",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n127",
+           "name": "Configuration",
+           "text": "Configuration",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n128",
+           "name": "Show the current model and think",
+           "text": "Show the current model and thinking level. Name the parent of a fork and keep its ID selectable.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n129",
+         "name": "Context",
+         "children": [
+          {
+           "id": "n12a",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n12b",
+           "name": "Context",
+           "text": "Context",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n12c",
+           "name": "Use the reported count and capac",
+           "text": "Use the reported count and capacity. Without both, omit the bar and say what’s missing.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n12d",
+         "name": "Usage",
+         "children": [
+          {
+           "id": "n12e",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n12f",
+           "name": "Usage",
+           "text": "Usage",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n12u",
+           "name": "Show the server’s total. Reasoni",
+           "text": "Show the server’s total. Reasoning and cache figures can overlap other counts.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n132",
+         "name": "Copy",
+         "children": [
+          {
+           "id": "n13g",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n13h",
+           "name": "Copy",
+           "text": "Copy",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n13i",
+           "name": "Let people select the values wit",
+           "text": "Let people select the values without opening another screen.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 34}
+    }
+   ],
+   "at": [0, 0],
+   "theme": "light"
+  },
+  {
+   "id": "n13j",
+   "name": "02 · iPhone details",
+   "style": {
+    "layout": "column",
+    "width": 1664,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n13k",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n13l",
+       "name": "SESSION DETAILS   /   02    ·   ",
+       "text": "SESSION DETAILS   /   02    ·    IPHONE DETAILS",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "n13m",
+       "name": "Check the session without leavin",
+       "text": "Check the session without leaving the conversation",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n13n",
+       "name": "Open Details from the session me",
+       "text": "Open Details from the session menu or pick debug in command search. The sheet identifies the session, server and folder.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1584}
+    },
+    {
+     "id": "n13o",
+     "name": "States",
+     "children": [
+      {
+       "id": "n13p",
+       "name": "Details  /  both readings",
+       "children": [
+        {
+         "id": "n13q",
+         "name": "Details  /  both readings",
+         "text": "Details  /  both readings",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n13r",
+         "component": "Phone",
+         "name": "Phone",
+         "children": [
+          {
+           "id": "n13s",
+           "children": [
+            {
+             "id": "n13t",
+             "component": "Participant",
+             "name": "Agent",
+             "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+            },
+            {
+             "id": "n16y",
+             "component": "Participant",
+             "name": "reviewer",
+             "props": {"label": "reviewer", "status": "running"}
+            },
+            {
+             "id": "n16z",
+             "component": "Participant",
+             "name": "explorer",
+             "props": {"label": "explorer", "status": "done"}
+            }
+           ],
+           "fills": "sub",
+           "name": "Participants",
+           "style": {"gap": 2, "layout": "row"}
+          },
+          {
+           "id": "n170",
+           "children": [
+            {
+             "id": "n175",
+             "name": "T",
+             "style": {"color": "$color-text", "line_height": 22, "size": 16, "width": "full", "wrap": true},
+             "text": "Add a concise doc comment to oklch(_:_:_:), then show me the diff."
+            }
+           ],
+           "name": "User turn",
+           "style": {"continuous": true, "fill": "$kit-user-turn", "layout": "row", "padding": [11, 14], "radius": 18}
+          },
+          {
+           "id": "n176",
+           "children": [
+            {
+             "id": "n17c",
+             "component": "ToolRow",
+             "name": "R1",
+             "props": {"arg": "static func oklch", "glyph": "magnifying-glass", "meta": "", "verb": "Search"},
+             "style": {"height": 36}
+            },
+            {
+             "id": "n17d",
+             "component": "ToolRow",
+             "name": "R2",
+             "props": {"arg": "…/MicaTheme.swift", "glyph": "pencil-simple", "meta": "+1", "verb": "Edit"},
+             "style": {"height": 36}
+            },
+            {
+             "id": "n17e",
+             "component": "ToolRow",
+             "name": "R3",
+             "props": {"arg": "git diff", "edge": "last", "glyph": "terminal-window", "meta": "", "verb": "Run"},
+             "style": {"height": 36}
+            }
+           ],
+           "component": "ToolCard",
+           "name": "Tools",
+           "props": {"label": "3 tool calls"}
+          },
+          {
+           "id": "n17f",
+           "name": "Prose",
+           "runs": [
+            {"text": "Added the comment at "},
+            {"style": {"color": "$color-accent", "font": "$font-mono", "size": 14}, "text": "MicaTheme.swift:29"},
+            {"text": ". Both changed files are in Diff."}
+           ],
+           "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+           "text": "Added the comment at MicaTheme.swift:29. Both changed files are in Diff."
+          },
+          {"id": "n17g", "component": "PhoneComposer", "fills": "bottom", "name": "Composer"},
+          {
+           "id": "n17h",
+           "children": [
+            {
+             "id": "n17i",
+             "children": [
+              {
+               "id": "n17j",
+               "children": [
+                {"id": "n17k", "icon": "chat-circle", "name": "I", "style": {"color": "$color-accent", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Chat",
+             "props": {"current": "yes", "label": "Chat"}
+            },
+            {
+             "id": "n17l",
+             "children": [
+              {
+               "id": "n17m",
+               "children": [
+                {"id": "n17n", "icon": "git-diff", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Diff",
+             "props": {"label": "Diff"}
+            },
+            {
+             "id": "n17o",
+             "children": [
+              {
+               "id": "n17p",
+               "children": [
+                {"id": "n17q", "icon": "files", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Files",
+             "props": {"label": "Files"}
+            },
+            {
+             "id": "n17r",
+             "children": [
+              {
+               "id": "n17s",
+               "children": [
+                {"id": "n17t", "icon": "note", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Notes",
+             "props": {"label": "Notes"}
+            },
+            {
+             "id": "n17u",
+             "children": [
+              {
+               "id": "n17v",
+               "children": [
+                {"id": "n181", "icon": "terminal-window", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Shell",
+             "props": {"label": "Shell"}
+            }
+           ],
+           "component": "IOSTabBar",
+           "fills": "bottom",
+           "name": "Tab bar",
+           "style": {"width": "full"}
+          },
+          {
+           "id": "n182",
+           "children": [
+            {
+             "id": "n183",
+             "name": "Dim",
+             "style": {"fill": "#00000033", "pin": {"bottom": 0, "left": 0, "right": 0, "top": 0}}
+            },
+            {
+             "id": "n184",
+             "name": "PhoneDetails",
+             "component": "PhoneDetails",
+             "props": {},
+             "style": {"pin": {"bottom": 0, "left": 0, "right": 0, "top": 437}}
+            }
+           ],
+           "fills": "overlay",
+           "name": "Over",
+           "style": {"align": "stretch", "height": 874, "layout": "column"}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 12}
+      },
+      {
+       "id": "n185",
+       "name": "Context size unknown",
+       "children": [
+        {
+         "id": "n186",
+         "name": "Context size unknown",
+         "text": "Context size unknown",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n187",
+         "component": "Phone",
+         "name": "Phone",
+         "children": [
+          {
+           "id": "n188",
+           "children": [
+            {
+             "id": "n189",
+             "component": "Participant",
+             "name": "Agent",
+             "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+            },
+            {
+             "id": "n18a",
+             "component": "Participant",
+             "name": "reviewer",
+             "props": {"label": "reviewer", "status": "running"}
+            },
+            {
+             "id": "n18b",
+             "component": "Participant",
+             "name": "explorer",
+             "props": {"label": "explorer", "status": "done"}
+            }
+           ],
+           "fills": "sub",
+           "name": "Participants",
+           "style": {"gap": 2, "layout": "row"}
+          },
+          {
+           "id": "n18c",
+           "children": [
+            {
+             "id": "n18d",
+             "name": "T",
+             "style": {"color": "$color-text", "line_height": 22, "size": 16, "width": "full", "wrap": true},
+             "text": "Add a concise doc comment to oklch(_:_:_:), then show me the diff."
+            }
+           ],
+           "name": "User turn",
+           "style": {"continuous": true, "fill": "$kit-user-turn", "layout": "row", "padding": [11, 14], "radius": 18}
+          },
+          {
+           "id": "n18e",
+           "children": [
+            {
+             "id": "n18f",
+             "component": "ToolRow",
+             "name": "R1",
+             "props": {"arg": "static func oklch", "glyph": "magnifying-glass", "meta": "", "verb": "Search"},
+             "style": {"height": 36}
+            },
+            {
+             "id": "n18g",
+             "component": "ToolRow",
+             "name": "R2",
+             "props": {"arg": "…/MicaTheme.swift", "glyph": "pencil-simple", "meta": "+1", "verb": "Edit"},
+             "style": {"height": 36}
+            },
+            {
+             "id": "n18h",
+             "component": "ToolRow",
+             "name": "R3",
+             "props": {"arg": "git diff", "edge": "last", "glyph": "terminal-window", "meta": "", "verb": "Run"},
+             "style": {"height": 36}
+            }
+           ],
+           "component": "ToolCard",
+           "name": "Tools",
+           "props": {"label": "3 tool calls"}
+          },
+          {
+           "id": "n18i",
+           "name": "Prose",
+           "runs": [
+            {"text": "Added the comment at "},
+            {"style": {"color": "$color-accent", "font": "$font-mono", "size": 14}, "text": "MicaTheme.swift:29"},
+            {"text": ". Both changed files are in Diff."}
+           ],
+           "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+           "text": "Added the comment at MicaTheme.swift:29. Both changed files are in Diff."
+          },
+          {"id": "n195", "component": "PhoneComposer", "fills": "bottom", "name": "Composer"},
+          {
+           "id": "n196",
+           "children": [
+            {
+             "id": "n197",
+             "children": [
+              {
+               "id": "n198",
+               "children": [
+                {"id": "n199", "icon": "chat-circle", "name": "I", "style": {"color": "$color-accent", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Chat",
+             "props": {"current": "yes", "label": "Chat"}
+            },
+            {
+             "id": "n19a",
+             "children": [
+              {
+               "id": "n19b",
+               "children": [
+                {"id": "n19c", "icon": "git-diff", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Diff",
+             "props": {"label": "Diff"}
+            },
+            {
+             "id": "n19d",
+             "children": [
+              {
+               "id": "n19e",
+               "children": [
+                {"id": "n19f", "icon": "files", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Files",
+             "props": {"label": "Files"}
+            },
+            {
+             "id": "n19g",
+             "children": [
+              {
+               "id": "n19h",
+               "children": [
+                {"id": "n19i", "icon": "note", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Notes",
+             "props": {"label": "Notes"}
+            },
+            {
+             "id": "n19j",
+             "children": [
+              {
+               "id": "n19k",
+               "children": [
+                {"id": "n19l", "icon": "terminal-window", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Shell",
+             "props": {"label": "Shell"}
+            }
+           ],
+           "component": "IOSTabBar",
+           "fills": "bottom",
+           "name": "Tab bar",
+           "style": {"width": "full"}
+          },
+          {
+           "id": "n19m",
+           "children": [
+            {
+             "id": "n1a9",
+             "name": "Dim",
+             "style": {"fill": "#00000033", "pin": {"bottom": 0, "left": 0, "right": 0, "top": 0}}
+            },
+            {
+             "id": "n1aa",
+             "name": "PhoneDetails",
+             "component": "PhoneDetails",
+             "props": {"context": "unknown"},
+             "style": {"pin": {"bottom": 0, "left": 0, "right": 0, "top": 437}}
+            }
+           ],
+           "fills": "overlay",
+           "name": "Over",
+           "style": {"align": "stretch", "height": 874, "layout": "column"}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 12}
+      },
+      {
+       "id": "n1ab",
+       "name": "Usage unavailable",
+       "children": [
+        {
+         "id": "n1ac",
+         "name": "Usage unavailable",
+         "text": "Usage unavailable",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1ad",
+         "component": "Phone",
+         "name": "Phone",
+         "children": [
+          {
+           "id": "n1ae",
+           "children": [
+            {
+             "id": "n1af",
+             "component": "Participant",
+             "name": "Agent",
+             "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+            },
+            {
+             "id": "n1ag",
+             "component": "Participant",
+             "name": "reviewer",
+             "props": {"label": "reviewer", "status": "running"}
+            },
+            {
+             "id": "n1ah",
+             "component": "Participant",
+             "name": "explorer",
+             "props": {"label": "explorer", "status": "done"}
+            }
+           ],
+           "fills": "sub",
+           "name": "Participants",
+           "style": {"gap": 2, "layout": "row"}
+          },
+          {
+           "id": "n1ai",
+           "children": [
+            {
+             "id": "n1aj",
+             "name": "T",
+             "style": {"color": "$color-text", "line_height": 22, "size": 16, "width": "full", "wrap": true},
+             "text": "Add a concise doc comment to oklch(_:_:_:), then show me the diff."
+            }
+           ],
+           "name": "User turn",
+           "style": {"continuous": true, "fill": "$kit-user-turn", "layout": "row", "padding": [11, 14], "radius": 18}
+          },
+          {
+           "id": "n1ak",
+           "children": [
+            {
+             "id": "n1al",
+             "component": "ToolRow",
+             "name": "R1",
+             "props": {"arg": "static func oklch", "glyph": "magnifying-glass", "meta": "", "verb": "Search"},
+             "style": {"height": 36}
+            },
+            {
+             "id": "n1am",
+             "component": "ToolRow",
+             "name": "R2",
+             "props": {"arg": "…/MicaTheme.swift", "glyph": "pencil-simple", "meta": "+1", "verb": "Edit"},
+             "style": {"height": 36}
+            },
+            {
+             "id": "n1an",
+             "component": "ToolRow",
+             "name": "R3",
+             "props": {"arg": "git diff", "edge": "last", "glyph": "terminal-window", "meta": "", "verb": "Run"},
+             "style": {"height": 36}
+            }
+           ],
+           "component": "ToolCard",
+           "name": "Tools",
+           "props": {"label": "3 tool calls"}
+          },
+          {
+           "id": "n1ao",
+           "name": "Prose",
+           "runs": [
+            {"text": "Added the comment at "},
+            {"style": {"color": "$color-accent", "font": "$font-mono", "size": 14}, "text": "MicaTheme.swift:29"},
+            {"text": ". Both changed files are in Diff."}
+           ],
+           "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+           "text": "Added the comment at MicaTheme.swift:29. Both changed files are in Diff."
+          },
+          {"id": "n1ap", "component": "PhoneComposer", "fills": "bottom", "name": "Composer"},
+          {
+           "id": "n1aq",
+           "children": [
+            {
+             "id": "n1b8",
+             "children": [
+              {
+               "id": "n1ba",
+               "children": [
+                {"id": "n1bb", "icon": "chat-circle", "name": "I", "style": {"color": "$color-accent", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Chat",
+             "props": {"current": "yes", "label": "Chat"}
+            },
+            {
+             "id": "n1bc",
+             "children": [
+              {
+               "id": "n1c1",
+               "children": [
+                {"id": "n1cc", "icon": "git-diff", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Diff",
+             "props": {"label": "Diff"}
+            },
+            {
+             "id": "n1cd",
+             "children": [
+              {
+               "id": "n1ce",
+               "children": [
+                {"id": "n1cf", "icon": "files", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Files",
+             "props": {"label": "Files"}
+            },
+            {
+             "id": "n1cg",
+             "children": [
+              {
+               "id": "n1ch",
+               "children": [
+                {"id": "n1ci", "icon": "note", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Notes",
+             "props": {"label": "Notes"}
+            },
+            {
+             "id": "n1cj",
+             "children": [
+              {
+               "id": "n1ck",
+               "children": [
+                {"id": "n1cl", "icon": "terminal-window", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Shell",
+             "props": {"label": "Shell"}
+            }
+           ],
+           "component": "IOSTabBar",
+           "fills": "bottom",
+           "name": "Tab bar",
+           "style": {"width": "full"}
+          },
+          {
+           "id": "n1cm",
+           "children": [
+            {
+             "id": "n1cn",
+             "name": "Dim",
+             "style": {"fill": "#00000033", "pin": {"bottom": 0, "left": 0, "right": 0, "top": 0}}
+            },
+            {
+             "id": "n1co",
+             "name": "PhoneDetails",
+             "component": "PhoneDetails",
+             "props": {"usage": "unknown"},
+             "style": {"pin": {"bottom": 0, "left": 0, "right": 0, "top": 437}}
+            }
+           ],
+           "fills": "overlay",
+           "name": "Over",
+           "style": {"align": "stretch", "height": 874, "layout": "column"}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 12}
+      },
+      {
+       "id": "n1cp",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n1cq",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1cr",
+         "name": "Open",
+         "children": [
+          {
+           "id": "n1cs",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1ct",
+           "name": "Open",
+           "text": "Open",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1cu",
+           "name": "Present the same half sheet from",
+           "text": "Present the same half sheet from either entry. Keep the draft and reading position.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1dh",
+         "name": "Context",
+         "children": [
+          {
+           "id": "n1di",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1dj",
+           "name": "Context",
+           "text": "Context",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1dk",
+           "name": "Show the percentage, compact cou",
+           "text": "Show the percentage, compact counts and a bar. A missing window size says nothing about past usage.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1dl",
+         "name": "Usage",
+         "children": [
+          {
+           "id": "n1dm",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1dn",
+           "name": "Usage",
+           "text": "Usage",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1do",
+           "name": "Input and output are cumulative.",
+           "text": "Input and output are cumulative. Keep the cost readable even below one cent.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1dp",
+         "name": "Large text",
+         "children": [
+          {
+           "id": "n1dq",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1dr",
+           "name": "Large text",
+           "text": "Large text",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1ds",
+           "name": "Let the figures stack and the co",
+           "text": "Let the figures stack and the content scroll before clipping a number.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1dt",
+         "name": "Close",
+         "children": [
+          {
+           "id": "n1du",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1dv",
+           "name": "Close",
+           "text": "Close",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1dw",
+           "name": "Tap × or swipe down to return to",
+           "text": "Tap × or swipe down to return to the same session.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 34}
+    }
+   ],
+   "at": [1780, 0],
+   "theme": "light"
+  },
+  {
+   "id": "n1dx",
+   "name": "03 · Mac MCP servers",
+   "style": {
+    "layout": "column",
+    "width": 1564,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n1dy",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n1dz",
+       "name": "SESSION DETAILS   /   03    ·   ",
+       "text": "SESSION DETAILS   /   03    ·    MAC MCP SERVERS",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "n1e0",
+       "name": "Inspect the tools available to t",
+       "text": "Inspect the tools available to this session",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n1e1",
+       "name": "Open mcp from the command palett",
+       "text": "Open mcp from the command palette. The server list updates while it’s open. Configuration stays in the files named here.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1484}
+    },
+    {
+     "id": "n1e2",
+     "name": "States",
+     "children": [
+      {
+       "id": "n1e3",
+       "name": "Live  /  waiting for two connections",
+       "children": [
+        {
+         "id": "n1e4",
+         "name": "Live  /  waiting for two connect",
+         "text": "Live  /  waiting for two connections",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1e5",
+         "name": "MacMenu",
+         "component": "MacMenu",
+         "props": {},
+         "children": [
+          {
+           "id": "n1e6",
+           "name": "MCP servers",
+           "component": "PickerHeading",
+           "props": {"title": "MCP servers", "detail": "3 configured"}
+          },
+          {"id": "n1es", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+          {
+           "id": "n1et",
+           "name": "Scroll",
+           "children": [
+            {
+             "id": "n1eu",
+             "name": "issues",
+             "children": [
+              {
+               "id": "n1ev",
+               "name": "Server",
+               "children": [
+                {
+                 "id": "n1ew",
+                 "name": "issues",
+                 "text": "issues",
+                 "style": {"size": 15, "color": "$color-text", "weight": 600}
+                },
+                {
+                 "id": "n1ex",
+                 "name": "Space",
+                 "children": [],
+                 "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                },
+                {
+                 "id": "n1ey",
+                 "name": "Connected",
+                 "text": "Connected",
+                 "style": {"size": 13, "color": "$color-success-text", "weight": 500}
+                }
+               ],
+               "style": {"layout": "row", "align": "center", "gap": 7}
+              },
+              {
+               "id": "n1ez",
+               "name": "Search issues and pull requests.",
+               "text": "Search issues and pull requests.",
+               "style": {
+                "size": 13,
+                "color": "$color-text-muted",
+                "weight": 400,
+                "width": "full",
+                "wrap": true,
+                "line_height": 18
+               }
+              },
+              {
+               "id": "n1f0",
+               "name": "HTTP  ·  12 tools  ·  OAuth save",
+               "text": "HTTP  ·  12 tools  ·  OAuth saved",
+               "style": {"size": 12, "color": "$color-text-muted", "weight": 500}
+              },
+              {
+               "id": "n1f1",
+               "name": "User config   ~/.kit/mcp.json",
+               "text": "User config   ~/.kit/mcp.json",
+               "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 6}
+            },
+            {
+             "id": "n1f2",
+             "name": "Separator",
+             "children": [],
+             "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+            },
+            {
+             "id": "n1f3",
+             "name": "design",
+             "children": [
+              {
+               "id": "n1f4",
+               "name": "Server",
+               "children": [
+                {
+                 "id": "n1f5",
+                 "name": "design",
+                 "text": "design",
+                 "style": {"size": 15, "color": "$color-text", "weight": 600}
+                },
+                {
+                 "id": "n1f6",
+                 "name": "Space",
+                 "children": [],
+                 "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                },
+                {"id": "n1f7", "name": "MacSpinner", "component": "MacSpinner", "props": {"size": "small"}},
+                {
+                 "id": "n1f8",
+                 "name": "Connecting",
+                 "text": "Connecting",
+                 "style": {"size": 13, "color": "$color-text-muted", "weight": 500}
+                }
+               ],
+               "style": {"layout": "row", "align": "center", "gap": 7}
+              },
+              {
+               "id": "n1f9",
+               "name": "STDIO  ·  0 tools",
+               "text": "STDIO  ·  0 tools",
+               "style": {"size": 12, "color": "$color-text-muted", "weight": 500}
+              },
+              {
+               "id": "n1fa",
+               "name": "Kit project   ~/kit/.agents/mcp.",
+               "text": "Kit project   ~/kit/.agents/mcp.json",
+               "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 6}
+            },
+            {
+             "id": "n1fb",
+             "name": "Separator",
+             "children": [],
+             "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+            },
+            {
+             "id": "n1fc",
+             "name": "docs",
+             "children": [
+              {
+               "id": "n1fd",
+               "name": "Server",
+               "children": [
+                {
+                 "id": "n1fg",
+                 "name": "docs",
+                 "text": "docs",
+                 "style": {"size": 15, "color": "$color-text", "weight": 600}
+                },
+                {
+                 "id": "n1fh",
+                 "name": "Space",
+                 "children": [],
+                 "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                },
+                {"id": "n1fi", "name": "MacSpinner", "component": "MacSpinner", "props": {"size": "small"}},
+                {
+                 "id": "n1fj",
+                 "name": "Authorizing",
+                 "text": "Authorizing",
+                 "style": {"size": 13, "color": "$color-warn-text", "weight": 500}
+                }
+               ],
+               "style": {"layout": "row", "align": "center", "gap": 7}
+              },
+              {
+               "id": "n1fk",
+               "name": "HTTP  ·  0 tools",
+               "text": "HTTP  ·  0 tools",
+               "style": {"size": 12, "color": "$color-text-muted", "weight": 500}
+              },
+              {
+               "id": "n1fl",
+               "name": "Project       ~/kit/.mcp.json",
+               "text": "Project       ~/kit/.mcp.json",
+               "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 6}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "gap": 15, "min_height": 354, "padding": [6, 16]}
+          },
+          {"id": "n1fm", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+          {
+           "id": "n1fn",
+           "name": "Navigation",
+           "children": [
+            {
+             "id": "n1fo",
+             "name": "Back",
+             "component": "MacButton",
+             "props": {"label": "Back", "variant": "default", "size": "small"}
+            }
+           ],
+           "style": {"layout": "row", "align": "center", "padding": [3, 14, 6, 14]}
+          }
+         ],
+         "style": {"width": "full"}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 570, "gap": 12}
+      },
+      {
+       "id": "n1fv",
+       "name": "Unavailable  /  server error and configuration warning",
+       "children": [
+        {
+         "id": "n1fw",
+         "name": "Unavailable  /  server error and",
+         "text": "Unavailable  /  server error and configuration warning",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1fx",
+         "name": "MacMenu",
+         "component": "MacMenu",
+         "props": {},
+         "children": [
+          {
+           "id": "n1fy",
+           "name": "MCP servers",
+           "component": "PickerHeading",
+           "props": {"title": "MCP servers", "detail": "2 configured"}
+          },
+          {"id": "n1fz", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+          {
+           "id": "n1g0",
+           "name": "Scroll",
+           "children": [
+            {
+             "id": "n1g1",
+             "name": "design",
+             "children": [
+              {
+               "id": "n1g2",
+               "name": "Server",
+               "children": [
+                {
+                 "id": "n1g3",
+                 "name": "design",
+                 "text": "design",
+                 "style": {"size": 15, "color": "$color-text", "weight": 600}
+                },
+                {
+                 "id": "n1g4",
+                 "name": "Space",
+                 "children": [],
+                 "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                },
+                {
+                 "id": "n1g5",
+                 "name": "Error",
+                 "text": "Error",
+                 "style": {"size": 13, "color": "$color-danger-text", "weight": 500}
+                }
+               ],
+               "style": {"layout": "row", "align": "center", "gap": 7}
+              },
+              {
+               "id": "n1g6",
+               "name": "Inspect designs in the current p",
+               "text": "Inspect designs in the current project.",
+               "style": {
+                "size": 13,
+                "color": "$color-text-muted",
+                "weight": 400,
+                "width": "full",
+                "wrap": true,
+                "line_height": 18
+               }
+              },
+              {
+               "id": "n1g7",
+               "name": "STDIO  ·  0 tools",
+               "text": "STDIO  ·  0 tools",
+               "style": {"size": 12, "color": "$color-text-muted", "weight": 500}
+              },
+              {
+               "id": "n1g8",
+               "name": "Kit project   ~/kit/.agents/mcp.",
+               "text": "Kit project   ~/kit/.agents/mcp.json",
+               "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+              },
+              {
+               "id": "n1g9",
+               "name": "Error",
+               "children": [
+                {
+                 "id": "n1ga",
+                 "name": "warning-circle",
+                 "icon": "warning-circle",
+                 "style": {"size": 15, "color": "$color-danger"}
+                },
+                {
+                 "id": "n1gb",
+                 "name": "Couldn’t start the server. Execu",
+                 "text": "Couldn’t start the server. Executable not found.",
+                 "style": {"size": 13, "color": "$color-danger-text", "weight": 400}
+                }
+               ],
+               "style": {"layout": "row", "align": "center", "gap": 6}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 6}
+            },
+            {
+             "id": "n1gc",
+             "name": "Separator",
+             "children": [],
+             "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+            },
+            {
+             "id": "n1gd",
+             "name": "issues",
+             "children": [
+              {
+               "id": "n1ge",
+               "name": "Server",
+               "children": [
+                {
+                 "id": "n1gf",
+                 "name": "issues",
+                 "text": "issues",
+                 "style": {"size": 15, "color": "$color-text", "weight": 600}
+                },
+                {
+                 "id": "n1gg",
+                 "name": "Space",
+                 "children": [],
+                 "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                },
+                {
+                 "id": "n1gh",
+                 "name": "Disabled",
+                 "text": "Disabled",
+                 "style": {"size": 13, "color": "$color-text-muted", "weight": 500}
+                }
+               ],
+               "style": {"layout": "row", "align": "center", "gap": 7}
+              },
+              {
+               "id": "n1gi",
+               "name": "HTTP  ·  0 tools",
+               "text": "HTTP  ·  0 tools",
+               "style": {"size": 12, "color": "$color-text-muted", "weight": 500}
+              },
+              {
+               "id": "n1gj",
+               "name": "User config   ~/.kit/mcp.json",
+               "text": "User config   ~/.kit/mcp.json",
+               "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 6}
+            },
+            {
+             "id": "n1gk",
+             "name": "Separator",
+             "children": [],
+             "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+            },
+            {
+             "id": "n1gl",
+             "name": "Warnings",
+             "children": [
+              {
+               "id": "n1gm",
+               "name": "Warnings",
+               "text": "Warnings",
+               "style": {"size": 14, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n1gn",
+               "name": "Warning",
+               "children": [
+                {
+                 "id": "n1go",
+                 "name": "warning",
+                 "icon": "warning",
+                 "style": {"size": 15, "color": "$color-warn-text"}
+                },
+                {
+                 "id": "n1gp",
+                 "name": "Ignored a duplicate entry for is",
+                 "text": "Ignored a duplicate entry for issues in .mcp.json.",
+                 "style": {"size": 13, "color": "$color-warn-text", "weight": 400}
+                }
+               ],
+               "style": {"layout": "row", "align": "center", "gap": 7}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 10}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "gap": 15, "min_height": 354, "padding": [6, 16]}
+          },
+          {"id": "n1gq", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+          {
+           "id": "n1gr",
+           "name": "Navigation",
+           "children": [
+            {
+             "id": "n1gs",
+             "name": "Back",
+             "component": "MacButton",
+             "props": {"label": "Back", "variant": "default", "size": "small"}
+            }
+           ],
+           "style": {"layout": "row", "align": "center", "padding": [3, 14, 6, 14]}
+          }
+         ],
+         "style": {"width": "full"}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 570, "gap": 12}
+      },
+      {
+       "id": "n1gt",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n1gu",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1gv",
+         "name": "Status",
+         "children": [
+          {
+           "id": "n1gw",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1gx",
+           "name": "Status",
+           "text": "Status",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1gy",
+           "name": "Show a word for every state. Use",
+           "text": "Show a word for every state. Use a small spinner only while a server connects or waits for authorization.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1gz",
+         "name": "Source",
+         "children": [
+          {
+           "id": "n1h0",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1h1",
+           "name": "Source",
+           "text": "Source",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1h2",
+           "name": "Show the configuration source an",
+           "text": "Show the configuration source and selectable path. OAuth saved refers to stored access, not connection status.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1h3",
+         "name": "Failures",
+         "children": [
+          {
+           "id": "n1h5",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1h6",
+           "name": "Failures",
+           "text": "Failures",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1h7",
+           "name": "Put an error beside its server. ",
+           "text": "Put an error beside its server. Keep configuration warnings separate, even with no servers to list.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1h9",
+         "name": "Navigation",
+         "children": [
+          {
+           "id": "n1ha",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1hi",
+           "name": "Navigation",
+           "text": "Navigation",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1hj",
+           "name": "Back returns to commands. Escape",
+           "text": "Back returns to commands. Escape closes the palette. Neither stops a server.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 34}
+    }
+   ],
+   "at": [3560, 0],
+   "theme": "light"
+  },
+  {
+   "id": "n1hk",
+   "name": "04 · Mac MCP recovery",
+   "style": {
+    "layout": "column",
+    "width": 1564,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n1hl",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n1hm",
+       "name": "SESSION DETAILS   /   04    ·   ",
+       "text": "SESSION DETAILS   /   04    ·    MAC MCP RECOVERY",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "n1hn",
+       "name": "Distinguish an empty list from a",
+       "text": "Distinguish an empty list from a lost connection",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n1ho",
+       "name": "An empty configuration is a resu",
+       "text": "An empty configuration is a result. A failed refresh leaves the last known status visible until the session reconnects.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1484}
+    },
+    {
+     "id": "n1hp",
+     "name": "States",
+     "children": [
+      {
+       "id": "n1hq",
+       "name": "Confirmed  /  nothing configured",
+       "children": [
+        {
+         "id": "n1hr",
+         "name": "Confirmed  /  nothing configured",
+         "text": "Confirmed  /  nothing configured",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1hs",
+         "name": "MacMenu",
+         "component": "MacMenu",
+         "props": {},
+         "children": [
+          {
+           "id": "n1ht",
+           "name": "MCP servers",
+           "component": "PickerHeading",
+           "props": {"title": "MCP servers", "detail": "Document the OKLCH helper"}
+          },
+          {"id": "n1hu", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+          {
+           "id": "n1hv",
+           "name": "Scroll",
+           "children": [
+            {
+             "id": "n1hw",
+             "name": "No servers",
+             "children": [
+              {
+               "id": "n1hx",
+               "name": "No MCP servers configured",
+               "text": "No MCP servers configured",
+               "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "height": 300, "justify": "center"}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "gap": 15, "min_height": 354, "padding": [6, 16]}
+          },
+          {"id": "n1hy", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+          {
+           "id": "n1hz",
+           "name": "Navigation",
+           "children": [
+            {
+             "id": "n1i0",
+             "name": "Back",
+             "component": "MacButton",
+             "props": {"label": "Back", "variant": "default", "size": "small"}
+            }
+           ],
+           "style": {"layout": "row", "align": "center", "padding": [3, 14, 6, 14]}
+          }
+         ],
+         "style": {"width": "full"}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 570, "gap": 12}
+      },
+      {
+       "id": "n1i1",
+       "name": "Connection lost  /  previous snapshot",
+       "children": [
+        {
+         "id": "n1i2",
+         "name": "Connection lost  /  previous sna",
+         "text": "Connection lost  /  previous snapshot",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1ir",
+         "name": "MacMenu",
+         "component": "MacMenu",
+         "props": {},
+         "children": [
+          {
+           "id": "n1is",
+           "name": "MCP servers",
+           "component": "PickerHeading",
+           "props": {"title": "MCP servers", "detail": "Last known status · Reconnecting"}
+          },
+          {"id": "n1it", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+          {
+           "id": "n1iu",
+           "name": "Scroll",
+           "children": [
+            {
+             "id": "n1iv",
+             "name": "issues",
+             "children": [
+              {
+               "id": "n1ix",
+               "name": "Server",
+               "children": [
+                {
+                 "id": "n1iy",
+                 "name": "issues",
+                 "text": "issues",
+                 "style": {"size": 15, "color": "$color-text", "weight": 600}
+                },
+                {
+                 "id": "n1iz",
+                 "name": "Space",
+                 "children": [],
+                 "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                },
+                {
+                 "id": "n1j0",
+                 "name": "Connected",
+                 "text": "Connected",
+                 "style": {"size": 13, "color": "$color-success-text", "weight": 500}
+                }
+               ],
+               "style": {"layout": "row", "align": "center", "gap": 7}
+              },
+              {
+               "id": "n1j1",
+               "name": "Search issues and pull requests.",
+               "text": "Search issues and pull requests.",
+               "style": {
+                "size": 13,
+                "color": "$color-text-muted",
+                "weight": 400,
+                "width": "full",
+                "wrap": true,
+                "line_height": 18
+               }
+              },
+              {
+               "id": "n1j2",
+               "name": "HTTP  ·  12 tools  ·  OAuth save",
+               "text": "HTTP  ·  12 tools  ·  OAuth saved",
+               "style": {"size": 12, "color": "$color-text-muted", "weight": 500}
+              },
+              {
+               "id": "n1j8",
+               "name": "User config   ~/.kit/mcp.json",
+               "text": "User config   ~/.kit/mcp.json",
+               "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 6}
+            },
+            {
+             "id": "n1jc",
+             "name": "Separator",
+             "children": [],
+             "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+            },
+            {
+             "id": "n1jd",
+             "name": "design",
+             "children": [
+              {
+               "id": "n1je",
+               "name": "Server",
+               "children": [
+                {
+                 "id": "n1jf",
+                 "name": "design",
+                 "text": "design",
+                 "style": {"size": 15, "color": "$color-text", "weight": 600}
+                },
+                {
+                 "id": "n1jg",
+                 "name": "Space",
+                 "children": [],
+                 "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                },
+                {
+                 "id": "n1jh",
+                 "name": "Disabled",
+                 "text": "Disabled",
+                 "style": {"size": 13, "color": "$color-text-muted", "weight": 500}
+                }
+               ],
+               "style": {"layout": "row", "align": "center", "gap": 7}
+              },
+              {
+               "id": "n1jn",
+               "name": "STDIO  ·  0 tools",
+               "text": "STDIO  ·  0 tools",
+               "style": {"size": 12, "color": "$color-text-muted", "weight": 500}
+              },
+              {
+               "id": "n1k2",
+               "name": "Kit project   ~/kit/.agents/mcp.",
+               "text": "Kit project   ~/kit/.agents/mcp.json",
+               "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 6}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "gap": 15, "min_height": 354, "padding": [6, 16]}
+          },
+          {"id": "n1k6", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+          {
+           "id": "n1k7",
+           "name": "Navigation",
+           "children": [
+            {
+             "id": "n1k8",
+             "name": "Back",
+             "component": "MacButton",
+             "props": {"label": "Back", "variant": "default", "size": "small"}
+            }
+           ],
+           "style": {"layout": "row", "align": "center", "padding": [3, 14, 6, 14]}
+          }
+         ],
+         "style": {"width": "full"}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 570, "gap": 12}
+      },
+      {
+       "id": "n1k9",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n1ka",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1kb",
+         "name": "Empty",
+         "children": [
+          {
+           "id": "n1l1",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1lb",
+           "name": "Empty",
+           "text": "Empty",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1lc",
+           "name": "Show the empty message only afte",
+           "text": "Show the empty message only after the session reports no servers.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1ld",
+         "name": "Refresh",
+         "children": [
+          {
+           "id": "n1le",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1lf",
+           "name": "Refresh",
+           "text": "Refresh",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1lg",
+           "name": "Keep names, paths and warnings i",
+           "text": "Keep names, paths and warnings in place. Label the snapshot as old rather than reporting every server as offline.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1lh",
+         "name": "Reconnect",
+         "children": [
+          {
+           "id": "n1li",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1lj",
+           "name": "Reconnect",
+           "text": "Reconnect",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1lk",
+           "name": "Replace the snapshot in place wh",
+           "text": "Replace the snapshot in place when the session responds. Keep the same server in view when possible.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1ll",
+         "name": "Session change",
+         "children": [
+          {
+           "id": "n1lm",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1ln",
+           "name": "Session change",
+           "text": "Session change",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1lo",
+           "name": "Stop monitoring on dismissal. Ig",
+           "text": "Stop monitoring on dismissal. Ignore results from a previous session.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 34}
+    }
+   ],
+   "at": [5340, 0],
+   "theme": "light"
+  }
+ ]
+}
