@@ -192,9 +192,11 @@ anything to a fallback.
 
 ## Mac providers (08)
 
-- List providers in server order. **Connected** means the server has a
-  credential, not that a request succeeded. Announce provider, status and
-  source together. Refresh on opening the list, returning to the app and
+- List providers in server order. **Sign In** and **Sign Out** convey the
+  status without a separate label. Show **Connected** only on environment
+  rows without a button. It means the server has a credential, not that a
+  request succeeded. VoiceOver announces provider, status and source
+  together. Refresh on opening the list, returning to the app and
   after credential changes. A failed fetch offers **Retry**, not a list of
   disconnected providers.
 - **Sign In** replaces the list with the methods the server offers. Skip

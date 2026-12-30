@@ -5095,21 +5095,8 @@
                   "lines": "two",
                   "edge": "inner"
                  },
+                 "style": {"padding": [9, 14]},
                  "children": [
-                  {
-                   "id": "n193",
-                   "name": "Status",
-                   "children": [
-                    {
-                     "id": "n194",
-                     "name": "Not connected",
-                     "text": "Not connected",
-                     "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
-                    }
-                   ],
-                   "style": {"layout": "row", "align": "center", "gap": 5, "width": 98},
-                   "fills": "trailing"
-                  },
                   {
                    "id": "n195",
                    "name": "Action",
@@ -5124,8 +5111,7 @@
                    "style": {"layout": "row", "align": "center", "width": 78, "justify": "end"},
                    "fills": "trailing"
                   }
-                 ],
-                 "style": {"padding": [9, 14]}
+                 ]
                 },
                 {
                  "id": "n197",
@@ -5137,21 +5123,8 @@
                   "lines": "two",
                   "edge": "inner"
                  },
+                 "style": {"padding": [9, 14]},
                  "children": [
-                  {
-                   "id": "n198",
-                   "name": "Status",
-                   "children": [
-                    {
-                     "id": "n199",
-                     "name": "Not connected",
-                     "text": "Not connected",
-                     "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
-                    }
-                   ],
-                   "style": {"layout": "row", "align": "center", "gap": 5, "width": 98},
-                   "fills": "trailing"
-                  },
                   {
                    "id": "n19a",
                    "name": "Action",
@@ -5166,35 +5139,15 @@
                    "style": {"layout": "row", "align": "center", "width": 78, "justify": "end"},
                    "fills": "trailing"
                   }
-                 ],
-                 "style": {"padding": [9, 14]}
+                 ]
                 },
                 {
                  "id": "n19c",
                  "name": "OpenAI",
                  "component": "MacFormRow",
                  "props": {"label": "OpenAI", "detail": "API key", "lines": "two", "edge": "inner"},
+                 "style": {"padding": [9, 14]},
                  "children": [
-                  {
-                   "id": "n19d",
-                   "name": "Status",
-                   "children": [
-                    {
-                     "id": "n19e",
-                     "name": "check-circle",
-                     "icon": "check-circle",
-                     "style": {"size": 15, "color": "$color-success-text"}
-                    },
-                    {
-                     "id": "n19f",
-                     "name": "Connected",
-                     "text": "Connected",
-                     "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
-                    }
-                   ],
-                   "style": {"layout": "row", "align": "center", "gap": 5, "width": 98},
-                   "fills": "trailing"
-                  },
                   {
                    "id": "n19g",
                    "name": "Action",
@@ -5209,29 +5162,15 @@
                    "style": {"layout": "row", "align": "center", "width": 78, "justify": "end"},
                    "fills": "trailing"
                   }
-                 ],
-                 "style": {"padding": [9, 14]}
+                 ]
                 },
                 {
                  "id": "n19i",
                  "name": "OpenCode Zen",
                  "component": "MacFormRow",
                  "props": {"label": "OpenCode Zen", "detail": "API key", "lines": "two", "edge": "inner"},
+                 "style": {"padding": [9, 14]},
                  "children": [
-                  {
-                   "id": "n19j",
-                   "name": "Status",
-                   "children": [
-                    {
-                     "id": "n19k",
-                     "name": "Not connected",
-                     "text": "Not connected",
-                     "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
-                    }
-                   ],
-                   "style": {"layout": "row", "align": "center", "gap": 5, "width": 98},
-                   "fills": "trailing"
-                  },
                   {
                    "id": "n19l",
                    "name": "Action",
@@ -5246,29 +5185,15 @@
                    "style": {"layout": "row", "align": "center", "width": 78, "justify": "end"},
                    "fills": "trailing"
                   }
-                 ],
-                 "style": {"padding": [9, 14]}
+                 ]
                 },
                 {
                  "id": "n19n",
                  "name": "OpenCode Go",
                  "component": "MacFormRow",
                  "props": {"label": "OpenCode Go", "detail": "API key", "lines": "two", "edge": "inner"},
+                 "style": {"padding": [9, 14]},
                  "children": [
-                  {
-                   "id": "n19o",
-                   "name": "Status",
-                   "children": [
-                    {
-                     "id": "n19p",
-                     "name": "Not connected",
-                     "text": "Not connected",
-                     "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
-                    }
-                   ],
-                   "style": {"layout": "row", "align": "center", "gap": 5, "width": 98},
-                   "fills": "trailing"
-                  },
                   {
                    "id": "n19q",
                    "name": "Action",
@@ -5283,8 +5208,7 @@
                    "style": {"layout": "row", "align": "center", "width": 78, "justify": "end"},
                    "fills": "trailing"
                   }
-                 ],
-                 "style": {"padding": [9, 14]}
+                 ]
                 },
                 {
                  "id": "n19s",
@@ -5296,6 +5220,7 @@
                   "lines": "two",
                   "edge": "last"
                  },
+                 "style": {"padding": [9, 14]},
                  "children": [
                   {
                    "id": "n19t",
@@ -5314,18 +5239,10 @@
                      "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
                     }
                    ],
-                   "style": {"layout": "row", "align": "center", "gap": 5, "width": 98},
-                   "fills": "trailing"
-                  },
-                  {
-                   "id": "n19w",
-                   "name": "Action",
-                   "children": [],
-                   "style": {"layout": "row", "align": "center", "width": 78, "justify": "end"},
+                   "style": {"layout": "row", "align": "center", "gap": 5, "width": 98, "justify": "end"},
                    "fills": "trailing"
                   }
-                 ],
-                 "style": {"padding": [9, 14]}
+                 ]
                 }
                ]
               }
@@ -5534,8 +5451,8 @@
           },
           {
            "id": "n1am",
-           "name": "Use the server’s order and crede",
-           "text": "Use the server’s order and credential source. Connected means a credential is present, not that it was tested.",
+           "name": "Sign In and Sign Out convey stat",
+           "text": "Sign In and Sign Out convey status. Keep the credential source and status available to VoiceOver.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
@@ -6845,27 +6762,8 @@
                "name": "OpenAI",
                "component": "MacFormRow",
                "props": {"label": "OpenAI", "detail": "API key", "lines": "two", "edge": "last"},
+               "style": {"padding": [9, 14]},
                "children": [
-                {
-                 "id": "n1fe",
-                 "name": "Status",
-                 "children": [
-                  {
-                   "id": "n1ff",
-                   "name": "check-circle",
-                   "icon": "check-circle",
-                   "style": {"size": 15, "color": "$color-success-text"}
-                  },
-                  {
-                   "id": "n1fg",
-                   "name": "Connected",
-                   "text": "Connected",
-                   "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
-                  }
-                 ],
-                 "style": {"layout": "row", "align": "center", "gap": 5, "width": 98},
-                 "fills": "trailing"
-                },
                 {
                  "id": "n1fh",
                  "name": "Action",
@@ -6880,8 +6778,7 @@
                  "style": {"layout": "row", "align": "center", "width": 78, "justify": "end"},
                  "fills": "trailing"
                 }
-               ],
-               "style": {"padding": [9, 14]}
+               ]
               }
              ]
             },
