@@ -628,17 +628,25 @@
        "children": [
         {
          "id": "n3c",
-         "name": "Mac  /  unsaved draft",
+         "name": "Mac  /  typing",
          "children": [
           {
            "id": "n3d",
-           "name": "Mac  /  unsaved draft",
-           "text": "Mac  /  unsaved draft",
+           "name": "Mac  /  typing",
+           "text": "Mac  /  typing",
            "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
           },
           {
            "id": "n3e",
            "name": "Surface",
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"width": 1, "color": "$color-accent"}
+           },
            "children": [
             {
              "id": "n3f",
@@ -711,50 +719,8 @@
               }
              ],
              "style": {"layout": "column", "align": "stretch", "padding": [16, 20, 44, 20]}
-            },
-            {
-             "id": "n4b",
-             "name": "Status",
-             "children": [
-              {
-               "id": "n4c",
-               "name": "Rule",
-               "children": [],
-               "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
-              },
-              {
-               "id": "n4d",
-               "name": "Status and action",
-               "children": [
-                {
-                 "id": "n4e",
-                 "name": "Unsaved",
-                 "text": "Unsaved",
-                 "style": {
-                  "size": 13,
-                  "color": "$color-text-muted",
-                  "weight": 400,
-                  "grow": 1,
-                  "basis": 0,
-                  "wrap": true,
-                  "text_align": "right"
-                 }
-                }
-               ],
-               "style": {"layout": "row", "align": "center", "padding": [10, 16], "gap": 12}
-              }
-             ],
-             "style": {"layout": "column", "align": "stretch"}
             }
-           ],
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "fill": "$color-surface",
-            "radius": 12,
-            "clip": true,
-            "border": {"width": 1, "color": "$color-accent"}
-           }
+           ]
           }
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 12}
@@ -772,6 +738,14 @@
           {
            "id": "n4h",
            "name": "Surface",
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"width": 1, "color": "$color-accent"}
+           },
            "children": [
             {
              "id": "n4i",
@@ -910,50 +884,8 @@
               }
              ],
              "style": {"layout": "column", "align": "stretch", "height": 406, "padding": [16, 20]}
-            },
-            {
-             "id": "n50",
-             "name": "Status",
-             "children": [
-              {
-               "id": "n51",
-               "name": "Rule",
-               "children": [],
-               "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
-              },
-              {
-               "id": "n52",
-               "name": "Status and action",
-               "children": [
-                {
-                 "id": "n53",
-                 "name": "Saving…",
-                 "text": "Saving…",
-                 "style": {
-                  "size": 13,
-                  "color": "$color-text-muted",
-                  "weight": 400,
-                  "grow": 1,
-                  "basis": 0,
-                  "wrap": true,
-                  "text_align": "right"
-                 }
-                }
-               ],
-               "style": {"layout": "row", "align": "center", "padding": [10, 16], "gap": 12}
-              }
-             ],
-             "style": {"layout": "column", "align": "stretch"}
             }
-           ],
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "fill": "$color-surface",
-            "radius": 12,
-            "clip": true,
-            "border": {"width": 1, "color": "$color-accent"}
-           }
+           ]
           }
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 12}
@@ -979,7 +911,7 @@
            "id": "n57",
            "name": "Notes",
            "component": "Phone",
-           "props": {"title": "Notes", "subtitle": "Saving…"},
+           "props": {"title": "Notes", "subtitle": "Shared with forks of this session"},
            "children": [
             {
              "id": "n58",
@@ -1087,7 +1019,7 @@
           {
            "id": "n5l",
            "name": "Restart the timer with each edit",
-           "text": "Restart the timer with each edit. Save once at a time. When the latest text is saved, clear the footer and restore the sharing subtitle.",
+           "text": "Restart the timer with each edit. Save one draft at a time. Only show save feedback if a write fails.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
@@ -3858,7 +3790,7 @@
            "id": "n1dx",
            "name": "Notes",
            "component": "Phone",
-           "props": {"title": "Notes", "subtitle": "Unsaved"},
+           "props": {"title": "Notes", "subtitle": "Shared with forks of this session"},
            "children": [
             {
              "id": "n1dy",
@@ -4281,8 +4213,8 @@
                "children": [
                 {
                  "id": "nvl",
-                 "name": "Offline · unsaved changes",
-                 "text": "Offline · unsaved changes",
+                 "name": "Offline · read only",
+                 "text": "Offline · read only",
                  "style": {
                   "size": 13,
                   "color": "$color-warn-text",
@@ -4421,7 +4353,7 @@
            "id": "nzs",
            "name": "Notes",
            "component": "Phone",
-           "props": {"title": "Notes", "subtitle": "Unsaved"},
+           "props": {"title": "Notes", "subtitle": "Shared with forks of this session"},
            "children": [
             {
              "id": "nzt",
@@ -5202,7 +5134,7 @@
            "id": "nmf",
            "name": "Notes",
            "component": "Phone",
-           "props": {"title": "Notes", "subtitle": "Unsaved"},
+           "props": {"title": "Notes", "subtitle": "Shared with forks of this session"},
            "children": [
             {
              "id": "nmg",

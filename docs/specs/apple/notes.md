@@ -15,7 +15,7 @@ owns sharing, revisions and persistence.
 - **iPhone:** choose **Notes** in the session tab bar. Leave the message
   draft, chips and attachments in Chat. The subtitle reads **Shared with
   forks of this session** or, in a fork, **Shared with the original
-  session**. Save and conflict states temporarily take its place.
+  session**. Only a conflict replaces the sharing subtitle.
 - A fork of a fork shares the same notes. Starting an independent session
   in the same folder does not. Renaming or archiving doesn't change what
   is shared. Offer Notes only when the session supports a scratchpad;
@@ -45,16 +45,16 @@ text. No preview switch, file toolbar or permanent size counter.
   with the next message; saving the notes doesn't submit it. iPhone keeps
   the native selection menu without a comment action.
 - Keep the last confirmed text and revision separately from the current
-  draft. On edit, show **Unsaved** in a quiet Mac footer or the phone
-  subtitle. Restart a five-second timer. Undoing back to the confirmed
+  draft. Restart a five-second timer on each edit. Undoing back to the confirmed
   text cancels the timer if no write is outstanding.
 - After five quiet seconds, send the whole draft with its expected revision.
-  Show **Saving…**. Allow typing but only one write at a time. Remember
+  Allow typing but only one write at a time. Remember
   which text went out. If the person types or undoes while it saves, keep
   that newer draft and schedule the next save against the confirmed revision.
-- When the latest draft is confirmed, remove the footer or restore the
-  sharing subtitle. No success toast. A save must not reset the caret,
-  selection, scroll position or undo history.
+- Autosave silently on Mac and iPhone. Only a failed save needs feedback.
+  Keep the Mac footer hidden and the phone subtitle unchanged while typing,
+  saving and after success. Preserve the caret, selection, scroll position
+  and undo history.
 - Attempt an immediate save on orderly Mac tab close and when leaving Notes
   or the foreground on iPhone. Wait for any pending write before flushing
   newer edits. Never bypass a conflict, validation error or disconnection.
@@ -156,7 +156,8 @@ keep review available and check the revision before retrying.
   stack. Keep touch targets at least 44 pt. Reserve space for the last
   line above the actions, tab bar and keyboard. At large text sizes allow
   scrolling to reach every action rather than shrinking labels.
-- VoiceOver identifies the editor, sharing scope, unsaved state and errors.
+- VoiceOver identifies the editor, sharing scope and errors. Routine saves
+  are silent.
   Announce a conflict once, not every keystroke or countdown tick. Read
   changed lines as “Only in the shared copy” or “Only in your draft” before
   the text. Keep review usable without colour or motion.

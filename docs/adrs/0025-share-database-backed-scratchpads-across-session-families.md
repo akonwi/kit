@@ -260,7 +260,7 @@ not affect agent context. The macOS editor submits a compare-and-swap update
 after a five-second quiet period; the TUI uses 250 ms. Only committed responses
 and events replace the client's authoritative record.
 
-The editor exposes explicit loading, saving, clean, unsaved, conflict, and save
+The editor tracks explicit loading, saving, clean, unsaved, conflict, and save
 failure states. When a newer family event arrives:
 
 - a clean editor silently adopts the event content and revision while preserving
@@ -329,9 +329,10 @@ second group, but split presentation is explicit user layout rather than the
 scratchpad default.
 
 The tab supplies the title and note icon. The pane otherwise contains the native
-word-wrapped Markdown source editor and a quiet save-state footer, with no
-repeated title, context header, preview toggle, byte-usage display, or clean
-remote-update notification. Native selection, undo, redo, find, scrolling, and
+word-wrapped Markdown source editor with no repeated title, context header,
+preview toggle, byte-usage display, or clean remote-update notification.
+On Mac and iPhone, routine autosaves are silent. Only failed saves and
+conflicts need attention. Native selection, undo, redo, find, scrolling, and
 accessibility remain available. The conflict warning and unified review use the
 same actions and shared-to-draft orientation as the TUI, with native controls
 and text selection.
