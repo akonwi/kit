@@ -843,7 +843,7 @@
   },
   "SectionChooser": {
    "name": "SectionChooser",
-   "props": {"title": "Regression test", "position": "2 / 3", "mode": "full"},
+   "props": {"title": "Regression test", "position": "2 / 3", "mode": "full", "placement": "floating"},
    "children": [
     {
      "name": "Title",
@@ -872,7 +872,7 @@
     },
     {"name": "List", "icon": "list", "style": {"size": 18, "color": "$color-text"}}
    ],
-   "style": {"layout": "row", "align": "center", "gap": 8, "padding": [3, 6, 3, 12], "radius": 24, "glass": {}},
+   "style": {"layout": "row", "align": "center", "gap": 8, "padding": [3, 6, 3, 12]},
    "variants": [
     {"when": {"mode": "full"}, "parts": {"List": {"hidden": true}}},
     {
@@ -885,7 +885,10 @@
       "Previous": {"hidden": true},
       "Next": {"hidden": true}
      }
-    }
+    },
+    {"when": {"placement": "floating"}, "style": {"radius": 24, "glass": {}}},
+    {"when": {"placement": "header"}, "style": {"height": 44, "padding": 0}},
+    {"when": {"placement": "header", "mode": "compact"}, "style": {"width": 44}}
    ]
   }
  },

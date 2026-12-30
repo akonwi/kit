@@ -9323,7 +9323,7 @@
                  "id": "n25p",
                  "name": "Offline drafts",
                  "component": "SectionChooser",
-                 "props": {"title": "Offline drafts", "position": "4 / 6", "mode": "full"}
+                 "props": {"title": "Offline drafts", "position": "4 / 6", "mode": "full", "placement": "header"}
                 }
                ],
                "style": {"layout": "column", "align": "end", "gap": 6, "margin": [0, 10, 0, 0]}
@@ -9478,7 +9478,7 @@
                  "id": "n26a",
                  "name": "Offline drafts",
                  "component": "SectionChooser",
-                 "props": {"title": "Offline drafts", "position": "4 / 6", "mode": "full"}
+                 "props": {"title": "Offline drafts", "position": "4 / 6", "mode": "full", "placement": "header"}
                 }
                ]
               }
@@ -9642,7 +9642,7 @@
                    "id": "n26p",
                    "name": "Offline drafts",
                    "component": "SectionChooser",
-                   "props": {"title": "Offline drafts", "position": "4 / 6", "mode": "compact"}
+                   "props": {"title": "Offline drafts", "position": "4 / 6", "mode": "compact", "placement": "header"}
                   }
                  ],
                  "style": {"layout": "column", "align": "end", "gap": 6, "margin": [0, 10, 0, 0]}
