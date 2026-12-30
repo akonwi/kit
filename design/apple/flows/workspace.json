@@ -1,6 +1,6 @@
 {
  "vellum": 2,
- "uses": ["../mica-forward.json", "review.json"],
+ "uses": ["../mica-forward.json", "review.json", "notes.json"],
  "tokens": {},
  "themes": {},
  "components": {},
@@ -8274,7 +8274,7 @@
          "id": "n235",
          "component": "Phone",
          "name": "Phone",
-         "props": {"subtitle": "− Shared copy   + Your draft", "title": "Review changes"},
+         "props": {"subtitle": "", "title": "Review changes", "subtitled": "no"},
          "children": [
           {
            "id": "n25j",
@@ -8318,26 +8318,24 @@
             },
             {
              "id": "no3",
-             "name": "DiffLine",
-             "component": "DiffLine",
-             "props": {"n": "−", "code": "- [ ] Clamp each channel before converting", "kind": "removed"},
-             "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-             "parts": {
-              "Gutter": {"width": 14},
-              "N": {"size": 14, "line_height": 22},
-              "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
+             "name": "NotesChange",
+             "component": "NotesChange",
+             "props": {
+              "n": "−",
+              "code": "- [ ] Clamp each channel before converting",
+              "kind": "removed",
+              "version": "Latest"
              }
             },
             {
              "id": "no4",
-             "name": "DiffLine",
-             "component": "DiffLine",
-             "props": {"n": "+", "code": "- [x] Clamp each channel before converting", "kind": "added"},
-             "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-             "parts": {
-              "Gutter": {"width": 14},
-              "N": {"size": 14, "line_height": 22},
-              "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
+             "name": "NotesChange",
+             "component": "NotesChange",
+             "props": {
+              "n": "+",
+              "code": "- [x] Clamp each channel before converting",
+              "kind": "added",
+              "version": "Your draft"
              }
             },
             {
@@ -8354,26 +8352,19 @@
             },
             {
              "id": "no6",
-             "name": "DiffLine",
-             "component": "DiffLine",
-             "props": {"n": "−", "code": "- [ ] Test on both displays", "kind": "removed"},
-             "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-             "parts": {
-              "Gutter": {"width": 14},
-              "N": {"size": 14, "line_height": 22},
-              "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
-             }
+             "name": "NotesChange",
+             "component": "NotesChange",
+             "props": {"n": "−", "code": "- [ ] Test on both displays", "kind": "removed", "version": "Latest"}
             },
             {
              "id": "no7",
-             "name": "DiffLine",
-             "component": "DiffLine",
-             "props": {"n": "+", "code": "- [ ] Check contrast in the dark theme", "kind": "added"},
-             "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-             "parts": {
-              "Gutter": {"width": 14},
-              "N": {"size": 14, "line_height": 22},
-              "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
+             "name": "NotesChange",
+             "component": "NotesChange",
+             "props": {
+              "n": "+",
+              "code": "- [ ] Check contrast in the dark theme",
+              "kind": "added",
+              "version": "Your draft"
              }
             },
             {

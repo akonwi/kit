@@ -81,11 +81,16 @@ On iPhone the title becomes **Review changes**. Keep focus, the keyboard,
 marked text, selection, undo history and scroll anchor. Don't switch tabs
 or change the repository Diff target.
 
-Show one scrolling comparison. On Mac, omit the separate legend. On iPhone,
-the navigation subtitle reads **− Shared copy   + Your draft**.
-Use Review's `DiffLine` with a sign instead of a line number.
-Wrap under the text, with one sign on the first row. Preserve blank lines
-and source order.
+Show one scrolling comparison without a separate legend or subtitle.
+Use Review's `DiffLine` with a sign instead of a line number. Preserve
+blank lines and source order.
+
+- Use `NotesChange` on the first line of each run of minus lines (**Latest**)
+  or plus lines (**Your draft**). Start a new run when the sign changes or
+  unchanged text intervenes. Leave unchanged lines unlabelled.
+- Align the label to the trailing edge of the first row. Reserve its width
+  and wrap long text under the text, not the sign. Don't repeat labels or
+  signs on wrapped rows. Keep both out of selection, copying and saved text.
 
 - Edit unchanged and added lines directly. Recompute the diff as the draft
   changes, anchoring the caret to the draft rather than a displayed row.
@@ -102,7 +107,8 @@ for Return, which still inserts a newline:
 
 - **Accept Latest** discards the local draft and adopts the latest confirmed
   copy. It does not write to the server.
-- **Overwrite** replaces the shared copy with the entire draft. Submit
+- **Overwrite** keeps unchanged lines and **Your draft** lines, omitting
+  **Latest** lines. Replace the shared copy with that entire draft. Submit
   against exactly the revision displayed when chosen. Disable both
   actions during the write. On success clear the comparison and keep
   later typing as unsaved edits against the new revision.

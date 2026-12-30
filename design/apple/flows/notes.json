@@ -156,6 +156,51 @@
     }
    ],
    "style": {"layout": "column", "align": "stretch", "padding": [16, 20, 6, 20]}
+  },
+  "NotesChange": {
+   "name": "NotesChange",
+   "props": {"n": "−", "kind": "removed", "code": "", "version": "Latest"},
+   "choices": {"kind": ["added", "removed"]},
+   "children": [
+    {
+     "name": "DiffLine",
+     "component": "DiffLine",
+     "props": {"n": "{n}", "kind": "{kind}", "code": "{code}"},
+     "style": {
+      "height": "content",
+      "padding": [2, 10, 2, 16],
+      "align": "start",
+      "gap": 6,
+      "width": 0,
+      "grow": 1,
+      "basis": 0
+     },
+     "parts": {
+      "Gutter": {"width": 14},
+      "N": {"size": 14, "line_height": 22},
+      "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
+     }
+    },
+    {
+     "name": "Version",
+     "text": "Latest",
+     "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "line_height": 22, "margin": [2, 16, 0, 0]},
+     "slot": "version"
+    }
+   ],
+   "style": {"layout": "row", "align": "start", "width": "full"},
+   "variants": [
+    {
+     "when": {"kind": "removed"},
+     "style": {"fill": "$color-danger-surface"},
+     "parts": {"Version": {"color": "$color-danger-text"}}
+    },
+    {
+     "when": {"kind": "added"},
+     "style": {"fill": "$color-success-surface"},
+     "parts": {"Version": {"color": "$color-success-text"}}
+    }
+   ]
   }
  },
  "boards": [
@@ -1217,8 +1262,8 @@
       },
       {
        "id": "n132",
-       "name": "Edit your draft in the comparison. ",
-       "text": "Edit your draft in the comparison. Minus marks read-only lines from the shared copy. Plus marks lines only in your draft.",
+       "name": "Latest and Your draft",
+       "text": "Overwrite keeps your draft and all unchanged lines. Lines labelled Latest are read-only and will be removed.",
        "style": {
         "size": 15,
         "color": "$color-text-muted",
@@ -1354,27 +1399,15 @@
               },
               {
                "id": "n176",
-               "name": "DiffLine",
-               "component": "DiffLine",
-               "props": {"n": "−", "code": "- [x] Test both themes", "kind": "removed"},
-               "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-               "parts": {
-                "Gutter": {"width": 14},
-                "N": {"size": 14, "line_height": 22},
-                "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
-               }
+               "name": "NotesChange",
+               "component": "NotesChange",
+               "props": {"n": "−", "code": "- [x] Test both themes", "kind": "removed", "version": "Latest"}
               },
               {
                "id": "n17c",
-               "name": "DiffLine",
-               "component": "DiffLine",
-               "props": {"n": "+", "code": "- [ ] Compare on iPhone", "kind": "added"},
-               "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-               "parts": {
-                "Gutter": {"width": 14},
-                "N": {"size": 14, "line_height": 22},
-                "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
-               }
+               "name": "NotesChange",
+               "component": "NotesChange",
+               "props": {"n": "+", "code": "- [ ] Compare on iPhone", "kind": "added", "version": "Your draft"}
               },
               {
                "id": "n17d",
@@ -1607,7 +1640,7 @@
            "id": "n187",
            "name": "Review changes",
            "component": "Phone",
-           "props": {"title": "Review changes", "subtitle": "− Shared copy   + Your draft"},
+           "props": {"title": "Review changes", "subtitle": "", "subtitled": "no"},
            "children": [
             {
              "id": "n188",
@@ -1663,27 +1696,15 @@
               },
               {
                "id": "n18d",
-               "name": "DiffLine",
-               "component": "DiffLine",
-               "props": {"n": "−", "code": "- [x] Test both themes", "kind": "removed"},
-               "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-               "parts": {
-                "Gutter": {"width": 14},
-                "N": {"size": 14, "line_height": 22},
-                "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
-               }
+               "name": "NotesChange",
+               "component": "NotesChange",
+               "props": {"n": "−", "code": "- [x] Test both themes", "kind": "removed", "version": "Latest"}
               },
               {
                "id": "n18e",
-               "name": "DiffLine",
-               "component": "DiffLine",
-               "props": {"n": "+", "code": "- [ ] Compare on iPhone", "kind": "added"},
-               "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-               "parts": {
-                "Gutter": {"width": 14},
-                "N": {"size": 14, "line_height": 22},
-                "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
-               }
+               "name": "NotesChange",
+               "component": "NotesChange",
+               "props": {"n": "+", "code": "- [ ] Compare on iPhone", "kind": "added", "version": "Your draft"}
               },
               {
                "id": "n18f",
@@ -2310,15 +2331,9 @@
               },
               {
                "id": "n1ab",
-               "name": "DiffLine",
-               "component": "DiffLine",
-               "props": {"n": "−", "code": "- [x] Test both themes", "kind": "removed"},
-               "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-               "parts": {
-                "Gutter": {"width": 14},
-                "N": {"size": 14, "line_height": 22},
-                "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
-               }
+               "name": "NotesChange",
+               "component": "NotesChange",
+               "props": {"n": "−", "code": "- [x] Test both themes", "kind": "removed", "version": "Latest"}
               },
               {
                "id": "n1ac",
@@ -2334,15 +2349,9 @@
               },
               {
                "id": "n1ad",
-               "name": "DiffLine",
-               "component": "DiffLine",
-               "props": {"n": "+", "code": "- [ ] Compare on iPhone", "kind": "added"},
-               "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-               "parts": {
-                "Gutter": {"width": 14},
-                "N": {"size": 14, "line_height": 22},
-                "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
-               }
+               "name": "NotesChange",
+               "component": "NotesChange",
+               "props": {"n": "+", "code": "- [ ] Compare on iPhone", "kind": "added", "version": "Your draft"}
               },
               {
                "id": "n1ae",
@@ -2518,7 +2527,7 @@
            "id": "n1az",
            "name": "Review changes",
            "component": "Phone",
-           "props": {"title": "Review changes", "subtitle": "− Shared copy   + Your draft"},
+           "props": {"title": "Review changes", "subtitle": "", "subtitled": "no"},
            "children": [
             {
              "id": "n1b0",
@@ -2582,15 +2591,9 @@
               },
               {
                "id": "n1b6",
-               "name": "DiffLine",
-               "component": "DiffLine",
-               "props": {"n": "−", "code": "- [x] Test both themes", "kind": "removed"},
-               "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-               "parts": {
-                "Gutter": {"width": 14},
-                "N": {"size": 14, "line_height": 22},
-                "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
-               }
+               "name": "NotesChange",
+               "component": "NotesChange",
+               "props": {"n": "−", "code": "- [x] Test both themes", "kind": "removed", "version": "Latest"}
               },
               {
                "id": "n1b7",
@@ -2606,15 +2609,9 @@
               },
               {
                "id": "n1b8",
-               "name": "DiffLine",
-               "component": "DiffLine",
-               "props": {"n": "+", "code": "- [ ] Compare on iPhone", "kind": "added"},
-               "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-               "parts": {
-                "Gutter": {"width": 14},
-                "N": {"size": 14, "line_height": 22},
-                "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
-               }
+               "name": "NotesChange",
+               "component": "NotesChange",
+               "props": {"n": "+", "code": "- [ ] Compare on iPhone", "kind": "added", "version": "Your draft"}
               },
               {
                "id": "n1b9",
@@ -3943,27 +3940,15 @@
               },
               {
                "id": "nnp",
-               "name": "DiffLine",
-               "component": "DiffLine",
-               "props": {"n": "−", "code": "- [x] Test both themes", "kind": "removed"},
-               "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-               "parts": {
-                "Gutter": {"width": 14},
-                "N": {"size": 14, "line_height": 22},
-                "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
-               }
+               "name": "NotesChange",
+               "component": "NotesChange",
+               "props": {"n": "−", "code": "- [x] Test both themes", "kind": "removed", "version": "Latest"}
               },
               {
                "id": "nnq",
-               "name": "DiffLine",
-               "component": "DiffLine",
-               "props": {"n": "+", "code": "- [ ] Compare on iPhone", "kind": "added"},
-               "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-               "parts": {
-                "Gutter": {"width": 14},
-                "N": {"size": 14, "line_height": 22},
-                "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
-               }
+               "name": "NotesChange",
+               "component": "NotesChange",
+               "props": {"n": "+", "code": "- [ ] Compare on iPhone", "kind": "added", "version": "Your draft"}
               }
              ],
              "style": {"layout": "column", "align": "stretch", "padding": [10, 0]}
@@ -4517,27 +4502,15 @@
                 },
                 {
                  "id": "nax",
-                 "name": "DiffLine",
-                 "component": "DiffLine",
-                 "props": {"n": "−", "code": "- [x] Test both themes", "kind": "removed"},
-                 "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-                 "parts": {
-                  "Gutter": {"width": 14},
-                  "N": {"size": 14, "line_height": 22},
-                  "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
-                 }
+                 "name": "NotesChange",
+                 "component": "NotesChange",
+                 "props": {"n": "−", "code": "- [x] Test both themes", "kind": "removed", "version": "Latest"}
                 },
                 {
                  "id": "nay",
-                 "name": "DiffLine",
-                 "component": "DiffLine",
-                 "props": {"n": "+", "code": "- [ ] Compare on iPhone", "kind": "added"},
-                 "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
-                 "parts": {
-                  "Gutter": {"width": 14},
-                  "N": {"size": 14, "line_height": 22},
-                  "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
-                 }
+                 "name": "NotesChange",
+                 "component": "NotesChange",
+                 "props": {"n": "+", "code": "- [ ] Compare on iPhone", "kind": "added", "version": "Your draft"}
                 },
                 {
                  "id": "naz",
