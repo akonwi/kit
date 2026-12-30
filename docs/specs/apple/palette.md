@@ -112,6 +112,8 @@ Return or a click commits the highlighted or clicked row and closes the list.
   under **Session**, **Prompts** and **Plugins**, skipping empty sections.
   Typing produces one ranked list. Return chooses the first enabled command;
   if none can run it does nothing. Record a choice, not a search or dismissal.
+- Under **Session**, `debug` opens [session details](details.md) and
+  `mcp` opens the [MCP server list](details.md#mcp-servers-mac-0304-iphone-05).
 - A built-in performs its action or opens its destination. A plugin without
   arguments runs immediately. A prompt or plugin that takes arguments waits
   for Send. Restore the draft words for editing and show the command chip,

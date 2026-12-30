@@ -678,32 +678,134 @@
         {
          "children": [
           {
+           "name": "Tokens",
            "children": [
-            {"name": "L", "style": {"color": "$color-text-muted", "size": 13}, "text": "Input"},
-            {"name": "V", "style": {"color": "$color-text", "font": "$font-mono", "size": 15}, "text": "1.24M"}
+            {
+             "name": "Input",
+             "children": [
+              {
+               "name": "InputLabel",
+               "text": "Input",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+              },
+              {
+               "name": "InputValue",
+               "text": "1.24M",
+               "style": {"size": 15, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 2, "width": 0, "grow": 1}
+            },
+            {
+             "name": "Output",
+             "children": [
+              {
+               "name": "OutputLabel",
+               "text": "Output",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+              },
+              {
+               "name": "OutputValue",
+               "text": "48.2k",
+               "style": {"size": 15, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 2, "width": 0, "grow": 1}
+            },
+            {
+             "name": "Reasoning",
+             "children": [
+              {
+               "name": "ReasoningLabel",
+               "text": "Reasoning",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+              },
+              {
+               "name": "ReasoningValue",
+               "text": "12.8k",
+               "style": {"size": 15, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 2, "width": 0, "grow": 1}
+            }
            ],
-           "name": "Input",
-           "style": {"gap": 2, "grow": 1, "layout": "column"}
+           "style": {"layout": "row", "align": "center", "gap": 10}
           },
           {
+           "name": "Cache",
            "children": [
-            {"name": "L25", "style": {"color": "$color-text-muted", "size": 13}, "text": "Output"},
-            {"name": "V26", "style": {"color": "$color-text", "font": "$font-mono", "size": 15}, "text": "48.2k"}
+            {
+             "name": "Cache read",
+             "children": [
+              {
+               "name": "Cache readLabel",
+               "text": "Cache read",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+              },
+              {
+               "name": "Cache readValue",
+               "text": "860k",
+               "style": {"size": 15, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 2, "width": 0, "grow": 1}
+            },
+            {
+             "name": "Cache write",
+             "children": [
+              {
+               "name": "Cache writeLabel",
+               "text": "Cache write",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+              },
+              {
+               "name": "Cache writeValue",
+               "text": "42k",
+               "style": {"size": 15, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 2, "width": 0, "grow": 1}
+            },
+            {
+             "name": "Cost",
+             "children": [
+              {"name": "CostLabel", "text": "Cost", "style": {"size": 13, "color": "$color-text-muted", "weight": 400}},
+              {
+               "name": "CostValue",
+               "text": "$3.12",
+               "style": {"size": 15, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 2, "width": 0, "grow": 1}
+            }
            ],
-           "name": "Output",
-           "style": {"gap": 2, "grow": 1, "layout": "column"}
+           "style": {"layout": "row", "align": "center", "gap": 10}
           },
           {
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "name": "Total",
            "children": [
-            {"name": "L28", "style": {"color": "$color-text-muted", "size": 13}, "text": "Cost"},
-            {"name": "V29", "style": {"color": "$color-text", "font": "$font-mono", "size": 15}, "text": "$3.12"}
+            {
+             "name": "Total tokens",
+             "text": "Total tokens",
+             "style": {"size": 15, "color": "$color-text", "weight": 500}
+            },
+            {"name": "Space", "children": [], "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}},
+            {
+             "name": "2.19M",
+             "text": "2.19M",
+             "style": {"size": 15, "color": "$color-text", "weight": 500, "font": "$font-mono"}
+            }
            ],
-           "name": "Cost",
-           "style": {"gap": 2, "grow": 1, "layout": "column"}
+           "style": {"layout": "row", "align": "center"}
           }
          ],
          "name": "usageData",
-         "style": {"gap": 12, "layout": "row", "padding": [12, 16]}
+         "style": {"layout": "column", "align": "stretch", "padding": [12, 16], "gap": 12}
         },
         {
          "name": "usageMissing",

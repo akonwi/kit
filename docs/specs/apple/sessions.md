@@ -222,7 +222,8 @@ A session has one status at a time, and both apps mark it the same way:
 - Delete is off while the stream is down.
 - A session deleted elsewhere closes, back to the screen before it.
 - **Details** is a half sheet: the title, server and folder, Context ("41%
-  used", "82k / 200k" and a bar), and Usage (Input, Output, Cost).
+  used", "82k / 200k" and a bar), and the [full usage breakdown](details.md#context-and-usage),
+  including cache reads and writes.
 
 ## Changes from the shipped apps
 

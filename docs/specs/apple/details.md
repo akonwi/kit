@@ -1,6 +1,6 @@
 # Session details and MCP status
 
-Use `debug` to check the session's context and usage. On Mac, `mcp` shows
+Use `debug` to check the session's context and usage, and `mcp` to see
 which tool servers the session can reach. Both are read-only destinations
 in the [command palette](palette.md). The boards are in Vellum at
 `Kit/apple/flows/details` ([export](../../../design/apple/flows/details.json)).
@@ -30,8 +30,9 @@ usage the server reports for that session, just as for any other session.
   count, capacity and a bar. Cap the fill and percentage at 100%. Read
   them as one value to VoiceOver. Otherwise show **Context size unknown**
   in place of the bar and numbers.
-- Show Input, Output and Cost. Mac also shows Cache read, Cache write,
-  Reasoning and Total tokens. Use the server's total, not a sum of the
+- Show Input, Output and Reasoning in the first row, then Cache read,
+  Cache write and Cost. Put Total tokens below a divider on both
+  platforms. Use the server's total, not a sum of the
   displayed categories. If usage is missing, show **Usage unavailable**
   without affecting context. A reported zero is a valid reading.
 - Use grouped integers on Mac and compact counts such as `82k` on iPhone.
@@ -39,11 +40,19 @@ usage the server reports for that session, just as for any other session.
   Stack figures and allow scrolling at larger text sizes. Never clip a
   figure or separate it from its label.
 
-## MCP servers (Mac 03–04)
+## MCP servers (Mac 03–04, iPhone 05)
 
-- `mcp` lists the active session's tool servers, separate from the
-  [Kit servers](servers.md) the app connects to. Show the configured count
-  under the title. Opening this page doesn't start a server or sign in.
+`mcp` lists the active session's tool servers, separate from the
+[Kit servers](servers.md) the app connects to. Opening the list doesn't
+start a server or sign in.
+
+- **Mac:** Open `mcp` inside the palette.
+- **iPhone:** Choose `mcp` under **+ → Commands → Session**. Open a large
+  sheet with a scrolling list and a fixed header. Stack the status below
+  the name when space is tight. Tap × or swipe down to return to the
+  conversation without losing the draft or reading position.
+- Show the configured count under **MCP servers** for a live, nonempty
+  list. For an empty list, show the session title there instead.
 - Pair each name with its reported status in words. Use a small activity
   indicator for **Connecting** and **Authorizing**. Preserve unfamiliar
   states rather than calling them errors. Don't rely on color alone.

@@ -3,7 +3,230 @@
  "uses": ["composer.json", "sessions.json"],
  "tokens": {},
  "themes": {},
- "components": {},
+ "components": {
+  "PhoneMCP": {
+   "name": "PhoneMCP",
+   "props": {"summary": "3 configured"},
+   "children": [
+    {
+     "component": "Phone",
+     "children": [
+      {
+       "children": [
+        {
+         "component": "Participant",
+         "name": "Agent",
+         "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+        },
+        {"component": "Participant", "name": "reviewer", "props": {"label": "reviewer", "status": "running"}},
+        {"component": "Participant", "name": "explorer", "props": {"label": "explorer", "status": "done"}}
+       ],
+       "fills": "sub",
+       "name": "Participants",
+       "style": {"gap": 2, "layout": "row"}
+      },
+      {
+       "children": [
+        {
+         "name": "T",
+         "style": {"color": "$color-text", "line_height": 22, "size": 16, "width": "full", "wrap": true},
+         "text": "Add a concise doc comment to oklch(_:_:_:), then show me the diff."
+        }
+       ],
+       "name": "User turn",
+       "style": {"continuous": true, "fill": "$kit-user-turn", "layout": "row", "padding": [11, 14], "radius": 18}
+      },
+      {
+       "children": [
+        {
+         "component": "ToolRow",
+         "name": "R1",
+         "props": {"arg": "static func oklch", "glyph": "magnifying-glass", "meta": "", "verb": "Search"},
+         "style": {"height": 36}
+        },
+        {
+         "component": "ToolRow",
+         "name": "R2",
+         "props": {"arg": "…/MicaTheme.swift", "glyph": "pencil-simple", "meta": "+1", "verb": "Edit"},
+         "style": {"height": 36}
+        },
+        {
+         "component": "ToolRow",
+         "name": "R3",
+         "props": {"arg": "git diff", "edge": "last", "glyph": "terminal-window", "meta": "", "verb": "Run"},
+         "style": {"height": 36}
+        }
+       ],
+       "component": "ToolCard",
+       "name": "Tools",
+       "props": {"label": "3 tool calls"}
+      },
+      {
+       "name": "Prose",
+       "runs": [
+        {"text": "Added the comment at "},
+        {"style": {"color": "$color-accent", "font": "$font-mono", "size": 14}, "text": "MicaTheme.swift:29"},
+        {"text": ". Both changed files are in Diff."}
+       ],
+       "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+       "text": "Added the comment at MicaTheme.swift:29. Both changed files are in Diff."
+      },
+      {"component": "PhoneComposer", "fills": "bottom", "name": "Composer"},
+      {
+       "children": [
+        {
+         "children": [
+          {
+           "children": [
+            {"icon": "chat-circle", "name": "I", "style": {"color": "$color-accent", "size": 24}}
+           ],
+           "fills": "icon",
+           "name": "Ic",
+           "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+          }
+         ],
+         "component": "IOSTab",
+         "name": "Chat",
+         "props": {"current": "yes", "label": "Chat"}
+        },
+        {
+         "children": [
+          {
+           "children": [
+            {"icon": "git-diff", "name": "I19", "style": {"color": "$color-text", "size": 24}}
+           ],
+           "fills": "icon",
+           "name": "Ic18",
+           "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+          }
+         ],
+         "component": "IOSTab",
+         "name": "Diff",
+         "props": {"label": "Diff"}
+        },
+        {
+         "children": [
+          {
+           "children": [
+            {"icon": "files", "name": "I22", "style": {"color": "$color-text", "size": 24}}
+           ],
+           "fills": "icon",
+           "name": "Ic21",
+           "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+          }
+         ],
+         "component": "IOSTab",
+         "name": "Files",
+         "props": {"label": "Files"}
+        },
+        {
+         "children": [
+          {
+           "children": [
+            {"icon": "note", "name": "I25", "style": {"color": "$color-text", "size": 24}}
+           ],
+           "fills": "icon",
+           "name": "Ic24",
+           "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+          }
+         ],
+         "component": "IOSTab",
+         "name": "Notes",
+         "props": {"label": "Notes"}
+        },
+        {
+         "children": [
+          {
+           "children": [
+            {"icon": "terminal-window", "name": "I28", "style": {"color": "$color-text", "size": 24}}
+           ],
+           "fills": "icon",
+           "name": "Ic27",
+           "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+          }
+         ],
+         "component": "IOSTab",
+         "name": "Shell",
+         "props": {"label": "Shell"}
+        }
+       ],
+       "component": "IOSTabBar",
+       "fills": "bottom",
+       "name": "Tab bar",
+       "style": {"width": "full"}
+      },
+      {
+       "children": [
+        {"name": "Dim", "style": {"fill": "#00000033", "pin": {"bottom": 0, "left": 0, "right": 0, "top": 0}}},
+        {
+         "name": "Sheet",
+         "style": {
+          "align": "stretch",
+          "continuous": true,
+          "fill": "$ios-grouped",
+          "gap": 18,
+          "layout": "column",
+          "padding": [24, 16, 0, 16],
+          "radius": 38,
+          "shadow": {"blur": 20, "color": "#0000001f", "x": 0, "y": -2},
+          "pin": {"left": 0, "right": 0, "top": 108, "bottom": 0}
+         },
+         "children": [
+          {
+           "children": [
+            {
+             "children": [
+              {"name": "Title", "style": {"color": "$color-text", "size": 20, "weight": 700}, "text": "MCP servers"},
+              {
+               "name": "Where",
+               "style": {"color": "$color-text-muted", "font": "$font-body", "size": 14},
+               "text": "3 configured",
+               "slot": "summary"
+              }
+             ],
+             "name": "Text",
+             "style": {"gap": 2, "grow": 1, "layout": "column", "padding": [0, 0, 0, 4]}
+            },
+            {
+             "children": [
+              {"icon": "xmark", "name": "X", "style": {"color": "$color-text-muted", "size": 13}}
+             ],
+             "name": "Close",
+             "style": {
+              "align": "center",
+              "border": {"color": "$color-border", "width": 0.5},
+              "fill": "$ios-cell",
+              "height": 32,
+              "justify": "center",
+              "layout": "row",
+              "radius": "$radius-full",
+              "width": 32
+             }
+            }
+           ],
+           "name": "Top",
+           "style": {"align": "center", "gap": 10, "layout": "row"}
+          },
+          {
+           "name": "Servers",
+           "slot": "children",
+           "children": [],
+           "style": {"layout": "column", "gap": 16, "align": "stretch"}
+          }
+         ]
+        }
+       ],
+       "fills": "overlay",
+       "name": "Over",
+       "style": {"align": "stretch", "height": 874, "layout": "column"}
+      }
+     ],
+     "name": "Device"
+    }
+   ],
+   "style": {"layout": "column"}
+  }
+ },
  "boards": [
   {
    "id": "nts",
@@ -1775,8 +1998,8 @@
           },
           {
            "id": "n1do",
-           "name": "Input and output are cumulative.",
-           "text": "Input and output are cumulative. Keep the cost readable even below one cent.",
+           "name": "Usage breakdown",
+           "text": "Include cache reads, cache writes and reasoning. Use the total reported by the server.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
@@ -2894,6 +3117,907 @@
     }
    ],
    "at": [5340, 0],
+   "theme": "light"
+  },
+  {
+   "id": "n11j",
+   "name": "05 · iPhone MCP servers",
+   "style": {
+    "layout": "column",
+    "width": 2100,
+    "gap": 30,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n11k",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n11m",
+       "name": "SESSION DETAILS   /   05    ·   ",
+       "text": "SESSION DETAILS   /   05    ·    IPHONE MCP SERVERS",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "n11n",
+       "name": "Check tool servers from the conv",
+       "text": "Check tool servers from the conversation",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n1mn",
+       "name": "Choose mcp in + → Commands to op",
+       "text": "Choose mcp in + → Commands to open a read-only sheet for the current session.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 2020}
+    },
+    {
+     "id": "n1mo",
+     "name": "States",
+     "children": [
+      {
+       "id": "n1mp",
+       "name": "Live  /  connecting and authorizing",
+       "children": [
+        {
+         "id": "n1mq",
+         "name": "Live  /  connecting and authoriz",
+         "text": "Live  /  connecting and authorizing",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1mr",
+         "name": "PhoneMCP",
+         "component": "PhoneMCP",
+         "props": {"summary": "3 configured"},
+         "children": [
+          {
+           "id": "n1ms",
+           "name": "issues",
+           "children": [
+            {
+             "id": "n1mt",
+             "name": "Server",
+             "children": [
+              {
+               "id": "n1mu",
+               "name": "issues",
+               "text": "issues",
+               "style": {"size": 17, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n1mv",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n1mw",
+               "name": "Connected",
+               "text": "Connected",
+               "style": {"size": 15, "color": "$color-success-text", "weight": 500}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 6}
+            },
+            {
+             "id": "n1mx",
+             "name": "Search issues and pull requests.",
+             "text": "Search issues and pull requests.",
+             "style": {
+              "size": 15,
+              "color": "$color-text-muted",
+              "weight": 400,
+              "width": "full",
+              "wrap": true,
+              "line_height": 20
+             }
+            },
+            {
+             "id": "n1my",
+             "name": "HTTP  ·  12 tools  ·  OAuth save",
+             "text": "HTTP  ·  12 tools  ·  OAuth saved",
+             "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
+            },
+            {
+             "id": "n1mz",
+             "name": "Source",
+             "children": [
+              {
+               "id": "n1n0",
+               "name": "User config",
+               "text": "User config",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+              },
+              {
+               "id": "n1n1",
+               "name": "~/.kit/mcp.json",
+               "text": "~/.kit/mcp.json",
+               "style": {"size": 13, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 9}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "gap": 8,
+            "padding": [16, 16],
+            "fill": "$ios-cell",
+            "continuous": true,
+            "radius": 12
+           }
+          },
+          {
+           "id": "n1n2",
+           "name": "design",
+           "children": [
+            {
+             "id": "n1n3",
+             "name": "Server",
+             "children": [
+              {
+               "id": "n1n4",
+               "name": "design",
+               "text": "design",
+               "style": {"size": 17, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n1n5",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {"id": "n1n6", "name": "IOSSpinner", "component": "IOSSpinner", "props": {}},
+              {
+               "id": "n1n7",
+               "name": "Connecting",
+               "text": "Connecting",
+               "style": {"size": 15, "color": "$color-text-muted", "weight": 500}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 6}
+            },
+            {
+             "id": "n1n8",
+             "name": "STDIO  ·  0 tools",
+             "text": "STDIO  ·  0 tools",
+             "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
+            },
+            {
+             "id": "n1n9",
+             "name": "Source",
+             "children": [
+              {
+               "id": "n1na",
+               "name": "Kit project",
+               "text": "Kit project",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+              },
+              {
+               "id": "n1nb",
+               "name": "~/kit/.agents/mcp.json",
+               "text": "~/kit/.agents/mcp.json",
+               "style": {"size": 13, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 9}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "gap": 8,
+            "padding": [16, 16],
+            "fill": "$ios-cell",
+            "continuous": true,
+            "radius": 12
+           }
+          },
+          {
+           "id": "n1nc",
+           "name": "docs",
+           "children": [
+            {
+             "id": "n1nd",
+             "name": "Server",
+             "children": [
+              {
+               "id": "n1ne",
+               "name": "docs",
+               "text": "docs",
+               "style": {"size": 17, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n1nf",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {"id": "n1ng", "name": "IOSSpinner", "component": "IOSSpinner", "props": {}},
+              {
+               "id": "n1nh",
+               "name": "Authorizing",
+               "text": "Authorizing",
+               "style": {"size": 15, "color": "$color-warn-text", "weight": 500}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 6}
+            },
+            {
+             "id": "n1ni",
+             "name": "HTTP  ·  0 tools",
+             "text": "HTTP  ·  0 tools",
+             "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
+            },
+            {
+             "id": "n1nj",
+             "name": "Source",
+             "children": [
+              {
+               "id": "n1nk",
+               "name": "Project",
+               "text": "Project",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+              },
+              {
+               "id": "n1nl",
+               "name": "~/kit/.mcp.json",
+               "text": "~/kit/.mcp.json",
+               "style": {"size": 13, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 9}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "gap": 8,
+            "padding": [16, 16],
+            "fill": "$ios-cell",
+            "continuous": true,
+            "radius": 12
+           }
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 12}
+      },
+      {
+       "id": "n1nm",
+       "name": "Error  /  configuration warning",
+       "children": [
+        {
+         "id": "n1nn",
+         "name": "Error  /  configuration warning",
+         "text": "Error  /  configuration warning",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1no",
+         "name": "PhoneMCP",
+         "component": "PhoneMCP",
+         "props": {"summary": "2 configured"},
+         "children": [
+          {
+           "id": "n1np",
+           "name": "design",
+           "children": [
+            {
+             "id": "n1nq",
+             "name": "Server",
+             "children": [
+              {
+               "id": "n1nr",
+               "name": "design",
+               "text": "design",
+               "style": {"size": 17, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n1ns",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n1nt",
+               "name": "Error",
+               "text": "Error",
+               "style": {"size": 15, "color": "$color-danger-text", "weight": 500}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 6}
+            },
+            {
+             "id": "n1nu",
+             "name": "Inspect designs in the current p",
+             "text": "Inspect designs in the current project.",
+             "style": {
+              "size": 15,
+              "color": "$color-text-muted",
+              "weight": 400,
+              "width": "full",
+              "wrap": true,
+              "line_height": 20
+             }
+            },
+            {
+             "id": "n1nv",
+             "name": "STDIO  ·  0 tools",
+             "text": "STDIO  ·  0 tools",
+             "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
+            },
+            {
+             "id": "n1nw",
+             "name": "Source",
+             "children": [
+              {
+               "id": "n1nx",
+               "name": "Kit project",
+               "text": "Kit project",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+              },
+              {
+               "id": "n1ny",
+               "name": "~/kit/.agents/mcp.json",
+               "text": "~/kit/.agents/mcp.json",
+               "style": {"size": 13, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 9}
+            },
+            {
+             "id": "n1nz",
+             "name": "Notice",
+             "children": [
+              {
+               "id": "n1o0",
+               "name": "warning-circle",
+               "icon": "warning-circle",
+               "style": {"size": 18, "color": "$color-danger-text", "margin": [2, 0, 0, 0]}
+              },
+              {
+               "id": "n1o1",
+               "name": "Couldn’t start the server. Execu",
+               "text": "Couldn’t start the server. Executable not found.",
+               "style": {
+                "size": 15,
+                "color": "$color-danger-text",
+                "weight": 400,
+                "wrap": true,
+                "grow": 1,
+                "shrink": 1,
+                "line_height": 20
+               }
+              }
+             ],
+             "style": {"layout": "row", "align": "start", "gap": 8}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "gap": 8,
+            "padding": [16, 16],
+            "fill": "$ios-cell",
+            "continuous": true,
+            "radius": 12
+           }
+          },
+          {
+           "id": "n1o2",
+           "name": "issues",
+           "children": [
+            {
+             "id": "n1o3",
+             "name": "Server",
+             "children": [
+              {
+               "id": "n1o4",
+               "name": "issues",
+               "text": "issues",
+               "style": {"size": 17, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n1o5",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n1o6",
+               "name": "Disabled",
+               "text": "Disabled",
+               "style": {"size": 15, "color": "$color-text-muted", "weight": 500}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 6}
+            },
+            {
+             "id": "n1o7",
+             "name": "HTTP  ·  0 tools",
+             "text": "HTTP  ·  0 tools",
+             "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
+            },
+            {
+             "id": "n1o8",
+             "name": "Source",
+             "children": [
+              {
+               "id": "n1o9",
+               "name": "User config",
+               "text": "User config",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+              },
+              {
+               "id": "n1oa",
+               "name": "~/.kit/mcp.json",
+               "text": "~/.kit/mcp.json",
+               "style": {"size": 13, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 9}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "gap": 8,
+            "padding": [16, 16],
+            "fill": "$ios-cell",
+            "continuous": true,
+            "radius": 12
+           }
+          },
+          {
+           "id": "n1ob",
+           "name": "Warnings",
+           "children": [
+            {
+             "id": "n1oc",
+             "name": "WARNINGS",
+             "text": "WARNINGS",
+             "style": {"size": 13, "color": "$color-text-muted", "weight": 500, "margin": [0, 0, 0, 4]}
+            },
+            {
+             "id": "n1od",
+             "name": "Warning",
+             "children": [
+              {
+               "id": "n1oe",
+               "name": "Notice",
+               "children": [
+                {
+                 "id": "n1of",
+                 "name": "warning-circle",
+                 "icon": "warning-circle",
+                 "style": {"size": 18, "color": "$color-warn-text", "margin": [2, 0, 0, 0]}
+                },
+                {
+                 "id": "n1og",
+                 "name": "Ignored a duplicate entry for is",
+                 "text": "Ignored a duplicate entry for issues in .mcp.json.",
+                 "style": {
+                  "size": 15,
+                  "color": "$color-warn-text",
+                  "weight": 400,
+                  "wrap": true,
+                  "grow": 1,
+                  "shrink": 1,
+                  "line_height": 20
+                 }
+                }
+               ],
+               "style": {"layout": "row", "align": "start", "gap": 8}
+              }
+             ],
+             "style": {
+              "layout": "column",
+              "align": "stretch",
+              "padding": 16,
+              "fill": "$ios-cell",
+              "radius": 12,
+              "continuous": true
+             }
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "gap": 6}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 12}
+      },
+      {
+       "id": "n1oh",
+       "name": "Connection lost  /  previous snapshot",
+       "children": [
+        {
+         "id": "n1oi",
+         "name": "Connection lost  /  previous sna",
+         "text": "Connection lost  /  previous snapshot",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1oj",
+         "name": "PhoneMCP",
+         "component": "PhoneMCP",
+         "props": {"summary": "Last known status · Reconnecting"},
+         "children": [
+          {
+           "id": "n1ok",
+           "name": "issues",
+           "children": [
+            {
+             "id": "n1ol",
+             "name": "Server",
+             "children": [
+              {
+               "id": "n1om",
+               "name": "issues",
+               "text": "issues",
+               "style": {"size": 17, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n1pk",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n1po",
+               "name": "Connected",
+               "text": "Connected",
+               "style": {"size": 15, "color": "$color-success-text", "weight": 500}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 6}
+            },
+            {
+             "id": "n1pp",
+             "name": "Search issues and pull requests.",
+             "text": "Search issues and pull requests.",
+             "style": {
+              "size": 15,
+              "color": "$color-text-muted",
+              "weight": 400,
+              "width": "full",
+              "wrap": true,
+              "line_height": 20
+             }
+            },
+            {
+             "id": "n1pq",
+             "name": "HTTP  ·  12 tools  ·  OAuth save",
+             "text": "HTTP  ·  12 tools  ·  OAuth saved",
+             "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
+            },
+            {
+             "id": "n1pr",
+             "name": "Source",
+             "children": [
+              {
+               "id": "n1ps",
+               "name": "User config",
+               "text": "User config",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+              },
+              {
+               "id": "n1pt",
+               "name": "~/.kit/mcp.json",
+               "text": "~/.kit/mcp.json",
+               "style": {"size": 13, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 9}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "gap": 8,
+            "padding": [16, 16],
+            "fill": "$ios-cell",
+            "continuous": true,
+            "radius": 12
+           }
+          },
+          {
+           "id": "n1qg",
+           "name": "design",
+           "children": [
+            {
+             "id": "n1qh",
+             "name": "Server",
+             "children": [
+              {
+               "id": "n1qi",
+               "name": "design",
+               "text": "design",
+               "style": {"size": 17, "color": "$color-text", "weight": 600}
+              },
+              {
+               "id": "n1qr",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              },
+              {
+               "id": "n1qv",
+               "name": "Disabled",
+               "text": "Disabled",
+               "style": {"size": 15, "color": "$color-text-muted", "weight": 500}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 6}
+            },
+            {
+             "id": "n1qw",
+             "name": "STDIO  ·  0 tools",
+             "text": "STDIO  ·  0 tools",
+             "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
+            },
+            {
+             "id": "n1qx",
+             "name": "Source",
+             "children": [
+              {
+               "id": "n1qy",
+               "name": "Kit project",
+               "text": "Kit project",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+              },
+              {
+               "id": "n1qz",
+               "name": "~/kit/.agents/mcp.json",
+               "text": "~/kit/.agents/mcp.json",
+               "style": {"size": 13, "color": "$color-text", "weight": 400, "font": "$font-mono"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 9}
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "gap": 8,
+            "padding": [16, 16],
+            "fill": "$ios-cell",
+            "continuous": true,
+            "radius": 12
+           }
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 12}
+      },
+      {
+       "id": "n1r0",
+       "name": "Confirmed  /  nothing configured",
+       "children": [
+        {
+         "id": "n1ry",
+         "name": "Confirmed  /  nothing configured",
+         "text": "Confirmed  /  nothing configured",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1s2",
+         "name": "PhoneMCP",
+         "component": "PhoneMCP",
+         "props": {"summary": "Document the OKLCH helper"},
+         "children": [
+          {
+           "id": "n1s3",
+           "name": "Empty",
+           "children": [
+            {
+             "id": "n1s4",
+             "name": "No MCP servers configured",
+             "text": "No MCP servers configured",
+             "style": {"size": 16, "color": "$color-text-muted", "weight": 400}
+            }
+           ],
+           "style": {"layout": "row", "align": "center", "height": 610, "justify": "center"}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 402, "gap": 12}
+      },
+      {
+       "id": "n1s5",
+       "name": "Behaviour",
+       "children": [
+        {
+         "id": "n1s6",
+         "name": "Interaction notes",
+         "text": "Interaction notes",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+        },
+        {
+         "id": "n1s7",
+         "name": "Sheet",
+         "children": [
+          {
+           "id": "n1sh",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1si",
+           "name": "Sheet",
+           "text": "Sheet",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1sj",
+           "name": "Keep the title and close button ",
+           "text": "Keep the title and close button in place as the list scrolls. Tap × or swipe down to return to the draft.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1sk",
+         "name": "Status",
+         "children": [
+          {
+           "id": "n1sl",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1sq",
+           "name": "Status",
+           "text": "Status",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1ss",
+           "name": "Show the status beside the name.",
+           "text": "Show the status beside the name. At larger text sizes, stack them and wrap the configuration path.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1st",
+         "name": "Errors",
+         "children": [
+          {
+           "id": "n1su",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1sv",
+           "name": "Errors",
+           "text": "Errors",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1sw",
+           "name": "Keep a server’s error in its own",
+           "text": "Keep a server’s error in its own row. Show configuration warnings after the list, even if it’s empty.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1sx",
+         "name": "Reconnect",
+         "children": [
+          {
+           "id": "n1sy",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1sz",
+           "name": "Reconnect",
+           "text": "Reconnect",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1tt",
+           "name": "Keep the last report visible whi",
+           "text": "Keep the last report visible while Kit reconnects. Refresh in place without moving the list.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "n1tx",
+         "name": "Empty",
+         "children": [
+          {
+           "id": "n1ty",
+           "name": "Rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "n1tz",
+           "name": "Empty",
+           "text": "Empty",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "n1u0",
+           "name": "Wait for a confirmed empty list ",
+           "text": "Wait for a confirmed empty list before showing the empty message.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "width": 276, "gap": 18}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 34}
+    }
+   ],
+   "at": [7120, 0],
    "theme": "light"
   }
  ]
