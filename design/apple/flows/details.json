@@ -435,12 +435,12 @@
       },
       {
        "id": "nza",
-       "name": "Fork  /  totals not reported",
+       "name": "Fork  /  parent and session totals",
        "children": [
         {
          "id": "nzb",
-         "name": "Fork  /  totals not reported",
-         "text": "Fork  /  totals not reported",
+         "name": "Fork  /  parent and session totals",
+         "text": "Fork  /  parent and session totals",
          "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
         },
         {
@@ -559,16 +559,55 @@
              "name": "Context",
              "children": [
               {
-               "id": "n11j",
+               "id": "n1lp",
                "name": "Context",
                "text": "Context",
                "style": {"size": 14, "color": "$color-text", "weight": 600}
               },
               {
-               "id": "n11k",
-               "name": "Context size unknown",
-               "text": "Context size unknown",
-               "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
+               "id": "n1lq",
+               "name": "Context",
+               "children": [
+                {
+                 "id": "n1lr",
+                 "name": "24% used",
+                 "text": "24% used",
+                 "style": {"size": 14, "color": "$color-text", "weight": 500}
+                },
+                {
+                 "id": "n1ls",
+                 "name": "Space",
+                 "children": [],
+                 "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                },
+                {
+                 "id": "n1lt",
+                 "name": "48,000 / 200,000 tokens",
+                 "text": "48,000 / 200,000 tokens",
+                 "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+                }
+               ],
+               "style": {"layout": "row", "align": "center"}
+              },
+              {
+               "id": "n1lu",
+               "name": "Track",
+               "children": [
+                {
+                 "id": "n1lv",
+                 "name": "Used",
+                 "children": [],
+                 "style": {
+                  "layout": "row",
+                  "align": "center",
+                  "width": "24%",
+                  "height": 6,
+                  "radius": 3,
+                  "fill": "$color-text"
+                 }
+                }
+               ],
+               "style": {"layout": "row", "align": "center", "height": 6, "fill": "$color-fill-active", "radius": 3}
               }
              ],
              "style": {"layout": "column", "align": "stretch", "gap": 10}
@@ -578,16 +617,176 @@
              "name": "Cumulative usage",
              "children": [
               {
-               "id": "n11m",
+               "id": "n1lw",
                "name": "Cumulative usage",
                "text": "Cumulative usage",
                "style": {"size": 14, "color": "$color-text", "weight": 600}
               },
               {
-               "id": "n11n",
-               "name": "Usage unavailable",
-               "text": "Usage unavailable",
-               "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
+               "id": "n1lx",
+               "name": "Figures",
+               "children": [
+                {
+                 "id": "n1ly",
+                 "name": "Tokens",
+                 "children": [
+                  {
+                   "id": "n1lz",
+                   "name": "Input",
+                   "children": [
+                    {
+                     "id": "n1m0",
+                     "name": "Input",
+                     "text": "Input",
+                     "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+                    },
+                    {
+                     "id": "n1m1",
+                     "name": "54,000",
+                     "text": "54,000",
+                     "style": {"size": 14, "color": "$color-text", "weight": 500, "font": "$font-mono"}
+                    }
+                   ],
+                   "style": {"layout": "column", "align": "stretch", "gap": 4, "grow": 1, "width": 0}
+                  },
+                  {
+                   "id": "n1m2",
+                   "name": "Output",
+                   "children": [
+                    {
+                     "id": "n1m3",
+                     "name": "Output",
+                     "text": "Output",
+                     "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+                    },
+                    {
+                     "id": "n1m4",
+                     "name": "3,200",
+                     "text": "3,200",
+                     "style": {"size": 14, "color": "$color-text", "weight": 500, "font": "$font-mono"}
+                    }
+                   ],
+                   "style": {"layout": "column", "align": "stretch", "gap": 4, "grow": 1, "width": 0}
+                  },
+                  {
+                   "id": "n1m5",
+                   "name": "Reasoning",
+                   "children": [
+                    {
+                     "id": "n1m6",
+                     "name": "Reasoning",
+                     "text": "Reasoning",
+                     "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+                    },
+                    {
+                     "id": "n1m7",
+                     "name": "800",
+                     "text": "800",
+                     "style": {"size": 14, "color": "$color-text", "weight": 500, "font": "$font-mono"}
+                    }
+                   ],
+                   "style": {"layout": "column", "align": "stretch", "gap": 4, "grow": 1, "width": 0}
+                  }
+                 ],
+                 "style": {"layout": "row", "align": "center", "gap": 12}
+                },
+                {
+                 "id": "n1m8",
+                 "name": "Cache",
+                 "children": [
+                  {
+                   "id": "n1m9",
+                   "name": "Cache read",
+                   "children": [
+                    {
+                     "id": "n1ma",
+                     "name": "Cache read",
+                     "text": "Cache read",
+                     "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+                    },
+                    {
+                     "id": "n1mb",
+                     "name": "8,000",
+                     "text": "8,000",
+                     "style": {"size": 14, "color": "$color-text", "weight": 500, "font": "$font-mono"}
+                    }
+                   ],
+                   "style": {"layout": "column", "align": "stretch", "gap": 4, "grow": 1, "width": 0}
+                  },
+                  {
+                   "id": "n1mc",
+                   "name": "Cache write",
+                   "children": [
+                    {
+                     "id": "n1md",
+                     "name": "Cache write",
+                     "text": "Cache write",
+                     "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+                    },
+                    {
+                     "id": "n1me",
+                     "name": "1,400",
+                     "text": "1,400",
+                     "style": {"size": 14, "color": "$color-text", "weight": 500, "font": "$font-mono"}
+                    }
+                   ],
+                   "style": {"layout": "column", "align": "stretch", "gap": 4, "grow": 1, "width": 0}
+                  },
+                  {
+                   "id": "n1mf",
+                   "name": "Cost",
+                   "children": [
+                    {
+                     "id": "n1mg",
+                     "name": "Cost",
+                     "text": "Cost",
+                     "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+                    },
+                    {
+                     "id": "n1mh",
+                     "name": "$0.24",
+                     "text": "$0.24",
+                     "style": {"size": 14, "color": "$color-text", "weight": 500, "font": "$font-mono"}
+                    }
+                   ],
+                   "style": {"layout": "column", "align": "stretch", "gap": 4, "grow": 1, "width": 0}
+                  }
+                 ],
+                 "style": {"layout": "row", "align": "center", "gap": 12}
+                },
+                {
+                 "id": "n1mi",
+                 "name": "Divider",
+                 "children": [],
+                 "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+                },
+                {
+                 "id": "n1mj",
+                 "name": "Total",
+                 "children": [
+                  {
+                   "id": "n1mk",
+                   "name": "Total tokens",
+                   "text": "Total tokens",
+                   "style": {"size": 13, "color": "$color-text", "weight": 500}
+                  },
+                  {
+                   "id": "n1ml",
+                   "name": "Space",
+                   "children": [],
+                   "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+                  },
+                  {
+                   "id": "n1mm",
+                   "name": "66,600",
+                   "text": "66,600",
+                   "style": {"size": 14, "color": "$color-text", "weight": 600, "font": "$font-mono"}
+                  }
+                 ],
+                 "style": {"layout": "row", "align": "center"}
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 12}
               }
              ],
              "style": {"layout": "column", "align": "stretch", "gap": 10}

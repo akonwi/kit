@@ -23,7 +23,8 @@ in the [command palette](palette.md). The boards are in Vellum at
 
 Context is the space in use now. Usage is cumulative across the session,
 regardless of how much of the transcript is loaded. Use the shared session
-values and formatting on both platforms.
+values and formatting on both platforms. For a fork, show the context and
+usage the server reports for that session, just as for any other session.
 
 - With a token count and positive capacity, show the percentage used,
   count, capacity and a bar. Cap the fill and percentage at 100%. Read
