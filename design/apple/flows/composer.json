@@ -431,7 +431,11 @@
    "variants": [
     {"style": {"fill": "$color-text/6"}, "when": {"state": "pressed"}},
     {"parts": {"Check": {"hidden": false}}, "when": {"checked": "yes"}},
-    {"when": {"format": "stacked"}, "parts": {"Lead": {"hidden": true}, "Name": {"font": "$font-mono", "size": 15}}},
+    {
+     "when": {"format": "stacked"},
+     "parts": {"Lead": {"hidden": true}, "Name": {"font": "$font-mono", "size": 15}},
+     "style": {"min_height": 44, "padding": [3, 14]}
+    },
     {
      "when": {"format": "columns"},
      "style": {"min_height": 28, "padding": [0, 12], "margin": [0, 5], "radius": 6},

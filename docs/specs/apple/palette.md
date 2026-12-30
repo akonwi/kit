@@ -104,7 +104,8 @@ Return or a click commits the highlighted or clicked row and closes the list.
   separate **×** to close. Grow the glass list upward, with 26-point
   corners and a maximum height of 308 points. Keep the field above the
   keyboard. Shorten and scroll the list before sacrificing the field.
-  Give rows at least 44 points of touch height and room for larger text.
+  Command rows are 44 points tall at the default text size, with 3 points
+  of vertical padding per edge. Let rows grow for larger text.
 - In narrow layouts, stack the description and argument hint under the
   monospaced name. Keep the source or current value at the trailing edge.
 - Show up to three **Recent** commands still in the catalog. List the rest
