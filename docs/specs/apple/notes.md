@@ -13,9 +13,9 @@ owns sharing, revisions and persistence.
   where it is. The note icon and tab label supply the title. Opening it
   neither splits the tile nor adds a composer.
 - **iPhone:** choose **Notes** in the session tab bar. Leave the message
-  draft, chips and attachments in Chat. The subtitle reads **Shared with
-  forks of this session** or, in a fork, **Shared with the original
-  session**. Only a conflict replaces the sharing subtitle.
+  draft, chips and attachments in Chat. Show **Notes** alone in the header.
+  Notes info and the editor’s VoiceOver description explain that the
+  original session, all its forks and the agent share the saved notes.
 - A fork of a fork shares the same notes. Starting an independent session
   in the same folder does not. Renaming or archiving doesn't change what
   is shared. Offer Notes only when the session supports a scratchpad;
@@ -51,10 +51,9 @@ text. No preview switch, file toolbar or permanent size counter.
   Allow typing but only one write at a time. Remember
   which text went out. If the person types or undoes while it saves, keep
   that newer draft and schedule the next save against the confirmed revision.
-- Autosave silently on Mac and iPhone. Only a failed save needs feedback.
-  Keep the Mac footer hidden and the phone subtitle unchanged while typing,
-  saving and after success. Preserve the caret, selection, scroll position
-  and undo history.
+- Autosave silently on Mac and iPhone. Keep the Mac footer hidden
+  and the phone title unchanged while typing, saving and after success.
+  Preserve the caret, selection, scroll position and undo history.
 - Attempt an immediate save on orderly Mac tab close and when leaving Notes
   or the foreground on iPhone. Wait for any pending write before flushing
   newer edits. Never bypass a conflict, validation error or disconnection.
@@ -71,37 +70,40 @@ session's document. Reconcile hidden tabs without selecting them.
 - **Same text as the draft:** advance the revision and clear the unsaved
   state. An echo of a pending save confirms the submitted text, not any
   later typing.
-- **Different edits:** keep the local draft in the editor. Stop automatic
-  writes. Show `NotesNotice` above the text: **Shared notes changed. Your
-  draft is still here.** Offer **Review changes**. On iPhone the subtitle
-  reads **Conflict**. The event identifies the document, not the writer.
-- Editing can continue. Leaving the tab, waiting or reconnecting cannot
-  choose a winner. If the two versions become identical, clear the conflict.
+- **Different edits:** stop automatic writes and show the comparison in
+  place immediately. Keep the draft editable. The event identifies the
+  document, not the writer.
 
 ## Review changes (04–05)
 
-Replace the editor body in the same tile or push one level inside Notes.
-Keep the editor's position for the return. This isn't the repository Diff
-tab and doesn't change its target. Dismiss the keyboard.
+Show the diff in the existing editor, without a prompt or navigation step.
+On iPhone the title becomes **Review changes**. Keep focus, the keyboard,
+marked text, selection, undo history and scroll anchor. Don't switch tabs
+or change the repository Diff target.
 
-Show one selectable, scrolling comparison from **− Shared copy** to
-**+ Your draft**. Use Review's `DiffLine` with a sign instead of the line
-number. Show unchanged text and blank lines in order. Removed lines are
-only in the shared copy; added lines are only in the draft. Wrap under the
-text, with one sign on the first line. Copy source text without the marker
-column. Don't show patch headers, hunk actions or a second editor.
+Use one scrolling comparison from **− Shared copy** to **+ Your draft**.
+Use Review's `DiffLine` with a sign instead of a line number. Wrap under
+text, with one sign on the first row. Preserve blank lines and source order.
 
-Keep the choices outside the scrolling text:
+- Edit unchanged and added lines directly. Recompute the diff as the draft
+  changes, anchoring the caret to the draft rather than a displayed row.
+- Minus lines belong only to the shared copy. Allow selection and copying
+  without the markers. Typing, deletion, paste and undo operate only on
+  draft text, even across minus lines. Copy and paste shared text into the
+  draft to combine versions. Kit never merges automatically.
+- Switching tabs, navigating back or pressing Escape never chooses a version.
+  Keep the draft and comparison together until resolved. If the texts match,
+  adopt the shared revision and clear the comparison without a write.
+
+Keep just two actions outside the scrolling text. Neither is the default
+for Return, which still inserts a newline:
 
 - **Use shared** discards the local draft and adopts the latest confirmed
   copy. It does not write to the server.
-- **Replace shared with mine** is destructive. Submit the entire draft
-  against exactly the revision displayed when chosen. Disable repeated
-  submissions until it finishes. On success return to the saved editor.
-- **Keep editing** is the primary, non-destructive action. Escape or Back
-  does the same. Return to the unchanged draft with the conflict unresolved.
-  To combine versions, copy lines from the comparison and edit the draft.
-  Kit never merges automatically.
+- **Replace shared with mine** submits the entire current draft against
+  exactly the shared revision displayed when chosen. Disable both actions
+  during the write. On success clear the comparison, preserving any later
+  typing as unsaved edits against the new revision.
 
 If another edit arrives during review, or a replacement returns HTTP 409,
 keep the draft and refresh the comparison. Show **Shared notes changed
@@ -152,10 +154,11 @@ keep review available and check the revision before retrying.
   timer unless blocked by a conflict.
 - Measure the available width and scaled text. Wrap notices before clipping
   actions; move the action below the message, aligned right. In review,
-  place **Keep editing** at the right of a row or last in a full-width
-  stack. Keep touch targets at least 44 pt. Reserve space for the last
-  line above the actions, tab bar and keyboard. At large text sizes allow
-  scrolling to reach every action rather than shrinking labels.
+  put **Use shared** first and **Replace shared with mine** last. Stack
+  them at full width when they don't fit in a row. Keep touch targets at
+  least 44 pt. Reserve space for the last line above the actions, tab
+  bar and keyboard. At large text sizes allow scrolling to reach every
+  action rather than shrinking labels.
 - VoiceOver identifies the editor, sharing scope and errors. Routine saves
   are silent.
   Announce a conflict once, not every keystroke or countdown tick. Read
@@ -165,8 +168,8 @@ keep review available and check the revision before retrying.
 ## Changes from the shipped apps
 
 Notes moves into the iPhone tab bar as specified by Workspace. The Mac
-keeps its Scratchpad tab. Both use the same labelled, wrapping comparison
-and put the safe action last. The design adds an explicit save retry on
+keeps its Scratchpad tab. Both show an editable comparison as soon as
+edits conflict. The design adds an explicit save retry on
 iPhone, actionable validation errors and a fresh comparison when another
 edit overtakes a replacement. These are target behaviours, not a promise
 of local draft storage.

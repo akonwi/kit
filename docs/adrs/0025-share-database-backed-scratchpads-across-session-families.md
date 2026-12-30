@@ -271,14 +271,10 @@ failure states. When a newer family event arrives:
   automatic writes.
 
 A clean remote update does not produce a toast, banner, or other origin notice.
-A conflict is different because it blocks saving: the pane shows a persistent
-inline warning with a **Review changes** action. Review temporarily replaces the
-editor body with a selectable, scrollable unified diff from the current shared
-content to the local draft. It does not open another workspace tab or modal.
-The review offers:
+A conflict blocks saving. Clients compare the current shared content to the
+local draft in a selectable, scrollable unified diff within the same pane.
+There are two ways to resolve a difference:
 
-- **Keep editing**, which returns to the preserved draft and leaves the conflict
-  unresolved;
 - **Use shared**, which explicitly discards the draft and adopts the newest
   authoritative record; and
 - **Replace shared with mine**, which submits the draft against the exact shared
@@ -315,6 +311,10 @@ focus hints and the current save state: unsaved, saving, saved, conflict, or sav
 failure. Hidden-tab decoration may expose dirty, conflict, or failure state
 without selecting or reordering the tab; clean remote changes add no indicator.
 
+During a conflict the TUI shows a persistent inline warning with **Review
+changes**. Review temporarily replaces the editor. **Keep editing** returns
+to the preserved draft with the conflict unresolved.
+
 The pane body owns the editor, cursor and scroll state, status feedback,
 conflict review, actions, and focused keymap. It remains mounted while its tab is
 open so selection and a local draft survive tab changes. Server events continue
@@ -333,9 +333,10 @@ word-wrapped Markdown source editor with no repeated title, context header,
 preview toggle, byte-usage display, or clean remote-update notification.
 On Mac and iPhone, routine autosaves are silent. Only failed saves and
 conflicts need attention. Native selection, undo, redo, find, scrolling, and
-accessibility remain available. The conflict warning and unified review use the
-same actions and shared-to-draft orientation as the TUI, with native controls
-and text selection.
+accessibility remain available. On Mac and iPhone the unified diff appears
+immediately in the editor so a conflict does not interrupt typing. The draft
+remains editable and shared-only lines are read-only. Leaving the view does
+not resolve the conflict. A new shared revision requires a fresh choice.
 
 Other renderers use the same scratchpad operations, event semantics, conflict
 language, and local-draft rules while owning renderer-appropriate controls.
@@ -385,8 +386,10 @@ Tests must establish:
   best-effort exit behavior without claiming durable draft recovery;
 - silent clean-event reconciliation and dirty-event conflict review preserve
   cursor, scroll, drafts, and revision guards as specified;
-- the unified conflict diff and keep-editing, use-shared, and guarded-replace
-  actions behave equivalently in native TUI and macOS presentations;
+- the TUI preserves the draft when leaving review, and Mac and iPhone show
+  conflicts immediately without making shared-only lines editable;
+- all clients preserve the draft until resolution and enforce the same
+  use-shared and guarded-replace semantics;
 - the native panes are retained singleton editors without redundant title,
   context, preview, or byte-usage chrome, with correct focus, keyboard, mouse,
   hidden-tab, split-group, and event behavior; and

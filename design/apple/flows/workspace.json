@@ -1,6 +1,6 @@
 {
  "vellum": 2,
- "uses": ["../mica-forward.json"],
+ "uses": ["../mica-forward.json", "review.json"],
  "tokens": {},
  "themes": {},
  "components": {},
@@ -7672,7 +7672,7 @@
        "id": "n205",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "Scrolling Chat down shrinks the tab bar to a button for the current tab beside the composer; tapping it or scrolling up restores the bar. Diff shows the session's changes as one scroll, a section per file, with the composer below. The segments compare uncommitted changes or the branch against its base; a switch dims the shown diff until the new one arrives. Diff checks for changes while it's shown. Notes is the scratchpad the session shares with its forks and the agent. It saves a moment after typing stops. If the agent changes it under unsaved edits, the draft stays and a notice offers to review the two versions. Notes has no composer."
+       "text": "Scrolling Chat down shrinks the tab bar to a button for the current tab beside the composer; tapping it or scrolling up restores the bar. Diff shows the session's changes as one scroll, a section per file, with the composer below. The segments compare uncommitted changes or the branch against its base; a switch dims the shown diff until the new one arrives. Diff checks for changes while it's shown. Notes is the scratchpad shared with the agent and this session’s forks. It saves silently after five seconds without typing. If edits conflict, Notes immediately shows the shared changes alongside the editable draft. Notes has no composer."
       }
      ],
      "name": "Heading",
@@ -8146,7 +8146,7 @@
          "id": "n22g",
          "component": "Phone",
          "name": "Phone",
-         "props": {"subtitle": "Shared with forks of this session", "title": "Notes"},
+         "props": {"subtitle": "", "title": "Notes", "subtitled": "no"},
          "children": [
           {
            "id": "n25i",
@@ -8268,64 +8268,172 @@
          "id": "n234",
          "name": "Cap",
          "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 12},
-         "text": "4 · Notes · the agent changed it too"
+         "text": "4 · Notes · conflicting edits"
         },
         {
          "id": "n235",
          "component": "Phone",
          "name": "Phone",
-         "props": {"subtitle": "Conflict", "title": "Notes"},
+         "props": {"subtitle": "− Shared copy   + Your draft", "title": "Review changes"},
          "children": [
           {
            "id": "n25j",
+           "name": "Shared to draft",
            "children": [
             {
-             "id": "n25k",
-             "children": [
-              {"id": "n25l", "icon": "warning", "name": "I", "style": {"color": "$color-warn", "size": 16}},
-              {
-               "id": "n25m",
-               "name": "T",
-               "style": {"color": "$color-text", "grow": 1, "line_height": 20, "size": 15, "wrap": true},
-               "text": "Shared notes changed. Your draft is still here."
-              }
-             ],
-             "name": "Line",
-             "style": {"align": "start", "gap": 8, "layout": "row", "width": "full"}
+             "id": "no0",
+             "name": "DiffLine",
+             "component": "DiffLine",
+             "props": {"n": " ", "code": "## Theme refresh", "kind": "context"},
+             "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
+             "parts": {
+              "Gutter": {"width": 14},
+              "N": {"size": 14, "line_height": 22},
+              "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
+             }
             },
             {
-             "id": "n25n",
-             "component": "IOSPill",
-             "name": "Review",
-             "props": {"label": "Review changes", "size": "large", "variant": "primary"}
+             "id": "no1",
+             "name": "DiffLine",
+             "component": "DiffLine",
+             "props": {"n": " ", "code": " ", "kind": "context"},
+             "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
+             "parts": {
+              "Gutter": {"width": 14},
+              "N": {"size": 14, "line_height": 22},
+              "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
+             }
+            },
+            {
+             "id": "no2",
+             "name": "DiffLine",
+             "component": "DiffLine",
+             "props": {"n": " ", "code": "- [x] Doc comment on oklch(_:_:_:)", "kind": "context"},
+             "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
+             "parts": {
+              "Gutter": {"width": 14},
+              "N": {"size": 14, "line_height": 22},
+              "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
+             }
+            },
+            {
+             "id": "no3",
+             "name": "DiffLine",
+             "component": "DiffLine",
+             "props": {"n": "−", "code": "- [ ] Clamp each channel before converting", "kind": "removed"},
+             "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
+             "parts": {
+              "Gutter": {"width": 14},
+              "N": {"size": 14, "line_height": 22},
+              "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
+             }
+            },
+            {
+             "id": "no4",
+             "name": "DiffLine",
+             "component": "DiffLine",
+             "props": {"n": "+", "code": "- [x] Clamp each channel before converting", "kind": "added"},
+             "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
+             "parts": {
+              "Gutter": {"width": 14},
+              "N": {"size": 14, "line_height": 22},
+              "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
+             }
+            },
+            {
+             "id": "no5",
+             "name": "DiffLine",
+             "component": "DiffLine",
+             "props": {"n": " ", "code": "- [ ] Ask the reviewer about wide gamut", "kind": "context"},
+             "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
+             "parts": {
+              "Gutter": {"width": 14},
+              "N": {"size": 14, "line_height": 22},
+              "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
+             }
+            },
+            {
+             "id": "no6",
+             "name": "DiffLine",
+             "component": "DiffLine",
+             "props": {"n": "−", "code": "- [ ] Test on both displays", "kind": "removed"},
+             "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
+             "parts": {
+              "Gutter": {"width": 14},
+              "N": {"size": 14, "line_height": 22},
+              "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
+             }
+            },
+            {
+             "id": "no7",
+             "name": "DiffLine",
+             "component": "DiffLine",
+             "props": {"n": "+", "code": "- [ ] Check contrast in the dark theme", "kind": "added"},
+             "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
+             "parts": {
+              "Gutter": {"width": 14},
+              "N": {"size": 14, "line_height": 22},
+              "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
+             }
+            },
+            {
+             "id": "no8",
+             "name": "DiffLine",
+             "component": "DiffLine",
+             "props": {"n": " ", "code": " ", "kind": "context"},
+             "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
+             "parts": {
+              "Gutter": {"width": 14},
+              "N": {"size": 14, "line_height": 22},
+              "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
+             }
+            },
+            {
+             "id": "no9",
+             "name": "DiffLine",
+             "component": "DiffLine",
+             "props": {
+              "n": " ",
+              "code": "The Mac and iPhone themes share MicaTheme.swift, so test both.",
+              "kind": "context"
+             },
+             "style": {"height": "content", "padding": [2, 16], "align": "start", "gap": 6},
+             "parts": {
+              "Gutter": {"width": 14},
+              "N": {"size": 14, "line_height": 22},
+              "C": {"size": 14, "line_height": 22, "wrap": true, "grow": 1, "basis": 0}
+             }
             }
            ],
-           "name": "Conflict",
-           "style": {
-            "align": "end",
-            "border": {"color": "$color-border", "width": 1},
-            "continuous": true,
-            "fill": "$color-surface-raised",
-            "gap": 10,
-            "layout": "column",
-            "margin": [0, 0, 16, 0],
-            "padding": [12, 14],
-            "radius": "$radius-lg",
-            "width": "full"
-           }
+           "style": {"layout": "column", "align": "stretch", "padding": [10, 0]}
           },
           {
            "id": "n25o",
-           "name": "Editor",
-           "style": {
-            "color": "$color-text",
-            "font": "$font-mono",
-            "line_height": 22,
-            "size": 14,
-            "width": "full",
-            "wrap": true
-           },
-           "text": "## Theme refresh\n\n- [x] Doc comment on oklch(_:_:_:)\n- [x] Clamp each channel before converting\n- [ ] Ask the reviewer about wide gamut\n- [ ] Check contrast in the dark theme\n\nThe Mac and iPhone themes share MicaTheme.swift, so test both."
+           "name": "Review choices",
+           "children": [
+            {
+             "id": "noa",
+             "name": "Rule",
+             "children": [],
+             "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+            },
+            {
+             "id": "nob",
+             "name": "Use shared",
+             "component": "IOSPill",
+             "props": {"label": "Use shared", "variant": "default", "size": "large"},
+             "style": {"width": "full", "height": 44}
+            },
+            {
+             "id": "noc",
+             "name": "Replace shared with mine",
+             "component": "IOSPill",
+             "props": {"label": "Replace shared with mine", "variant": "destructive", "size": "large"},
+             "style": {"width": "full", "height": 44}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "gap": 8, "fill": "$color-surface"},
+           "fills": "bottom"
           },
           {
            "id": "n23e",
@@ -8424,7 +8532,7 @@
          ]
         }
        ],
-       "name": "Shell",
+       "name": "Notes conflict",
        "style": {"gap": 12, "layout": "column"}
       }
      ],

@@ -140,11 +140,11 @@ first.
   switch dims the shown diff until the new one arrives.
 - Diff checks for changes while it's shown.
 - [Notes](notes.md) is the scratchpad the session shares with its forks and
-  the agent. The subtitle says who shares it. It saves five seconds after
+  the agent. The header reads **Notes**. Save silently five seconds after
   typing stops and when leaving the screen or the foreground.
-- Shared edits arrive without a tab badge. If they conflict with unsaved
-  edits, the subtitle reads Conflict, the draft stays, and Review changes
-  compares the two versions in Notes.
+- Shared edits arrive without a tab badge. If edits conflict, pause autosave
+  and show the diff immediately in Notes. Edit the draft in place, then
+  choose **Use shared** or **Replace shared with mine**.
 
 ### Losing the server (iPhone 3)
 

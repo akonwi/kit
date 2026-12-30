@@ -464,7 +464,8 @@
   },
   "Phone": {
    "name": "Phone",
-   "props": {"subtitle": "~/kit · main*", "title": "Document the OKLCH helper"},
+   "props": {"subtitle": "~/kit · main*", "title": "Document the OKLCH helper", "subtitled": "yes"},
+   "choices": {"subtitled": ["yes", "no"]},
    "children": [
     {"component": "IOSStatusBar", "name": "Status"},
     {
@@ -488,7 +489,7 @@
      ],
      "component": "IOSHeader",
      "name": "Header",
-     "props": {"mode": "inline", "subtitle": "{subtitle}", "subtitled": "yes", "title": "{title}"},
+     "props": {"mode": "inline", "subtitle": "{subtitle}", "subtitled": "{subtitled}", "title": "{title}"},
      "style": {"padding": [0, 0, 2, 0]}
     },
     {
