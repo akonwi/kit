@@ -4910,17 +4910,26 @@
        "children": [
         {
          "id": "nw1",
-         "name": "Mac  /  terminal tab menu",
+         "name": "Mac  /  hover over the terminal tab",
          "children": [
           {
            "id": "nw2",
-           "name": "Mac  /  terminal tab menu",
-           "text": "Mac  /  terminal tab menu",
+           "name": "Mac  /  hover over the terminal tab",
+           "text": "Mac  /  hover over the terminal tab",
            "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
           },
           {
            "id": "nwg",
            "name": "Surface",
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"width": 1, "color": "$color-accent"},
+            "height": 222
+           },
            "children": [
             {
              "id": "nwh",
@@ -4936,7 +4945,13 @@
                "id": "nz8",
                "name": "swift test",
                "component": "PaneTab",
-               "props": {"glyph": "terminal-window", "label": "swift test", "state": "focused", "mark": "none"}
+               "props": {
+                "glyph": "terminal-window",
+                "label": "swift test",
+                "state": "focused",
+                "mark": "none",
+                "hover": "yes"
+               }
               },
               {"id": "nz9", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {
@@ -5033,41 +5048,8 @@
               }
              ],
              "style": {"layout": "column", "align": "stretch", "padding": [14, 16]}
-            },
-            {
-             "id": "n11c",
-             "name": "MacMenu",
-             "component": "MacMenu",
-             "props": {},
-             "style": {"width": 218, "pin": {"left": 122, "top": 40}},
-             "children": [
-              {
-               "id": "n11d",
-               "name": "Close Terminal…",
-               "component": "MacMenuItem",
-               "props": {
-                "glyph": "xmark",
-                "label": "Close Terminal…",
-                "lead": "glyph",
-                "shortcut": "⌘W",
-                "keyed": "yes",
-                "more": "none",
-                "state": "rest",
-                "variant": "danger"
-               }
-              }
-             ]
             }
-           ],
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "fill": "$color-surface",
-            "radius": 12,
-            "clip": true,
-            "border": {"width": 1, "color": "$color-accent"},
-            "height": 222
-           }
+           ]
           }
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 12}
@@ -5264,6 +5246,15 @@
           {
            "id": "n12c",
            "name": "Surface",
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"width": 1, "color": "$color-accent"},
+            "height": 218
+           },
            "children": [
             {
              "id": "n12d",
@@ -5302,6 +5293,22 @@
               }
              ],
              "style": {"layout": "row", "align": "center", "gap": 14, "padding": [8, 14, 8, 8]}
+            },
+            {
+             "id": "n13p",
+             "name": "ShellNotice",
+             "component": "ShellNotice",
+             "props": {"message": "Terminal exited · 0"},
+             "children": [
+              {
+               "id": "nnb",
+               "name": "New Terminal",
+               "component": "MacButton",
+               "props": {"label": "New Terminal", "variant": "default", "size": "regular"},
+               "fills": "action"
+              }
+             ],
+             "parts": {"warning": {"hidden": true}}
             },
             {
              "id": "n13i",
@@ -5348,62 +5355,8 @@
               }
              ],
              "style": {"layout": "column", "align": "stretch", "padding": [14, 16]}
-            },
-            {
-             "id": "n13o",
-             "name": "Space",
-             "children": [],
-             "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-            },
-            {
-             "id": "n13p",
-             "name": "Status",
-             "children": [
-              {
-               "id": "n13q",
-               "name": "Rule",
-               "children": [],
-               "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
-              },
-              {
-               "id": "n13r",
-               "name": "Actions",
-               "children": [
-                {
-                 "id": "n13s",
-                 "name": "Terminal exited · 0",
-                 "text": "Terminal exited · 0",
-                 "style": {
-                  "size": 13,
-                  "color": "$color-text-muted",
-                  "weight": 400,
-                  "wrap": true,
-                  "basis": 0,
-                  "grow": 1
-                 }
-                },
-                {
-                 "id": "n13t",
-                 "name": "New Terminal",
-                 "component": "MacButton",
-                 "props": {"label": "New Terminal", "variant": "default", "size": "regular"}
-                }
-               ],
-               "style": {"layout": "row", "align": "center", "padding": [10, 16], "gap": 8}
-              }
-             ],
-             "style": {"layout": "column", "align": "stretch"}
             }
-           ],
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "fill": "$color-surface",
-            "radius": 12,
-            "clip": true,
-            "border": {"width": 1, "color": "$color-accent"},
-            "height": 218
-           }
+           ]
           }
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 12}
@@ -5689,8 +5642,8 @@
           },
           {
            "id": "n188",
-           "name": "The tab’s close button, ⌘W and C",
-           "text": "The tab’s close button, ⌘W and Close Terminal… all ask for the same confirmation. On iPhone, use More.",
+           "name": "On Mac, click the tab’s close bu",
+           "text": "On Mac, click the tab’s close button or press ⌘W. On iPhone, choose Close Terminal from More.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
@@ -6081,6 +6034,15 @@
           {
            "id": "n19o",
            "name": "Surface",
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"width": 1, "color": "$color-accent"},
+            "height": 218
+           },
            "children": [
             {
              "id": "n19p",
@@ -6119,6 +6081,21 @@
               }
              ],
              "style": {"layout": "row", "align": "center", "gap": 14, "padding": [8, 14, 8, 8]}
+            },
+            {
+             "id": "n1a3",
+             "name": "ShellNotice",
+             "component": "ShellNotice",
+             "props": {"message": "Terminal no longer available"},
+             "children": [
+              {
+               "id": "nnc",
+               "name": "New Terminal",
+               "component": "MacButton",
+               "props": {"label": "New Terminal", "variant": "default", "size": "regular"},
+               "fills": "action"
+              }
+             ]
             },
             {
              "id": "n19w",
@@ -6165,62 +6142,8 @@
               }
              ],
              "style": {"layout": "column", "align": "stretch", "padding": [14, 16]}
-            },
-            {
-             "id": "n1a2",
-             "name": "Space",
-             "children": [],
-             "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
-            },
-            {
-             "id": "n1a3",
-             "name": "Status",
-             "children": [
-              {
-               "id": "n1a4",
-               "name": "Rule",
-               "children": [],
-               "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
-              },
-              {
-               "id": "n1a5",
-               "name": "Actions",
-               "children": [
-                {
-                 "id": "n1a6",
-                 "name": "Terminal no longer available",
-                 "text": "Terminal no longer available",
-                 "style": {
-                  "size": 13,
-                  "color": "$color-text-muted",
-                  "weight": 400,
-                  "wrap": true,
-                  "basis": 0,
-                  "grow": 1
-                 }
-                },
-                {
-                 "id": "n1a7",
-                 "name": "New Terminal",
-                 "component": "MacButton",
-                 "props": {"label": "New Terminal", "variant": "default", "size": "regular"}
-                }
-               ],
-               "style": {"layout": "row", "align": "center", "padding": [10, 16], "gap": 8}
-              }
-             ],
-             "style": {"layout": "column", "align": "stretch"}
             }
-           ],
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "fill": "$color-surface",
-            "radius": 12,
-            "clip": true,
-            "border": {"width": 1, "color": "$color-accent"},
-            "height": 218
-           }
+           ]
           }
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 12}

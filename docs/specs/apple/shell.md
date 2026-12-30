@@ -168,9 +168,9 @@ row, open log, transcript reference and Workspace tab mark together.
 
 ## Close a terminal (06)
 
-- Closing a live terminal stops its shell for everyone. On Mac, the tab’s
-  close button, ⌘W and **Close Terminal…** in the tab menu invoke the same
-  action. On iPhone use **More → Close Terminal…**.
+- Closing a live terminal stops its shell for everyone. On Mac, use the
+  usual tab close button, shown in place of the icon on hover, or ⌘W.
+  On iPhone use **More → Close Terminal…**.
 - Ask **Close this terminal?** once, even at an idle prompt. Name the
   command when known, the server and the effect on others: **This stops
   swift test on Studio and closes the terminal for everyone.** Otherwise
@@ -197,8 +197,11 @@ row, open log, transcript reference and Workspace tab mark together.
 
 - Until the first screen arrives, reserve the grid with `ShellSkeleton`.
   Skip it on fast loads. Refreshes never cover existing output.
+- Reconnecting, unavailable and exited terminals use the same `ShellNotice`
+  directly above the grid. Update it in place as the state changes. A clean
+  exit needs no warning icon.
 - When just the terminal connection drops, freeze that grid, keep copy and
-  scrolling available, dismiss input and show `ShellNotice` with the retry
+  scrolling available, dismiss input and show the notice with the retry
   countdown and **Retry now**. Other terminals and tasks remain usable.
   When the session goes offline, use Workspace’s single recovery banner
   instead. Pause log reads and disable creation, input, paste, resize,
