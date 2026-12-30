@@ -1,6 +1,6 @@
 {
  "vellum": 2,
- "uses": ["../mica-forward.json", "review.json", "notes.json"],
+ "uses": ["../mica-forward.json", "review.json", "notes.json", "shell.json"],
  "tokens": {},
  "themes": {},
  "components": {},
@@ -1215,7 +1215,7 @@
        "id": "n1b5",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "The + after a tile's tabs opens a menu of panes to add to that tile, and clicking it focuses the tile. A pane that is already open has a check; choosing it selects that pane wherever it is instead of opening another. Terminal is listed only when the session's server is this Mac. Open file… shows the file picker (⌘O). A new pane opens as a tab at the end of the tile and is selected."
+       "text": "The + after a tile’s tabs focuses that tile and opens its menu. A check marks an open pane. Choose it to select it where it is. Terminal lists shells on the session’s server and offers New Terminal when supported. Open file… shows the file picker (⌘O). A new pane opens as the last tab of the tile and is selected."
       }
      ],
      "name": "Heading",
@@ -2348,7 +2348,7 @@
        "id": "n1se",
        "component": "MacMenuItem",
        "name": "Terminal",
-       "props": {"glyph": "terminal-window", "label": "Terminal"}
+       "props": {"glyph": "terminal-window", "label": "Terminal", "more": "submenu"}
       },
       {"id": "n1sf", "component": "MacMenuRule", "name": "Rule"},
       {
@@ -4645,7 +4645,7 @@
        "id": "n1m8",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "The tab keeps the session on screen as last known: tiles, tabs, transcript, draft and comments stay where they were. A banner across the tab names the server's state and offers what fixes it, here the retry countdown and Try Now. Until it's back the session is read-only: it can be read, selected and copied and its tabs arranged, but the composer, a waiting question, comments and the scratchpad are disabled with their contents kept, and File and Diff don't refresh. Browser and terminal tabs, which run on this Mac, keep working. The sidebar keeps the server's rows without live markers. When the server returns the banner goes and the session catches up in place."
+       "text": "Keep the tiles, tabs, transcript, draft and comments in place. A banner shows the server’s state and offers Try Now. You can still read, select, copy and arrange tabs. Disable the composer, pending questions and scratchpad. Pause File and Diff updates. Freeze server terminals and task logs. Browser and Mac-only terminals keep working. Hide live markers in the sidebar. When the server returns, remove the banner and catch up in place."
       }
      ],
      "name": "Heading",
@@ -6539,91 +6539,8 @@
          "component": "Phone",
          "name": "Phone",
          "children": [
-          {
-           "id": "n1vu",
-           "children": [
-            {
-             "id": "n1vv",
-             "children": [
-              {
-               "id": "n1vw",
-               "component": "IOSTrailingText",
-               "fills": "trailing",
-               "name": "T",
-               "props": {"text": "Mac"}
-              }
-             ],
-             "component": "IOSItem",
-             "fills": "children",
-             "name": "zsh",
-             "props": {
-              "accessory": "chevron",
-              "detail": "~/kit · open on the Mac too",
-              "glyph": "terminal-window",
-              "label": "zsh",
-              "lead": "icon",
-              "lines": "two"
-             }
-            },
-            {
-             "id": "n1vx",
-             "component": "IOSItem",
-             "fills": "children",
-             "name": "New",
-             "props": {"accessory": "none", "edge": "last", "glyph": "plus", "label": "New terminal", "lead": "icon"}
-            }
-           ],
-           "component": "IOSSection",
-           "name": "Terminals",
-           "props": {"header": "Terminals", "noted": "no"},
-           "style": {"margin": [0, 0, 20, 0]}
-          },
-          {
-           "id": "n1vy",
-           "children": [
-            {
-             "id": "n1vz",
-             "children": [
-              {
-               "id": "n1w0",
-               "component": "IOSPill",
-               "fills": "trailing",
-               "name": "Stop",
-               "props": {"label": "Stop", "size": "small"}
-              }
-             ],
-             "component": "IOSItem",
-             "fills": "children",
-             "name": "Test",
-             "props": {
-              "accessory": "none",
-              "detail": "Running · 0:42",
-              "glyph": "terminal-window",
-              "label": "go test ./internal/session/...",
-              "lead": "icon",
-              "lines": "two"
-             }
-            },
-            {
-             "id": "n1w1",
-             "component": "IOSItem",
-             "fills": "children",
-             "name": "Check",
-             "props": {
-              "accessory": "chevron",
-              "detail": "Exited 0 · 3 min ago",
-              "edge": "last",
-              "glyph": "terminal-window",
-              "label": "bun run check",
-              "lead": "icon",
-              "lines": "two"
-             }
-            }
-           ],
-           "component": "IOSSection",
-           "name": "Tasks",
-           "props": {"header": "Tasks", "note": "Tasks are read-only logs. Your draft waits in Chat."}
-          },
+          {"id": "n1vu", "name": "ShellTerminals", "component": "ShellTerminals", "props": {}},
+          {"id": "n1vy", "name": "ShellTasks", "component": "ShellTasks", "props": {}},
           {
            "id": "n1ru",
            "children": [
@@ -6719,7 +6636,7 @@
            "style": {"width": "full"}
           }
          ],
-         "props": {"subtitle": "~/kit · main*", "title": "Shell"}
+         "props": {"subtitle": "Studio · ~/kit", "title": "Shell"}
         }
        ],
        "name": "Shell",

@@ -20,7 +20,10 @@ session and comes back when the session is reopened.
   Browser, Diff, Scratchpad, Terminal, then Open file… (⌘O).
 - A pane that is already open in the session has a check. Choosing it
   selects that pane in whichever tile holds it; it never opens a second copy.
-- Terminal is listed only when the session's server is this Mac.
+- **Terminal** opens a submenu of live shells and **New Terminal** when
+  the session's server supports them. Check individual open shells. Closing
+  the tab detaches it; only **End Terminal…** ends it for everyone. See
+  [Shell](shell.md).
 - Open file… shows the file picker. Open File on This Mac… (⇧⌘O) opens a
   local file.
 - A new pane opens as the last tab of the focused tile and is selected. Opening
@@ -86,7 +89,8 @@ session and comes back when the session is reopened.
   selected and copied, and its tabs arranged. The composer, a waiting
   question, comments and the scratchpad are disabled with their contents kept.
   File and Diff don't refresh.
-- Browser and terminal tabs that run on this Mac keep working.
+- Freeze shared terminals and task logs, keeping their last output. Browser
+  and Mac-only local terminals keep working.
 - The sidebar keeps the server's sessions, without live markers, and offers
   Retry beside the server's name.
 - When the server returns, the banner goes and the session catches up in
@@ -126,8 +130,9 @@ first.
 - Chat, Diff and Files keep the composer above the tab bar, with one shared
   draft, so a follow-up can be sent from any of them. Notes and Shell hide
   the composer, and the draft waits in Chat.
-- Shell lists the session's terminals and tasks. A running task has Stop;
-  tasks are read-only logs.
+- [Shell](shell.md) lists the session's interactive terminals and read-only
+  task logs. Stop targets a running task. Back from either detail returns to
+  Shell without stopping the process.
 
 ### Diff and Notes (iPhone 2)
 

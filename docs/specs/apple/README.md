@@ -35,3 +35,4 @@ for instant loads and keep existing content visible during refresh.
 | Markdown: typography, tables, callouts, code, figures and Mermaid | [markdown.md](markdown.md) |
 | Files: path search, source, Find, comments, previews and recovery | [files.md](files.md) |
 | Notes: the shared scratchpad, autosave, conflict review and recovery | [notes.md](notes.md) |
+| Shell: shared terminals, keyboard input, background tasks, logs and recovery | [shell.md](shell.md) |
