@@ -141,3 +141,100 @@ access to a paired server's compatible theme names, IDs and color definitions
 without opening a session. Validate the supported color roles and use Kit's
 fallbacks for omitted values. Servers without this capability contribute no
 themes. The phone doesn't write settings or theme files to the server.
+
+## Mac models (06)
+
+Models and Providers share `SettingsTarget` in the fixed header. Show the
+server name even with one server. With several, use a pop-up menu and
+distinguish duplicate names by address. Bind requests to the selected
+server's identity. Disable switching during a save or sign-in. On a switch,
+clear the previous form and drafts, load the new target and ignore late
+responses. If the target disappears, ask for another rather than sending
+anything to a fallback.
+
+- **Default model** applies to new sessions without an explicit model.
+  **Automatic** clears the override. Show the server's current choice beside
+  Automatic when known. Existing sessions keep their model.
+- **Compaction model** summarizes context. **Session’s own model** clears
+  the override. Existing sessions pick up a change on Reload.
+- Both menus pair model names with providers. Save exact `provider/model`
+  IDs. Keep a saved ID visible when absent from the catalog. If the catalog
+  fails, keep saved settings editable, including the clear choices and
+  manual context limits. **Reload Models** refreshes only the catalog.
+- **Prompt cache** requests Short or Long retention. Long requests at least
+  an hour; the provider determines the actual lifetime.
+- **Claude Code commands** makes project `.claude/commands` available as
+  prompt commands after Reload. **Code mode** lets models call multiple
+  MCP tools in one script. An absent code mode preference means on.
+
+## Mac context limits (07)
+
+- **Add Model** opens an inline editor above the saved overrides. Choose
+  a model without an override to fill its exact ID and suggested limit,
+  or type the ID. Omit the picker without a catalog. **Cancel** or Escape
+  discards the draft. Close on **Add** only after a successful save.
+- Require a unique `provider/model` and a whole number from 1 through
+  100,000,000 tokens. Disable Add and explain invalid input beside the
+  field. At 256 overrides, disable Add Model until one is removed.
+- Show saved limits in server order with the exact ID below the name.
+  Return or leaving a field saves a valid change. Escape restores the
+  confirmed value. The × removes only that override, restoring the model's
+  own limit. Name the model in its tooltip and VoiceOver label. Send zero
+  only for removal. See the [settings contract](../../../api/contract/settings.go).
+
+## Mac providers (08)
+
+- List providers in server order. **Connected** means the server has a
+  credential, not that a request succeeded. Announce provider, status and
+  source together. Refresh on opening the list, returning to the app and
+  after credential changes. A failed fetch offers **Retry**, not a list of
+  disconnected providers.
+- **Sign In** replaces the list with the methods the server offers. Skip
+  the chooser for a single method. Claude Pro or Max and an Anthropic API
+  key are alternatives for one credential, not separate connections.
+- **Sign Out** removes a stored credential for all sessions on that server.
+  Disable repeat actions while pending. On failure keep the last confirmed
+  status and show the reason beside the provider. Refresh before retrying.
+  Environment credentials take precedence. Label their source and omit
+  sign-in, replacement and sign-out actions.
+
+## Mac sign-in (09)
+
+Use the same [provider login](../../features/provider-login.md) steps as
+first run. Keep the server visible. Focus the first action or input and
+return focus to the initiating provider when the list returns.
+
+- **Device code:** Show the selectable code, **Copy**, verification address
+  and **Open**. Acknowledge with **Copied** in place. Wait for the server
+  and show remaining time when known. Announce expiry, not every tick.
+- **Browser:** Open the default browser. **Reopen** uses the same login.
+  Listen on loopback only during this step. Accept one matching redirect
+  for the current login. Keep manual code or final address submission
+  available, including when the listener can't start. Disable Submit while
+  empty or pending. Never submit both paths for the same attempt.
+- **API key:** Start with an empty secure field. Disable **Save Key** for
+  blank input. Send once per submission to the selected server and clear
+  the field. Never read back a saved key, persist drafts or include secrets
+  or authorization URLs in diagnostics or errors.
+- **Cancel**, Escape or leaving the flow stops listening and waiting,
+  clears transient input and cancels a pending login on its original
+  server. Ignore stale callbacks. Closing a step doesn't undo a completed
+  credential change.
+
+## Mac recovery (10)
+
+- On expiry or login failure remove stale instructions. **Try Again**
+  starts a fresh attempt for the same server, provider and method.
+- Once connected, refresh providers, models and the saved default. Keep a
+  working default; otherwise suggest a model from the connected provider
+  when available. **Done** saves a changed default. If the default couldn't
+  be read, never write a suggestion without an explicit choice. Omit the
+  picker if no models are available. **Skip** returns without writing.
+  If saving fails, **Retry Save** retries only the default, not sign-in.
+- Save one field or override at a time. Send only that change. On failure,
+  show the reason beside the field and reread confirmed settings before
+  another write. Keep an unsaved Add Model draft separate from saved rows.
+- If settings can't be read, replace the form with the reason and **Reload
+  Settings**. A settings HTTP 409 means the server's `settings.json` needs
+  repair. Refer to its log and reload after repair. Don't offer to overwrite
+  the file or treat this as a concurrent edit.
