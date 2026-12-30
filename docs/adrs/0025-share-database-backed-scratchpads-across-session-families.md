@@ -333,10 +333,12 @@ word-wrapped Markdown source editor with no repeated title, context header,
 preview toggle, byte-usage display, or clean remote-update notification.
 On Mac and iPhone, routine autosaves are silent. Only failed saves and
 conflicts need attention. Native selection, undo, redo, find, scrolling, and
-accessibility remain available. On Mac and iPhone the unified diff appears
-immediately in the editor so a conflict does not interrupt typing. The draft
-remains editable and shared-only lines are read-only. Leaving the view does
-not resolve the conflict. A new shared revision requires a fresh choice.
+accessibility remain available. The unified diff appears immediately in the
+editor so a conflict does not interrupt typing. The draft remains editable
+and shared-only lines are read-only. Mac and iPhone label the two actions
+**Accept Latest** (discard the draft) and **Overwrite** (replace the shared
+copy). Leaving the view does not resolve the conflict. A new shared revision
+requires a fresh choice.
 
 Other renderers use the same scratchpad operations, event semantics, conflict
 language, and local-draft rules while owning renderer-appropriate controls.

@@ -144,7 +144,7 @@ first.
   typing stops and when leaving the screen or the foreground.
 - Shared edits arrive without a tab badge. If edits conflict, pause autosave
   and show the diff immediately in Notes. Edit the draft in place, then
-  choose **Use shared** or **Replace shared with mine**.
+  choose **Accept Latest** or **Overwrite**.
 
 ### Losing the server (iPhone 3)
 

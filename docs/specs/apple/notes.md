@@ -98,12 +98,12 @@ text, with one sign on the first row. Preserve blank lines and source order.
 Keep just two actions outside the scrolling text. Neither is the default
 for Return, which still inserts a newline:
 
-- **Use shared** discards the local draft and adopts the latest confirmed
+- **Accept Latest** discards the local draft and adopts the latest confirmed
   copy. It does not write to the server.
-- **Replace shared with mine** submits the entire current draft against
-  exactly the shared revision displayed when chosen. Disable both actions
-  during the write. On success clear the comparison, preserving any later
-  typing as unsaved edits against the new revision.
+- **Overwrite** replaces the shared copy with the entire draft. Submit
+  against exactly the revision displayed when chosen. Disable both
+  actions during the write. On success clear the comparison and keep
+  later typing as unsaved edits against the new revision.
 
 ## New changes during review (04)
 
@@ -153,17 +153,21 @@ keep review available and check the revision before retrying.
 
 ## Text limits and narrow views (07)
 
-- Check the UTF-8 size after normalizing line endings to LF. Exactly 64 KiB
-  fits. Over that limit show **Notes exceed 64 KiB. Shorten the text to
-  save.** Keep the whole paste available for editing or copying.
-- Reject Unicode format characters and control characters other than LF
-  and tab. Offer **Find character** to select the first offending character.
-  Mark an invisible one without inserting the warning symbol into the text.
-  Do not silently strip it. Clear the error when valid and restart the save
-  timer unless blocked by a conflict.
+- On paste, normalize CRLF and CR to LF. Skip Unicode format characters
+  (`Cf`) and control characters (`Cc`) except LF and tab. Insert the rest
+  as one undoable edit, including in the comparison. If nothing remains,
+  keep the draft, selection and undo history unchanged. Never modify the
+  clipboard.
+- If any characters were skipped, show one transient warning toast:
+  **Skipped unsupported characters in pasted text.** Announce it once to
+  VoiceOver. Keep focus in the editor and autosave normally.
+- Check the resulting draft in UTF-8 bytes. Exactly 64 KiB fits. Above
+  that limit, keep all supported text editable and show **Notes exceed
+  64 KiB. Shorten the text to save.** Pause writes until the draft fits,
+  then restart the save timer unless a conflict is waiting.
 - Measure the available width and scaled text. Wrap notices before clipping
   actions; move the action below the message, aligned right. In review,
-  group **Use shared** and **Replace shared with mine** at the trailing
+  group **Accept Latest** and **Overwrite** at the trailing
   edge, 8 pt apart, in that order. Stack them at full width when they
   don't fit in a row. Keep touch targets at least 44 pt. Reserve space
   for the last line above the actions, tab bar and keyboard. At large

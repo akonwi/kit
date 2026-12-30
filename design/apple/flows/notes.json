@@ -1497,15 +1497,15 @@
                "children": [
                 {
                  "id": "n17n",
-                 "name": "Use shared",
+                 "name": "Accept Latest",
                  "component": "MacButton",
-                 "props": {"label": "Use shared", "variant": "default", "size": "regular"}
+                 "props": {"label": "Accept Latest", "variant": "default", "size": "regular"}
                 },
                 {
                  "id": "n17o",
-                 "name": "Replace shared with mine",
+                 "name": "Overwrite",
                  "component": "MacButton",
-                 "props": {"label": "Replace shared with mine", "variant": "danger", "size": "regular"}
+                 "props": {"label": "Overwrite", "variant": "danger", "size": "regular"}
                 }
                ]
               }
@@ -1527,12 +1527,12 @@
         },
         {
          "id": "n17r",
-         "name": "Replace shared with mine  /  saved checklist",
+         "name": "Overwrite  /  saved checklist",
          "children": [
           {
            "id": "n17s",
-           "name": "Replace shared with mine  /  saved che",
-           "text": "Replace shared with mine  /  saved checklist",
+           "name": "Overwrite  /  saved che",
+           "text": "Overwrite  /  saved checklist",
            "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
           },
           {
@@ -1799,17 +1799,24 @@
               },
               {
                "id": "n18o",
-               "name": "Use shared",
-               "component": "IOSPill",
-               "props": {"label": "Use shared", "variant": "default", "size": "large"},
-               "style": {"width": "full", "height": 44}
-              },
-              {
-               "id": "n18p",
-               "name": "Replace shared with mine",
-               "component": "IOSPill",
-               "props": {"label": "Replace shared with mine", "variant": "destructive", "size": "large"},
-               "style": {"width": "full", "height": 44}
+               "name": "Actions",
+               "children": [
+                {
+                 "id": "n4c",
+                 "name": "Accept Latest",
+                 "component": "IOSPill",
+                 "props": {"label": "Accept Latest", "variant": "default", "size": "large"},
+                 "style": {"height": 44}
+                },
+                {
+                 "id": "n4d",
+                 "name": "Overwrite",
+                 "component": "IOSPill",
+                 "props": {"label": "Overwrite", "variant": "destructive", "size": "large"},
+                 "style": {"height": 44}
+                }
+               ],
+               "style": {"layout": "row", "align": "center", "gap": 8, "justify": "end"}
               }
              ]
             },
@@ -2042,7 +2049,7 @@
         },
         {
          "id": "n19d",
-         "name": "Use shared",
+         "name": "Accept Latest",
          "children": [
           {
            "id": "n19e",
@@ -2052,8 +2059,8 @@
           },
           {
            "id": "n19f",
-           "name": "Use shared",
-           "text": "Use shared",
+           "name": "Accept Latest",
+           "text": "Accept Latest",
            "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
           },
           {
@@ -2074,7 +2081,7 @@
         },
         {
          "id": "n19h",
-         "name": "Replace shared with mine",
+         "name": "Overwrite",
          "children": [
           {
            "id": "n19i",
@@ -2084,8 +2091,8 @@
           },
           {
            "id": "n19j",
-           "name": "Replace shared with mine",
-           "text": "Replace shared with mine",
+           "name": "Overwrite",
+           "text": "Overwrite",
            "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
           },
           {
@@ -2459,15 +2466,15 @@
                "children": [
                 {
                  "id": "n1ao",
-                 "name": "Use shared",
+                 "name": "Accept Latest",
                  "component": "MacButton",
-                 "props": {"label": "Use shared", "variant": "default", "size": "regular"}
+                 "props": {"label": "Accept Latest", "variant": "default", "size": "regular"}
                 },
                 {
                  "id": "n1ap",
-                 "name": "Replace shared with mine",
+                 "name": "Overwrite",
                  "component": "MacButton",
-                 "props": {"label": "Replace shared with mine", "variant": "danger", "size": "regular"}
+                 "props": {"label": "Overwrite", "variant": "danger", "size": "regular"}
                 }
                ]
               }
@@ -2489,12 +2496,12 @@
         },
         {
          "id": "n1as",
-         "name": "Use shared  /  the latest checklist",
+         "name": "Accept Latest  /  the latest checklist",
          "children": [
           {
            "id": "n1at",
-           "name": "Use shared  /  the latest checkl",
-           "text": "Use shared  /  the latest checklist",
+           "name": "Accept Latest  /  the latest checkl",
+           "text": "Accept Latest  /  the latest checklist",
            "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
           },
           {
@@ -2736,17 +2743,24 @@
               },
               {
                "id": "n1bi",
-               "name": "Use shared",
-               "component": "IOSPill",
-               "props": {"label": "Use shared", "variant": "default", "size": "large"},
-               "style": {"width": "full", "height": 44}
-              },
-              {
-               "id": "n1bj",
-               "name": "Replace shared with mine",
-               "component": "IOSPill",
-               "props": {"label": "Replace shared with mine", "variant": "destructive", "size": "large"},
-               "style": {"width": "full", "height": 44}
+               "name": "Actions",
+               "children": [
+                {
+                 "id": "n4e",
+                 "name": "Accept Latest",
+                 "component": "IOSPill",
+                 "props": {"label": "Accept Latest", "variant": "default", "size": "large"},
+                 "style": {"height": 44}
+                },
+                {
+                 "id": "n50",
+                 "name": "Overwrite",
+                 "component": "IOSPill",
+                 "props": {"label": "Overwrite", "variant": "destructive", "size": "large"},
+                 "style": {"height": 44}
+                }
+               ],
+               "style": {"layout": "row", "align": "center", "gap": 8, "justify": "end"}
               }
              ]
             },
@@ -3643,7 +3657,7 @@
         },
         {
          "id": "n1ev",
-         "name": "Invalid text",
+         "name": "Size limit",
          "children": [
           {
            "id": "n1ew",
@@ -3653,14 +3667,14 @@
           },
           {
            "id": "n1ex",
-           "name": "Invalid text",
-           "text": "Invalid text",
+           "name": "Size limit",
+           "text": "Size limit",
            "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
           },
           {
            "id": "n1ey",
-           "name": "Name the problem instead of offe",
-           "text": "Name the problem instead of offering Retry. Keep the text editable. Resume saving when it meets the limit and contains only supported characters.",
+           "name": "Keep an oversized draft editable. Paus",
+           "text": "Keep an oversized draft editable. Pause saving until the notes fit. Skipped characters on paste only need a toast.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
@@ -4010,15 +4024,15 @@
                "children": [
                 {
                  "id": "nnx",
-                 "name": "Use shared",
+                 "name": "Accept Latest",
                  "component": "MacButton",
-                 "props": {"label": "Use shared", "variant": "default", "size": "regular"}
+                 "props": {"label": "Accept Latest", "variant": "default", "size": "regular"}
                 },
                 {
                  "id": "nnz",
-                 "name": "Replace shared with mine",
+                 "name": "Overwrite",
                  "component": "MacButton",
-                 "props": {"label": "Replace shared with mine", "variant": "danger", "size": "regular"}
+                 "props": {"label": "Overwrite", "variant": "danger", "size": "regular"}
                 }
                ]
               }
@@ -4369,14 +4383,14 @@
       },
       {
        "id": "n81",
-       "name": "Keep every pasted line editable",
-       "text": "Keep every pasted line editable",
+       "name": "Paste supported text without interrupt",
+       "text": "Paste supported text without interrupting editing",
        "style": {"size": 28, "color": "$color-text", "weight": 700}
       },
       {
        "id": "n82",
-       "name": "A paste can include more text th",
-       "text": "A paste can include more text than the server accepts, or an invisible character it cannot store. Point to the problem and keep the draft intact.",
+       "name": "Skip unsupported characters and show o",
+       "text": "Skip unsupported characters and show one toast. If the notes exceed 64 KiB, keep the full draft available to shorten.",
        "style": {
         "size": 15,
         "color": "$color-text-muted",
@@ -4399,12 +4413,12 @@
        "children": [
         {
          "id": "n87",
-         "name": "Mac  /  unsupported character selected",
+         "name": "Mac  /  after pasting",
          "children": [
           {
            "id": "n88",
-           "name": "Mac  /  unsupported character se",
-           "text": "Mac  /  unsupported character selected",
+           "name": "Mac  /  after pasting",
+           "text": "Mac  /  after pasting",
            "style": {"size": 12, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
           },
           {
@@ -4451,108 +4465,33 @@
             },
             {
              "id": "na2",
-             "name": "First invalid character",
-             "children": [
-              {
-               "id": "na3",
-               "name": "## Test names",
-               "text": "## Test names",
-               "style": {
-                "size": 14,
-                "color": "$color-text",
-                "weight": 400,
-                "font": "$font-mono",
-                "line_height": 22,
-                "wrap": true,
-                "width": "full"
-               }
-              },
-              {
-               "id": "na4",
-               "name": "Space",
-               "children": [],
-               "style": {"layout": "row", "align": "center", "height": 22}
-              },
-              {
-               "id": "nac",
-               "name": "Pasted text",
-               "children": [
-                {
-                 "id": "nad",
-                 "name": "theme",
-                 "text": "theme",
-                 "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
-                },
-                {
-                 "id": "nae",
-                 "name": "Selection",
-                 "children": [
-                  {
-                   "id": "naf",
-                   "name": "warning",
-                   "icon": "warning",
-                   "style": {"size": 16, "color": "$color-danger-text"}
-                  }
-                 ],
-                 "style": {
-                  "layout": "row",
-                  "align": "center",
-                  "padding": [1, 3],
-                  "fill": "$color-danger-text/13",
-                  "radius": 3
-                 }
-                },
-                {
-                 "id": "nag",
-                 "name": "_dark.png",
-                 "text": "_dark.png",
-                 "style": {"size": 14, "color": "$color-text", "weight": 400, "font": "$font-mono"}
-                }
-               ],
-               "style": {"layout": "row", "align": "center"}
-              }
-             ],
-             "style": {"layout": "column", "align": "stretch", "padding": [16, 20, 60, 20]}
+             "name": "NotesEditor",
+             "component": "NotesEditor",
+             "props": {"text": "## Test names\n\ntheme_dark.png", "state": "text"},
+             "style": {"height": 195}
             },
             {
              "id": "nah",
-             "name": "Status",
+             "name": "Paste feedback",
              "children": [
               {
-               "id": "nai",
-               "name": "Rule",
-               "children": [],
-               "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
-              },
-              {
-               "id": "naj",
-               "name": "Status and action",
-               "children": [
-                {
-                 "id": "nak",
-                 "name": "Remove the unsupported character",
-                 "text": "Remove the unsupported character to save.",
-                 "style": {
-                  "size": 13,
-                  "color": "$color-danger-text",
-                  "weight": 400,
-                  "grow": 1,
-                  "basis": 0,
-                  "wrap": true,
-                  "text_align": "right"
-                 }
-                },
-                {
-                 "id": "nal",
-                 "name": "Find character",
-                 "component": "MacButton",
-                 "props": {"label": "Find character", "variant": "default", "size": "regular"}
-                }
-               ],
-               "style": {"layout": "row", "align": "center", "padding": [10, 16], "gap": 12}
+               "id": "n4b",
+               "name": "MacToast",
+               "component": "MacToast",
+               "props": {
+                "message": "Skipped unsupported characters in pasted text.",
+                "act": "no",
+                "lead": "glyph",
+                "tone": "warn"
+               }
               }
              ],
-             "style": {"layout": "column", "align": "stretch"}
+             "style": {
+              "layout": "row",
+              "align": "center",
+              "justify": "center",
+              "pin": {"left": 0, "right": 0, "bottom": 16}
+             }
             }
            ],
            "style": {
@@ -4778,17 +4717,24 @@
                   },
                   {
                    "id": "njg",
-                   "name": "Use shared",
-                   "component": "IOSPill",
-                   "props": {"label": "Use shared", "variant": "default", "size": "large"},
-                   "style": {"width": "full", "height": 44}
-                  },
-                  {
-                   "id": "njh",
-                   "name": "Replace shared with mine",
-                   "component": "IOSPill",
-                   "props": {"label": "Replace shared with mine", "variant": "destructive", "size": "large"},
-                   "style": {"width": "full", "height": 44}
+                   "name": "Actions",
+                   "children": [
+                    {
+                     "id": "n51",
+                     "name": "Accept Latest",
+                     "component": "IOSPill",
+                     "props": {"label": "Accept Latest", "variant": "default", "size": "large"},
+                     "style": {"height": 44}
+                    },
+                    {
+                     "id": "n53",
+                     "name": "Overwrite",
+                     "component": "IOSPill",
+                     "props": {"label": "Overwrite", "variant": "destructive", "size": "large"},
+                     "style": {"height": 44}
+                    }
+                   ],
+                   "style": {"layout": "row", "align": "center", "gap": 8, "justify": "end"}
                   }
                  ]
                 }
@@ -5008,7 +4954,7 @@
         },
         {
          "id": "nn4",
-         "name": "Find character",
+         "name": "Paste",
          "children": [
           {
            "id": "nn5",
@@ -5018,14 +4964,14 @@
           },
           {
            "id": "nn6",
-           "name": "Find character",
-           "text": "Find character",
+           "name": "Paste",
+           "text": "Paste",
            "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
           },
           {
            "id": "nn7",
-           "name": "Select the first unsupported cha",
-           "text": "Select the first unsupported character. Mark an invisible one without adding a symbol to the draft. Only the person editing can remove it.",
+           "name": "Insert the supported text as one edit.",
+           "text": "Insert the supported text as one edit. If nothing remains, keep the selection intact. Show one toast and leave the clipboard unchanged.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
@@ -5088,8 +5034,8 @@
           },
           {
            "id": "nnf",
-           "name": "Wrap the comparison. When the two a",
-           "text": "Wrap the comparison. When the two actions no longer fit, stack them with Replace shared with mine last.",
+           "name": "Keep Accept Latest and Overwrite toget",
+           "text": "Keep Accept Latest and Overwrite together on the right. When they no longer fit, stack them in that order.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",

@@ -8410,6 +8410,8 @@
           {
            "id": "n25o",
            "name": "Review choices",
+           "style": {"layout": "column", "align": "stretch", "gap": 8, "fill": "$color-surface"},
+           "fills": "bottom",
            "children": [
             {
              "id": "noa",
@@ -8419,21 +8421,26 @@
             },
             {
              "id": "nob",
-             "name": "Use shared",
-             "component": "IOSPill",
-             "props": {"label": "Use shared", "variant": "default", "size": "large"},
-             "style": {"width": "full", "height": 44}
-            },
-            {
-             "id": "noc",
-             "name": "Replace shared with mine",
-             "component": "IOSPill",
-             "props": {"label": "Replace shared with mine", "variant": "destructive", "size": "large"},
-             "style": {"width": "full", "height": 44}
+             "name": "Actions",
+             "children": [
+              {
+               "id": "n54",
+               "name": "Accept Latest",
+               "component": "IOSPill",
+               "props": {"label": "Accept Latest", "variant": "default", "size": "large"},
+               "style": {"height": 44}
+              },
+              {
+               "id": "n55",
+               "name": "Overwrite",
+               "component": "IOSPill",
+               "props": {"label": "Overwrite", "variant": "destructive", "size": "large"},
+               "style": {"height": 44}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 8, "justify": "end"}
             }
-           ],
-           "style": {"layout": "column", "align": "stretch", "gap": 8, "fill": "$color-surface"},
-           "fills": "bottom"
+           ]
           },
           {
            "id": "n23e",
