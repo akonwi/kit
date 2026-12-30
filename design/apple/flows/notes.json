@@ -1252,6 +1252,14 @@
           {
            "id": "n13j",
            "name": "Surface",
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"width": 1, "color": "$color-accent"}
+           },
            "children": [
             {
              "id": "n13k",
@@ -1290,19 +1298,6 @@
               }
              ],
              "style": {"layout": "row", "align": "center", "gap": 14, "padding": [8, 14, 8, 8]}
-            },
-            {
-             "id": "n13r",
-             "name": "Comparison",
-             "style": {"layout": "row", "align": "center", "padding": [12, 16]},
-             "children": [
-              {
-               "id": "n13s",
-               "name": "− Shared copy   + Your draft",
-               "text": "− Shared copy   + Your draft",
-               "style": {"size": 15, "color": "$color-text", "weight": 600}
-              }
-             ]
             },
             {
              "id": "n13t",
@@ -1512,15 +1507,7 @@
              ],
              "style": {"layout": "column", "align": "stretch"}
             }
-           ],
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "fill": "$color-surface",
-            "radius": 12,
-            "clip": true,
-            "border": {"width": 1, "color": "$color-accent"}
-           }
+           ]
           }
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 12}
@@ -2216,6 +2203,14 @@
           {
            "id": "n19v",
            "name": "Surface",
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "fill": "$color-surface",
+            "radius": 12,
+            "clip": true,
+            "border": {"width": 1, "color": "$color-accent"}
+           },
            "children": [
             {
              "id": "n19w",
@@ -2254,19 +2249,6 @@
               }
              ],
              "style": {"layout": "row", "align": "center", "gap": 14, "padding": [8, 14, 8, 8]}
-            },
-            {
-             "id": "n1a3",
-             "name": "Comparison",
-             "style": {"layout": "row", "align": "center", "padding": [12, 16]},
-             "children": [
-              {
-               "id": "n1a4",
-               "name": "− Shared copy   + Your draft",
-               "text": "− Shared copy   + Your draft",
-               "style": {"size": 15, "color": "$color-text", "weight": 600}
-              }
-             ]
             },
             {
              "id": "n1a5",
@@ -2481,15 +2463,7 @@
              ],
              "style": {"layout": "column", "align": "stretch"}
             }
-           ],
-           "style": {
-            "layout": "column",
-            "align": "stretch",
-            "fill": "$color-surface",
-            "radius": 12,
-            "clip": true,
-            "border": {"width": 1, "color": "$color-accent"}
-           }
+           ]
           }
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 12}
@@ -3916,19 +3890,6 @@
              "style": {"layout": "row", "align": "center", "gap": 14, "padding": [8, 14, 8, 8]}
             },
             {
-             "id": "nni",
-             "name": "Comparison",
-             "children": [
-              {
-               "id": "nnj",
-               "name": "− Shared copy   + Your draft",
-               "text": "− Shared copy   + Your draft",
-               "style": {"size": 15, "color": "$color-text", "weight": 600}
-              }
-             ],
-             "style": {"layout": "row", "align": "center", "padding": [12, 16]}
-            },
-            {
              "id": "nnk",
              "name": "Shared to draft",
              "children": [
@@ -4523,20 +4484,8 @@
             {
              "id": "nap",
              "name": "Surface",
+             "style": {"layout": "column", "align": "stretch", "fill": "$color-surface", "radius": 12, "clip": true},
              "children": [
-              {
-               "id": "naq",
-               "name": "Legend",
-               "style": {"layout": "row", "align": "center", "padding": [16, 16, 0, 16]},
-               "children": [
-                {
-                 "id": "nar",
-                 "name": "− Shared copy   + Your draft",
-                 "text": "− Shared copy   + Your draft",
-                 "style": {"size": 14, "color": "$color-text", "weight": 600}
-                }
-               ]
-              },
               {
                "id": "nas",
                "name": "Shared to draft",
@@ -4741,8 +4690,7 @@
                ],
                "style": {"layout": "column", "align": "stretch", "padding": [0, 12, 12, 12]}
               }
-             ],
-             "style": {"layout": "column", "align": "stretch", "fill": "$color-surface", "radius": 12, "clip": true}
+             ]
             }
            ],
            "style": {"layout": "column", "align": "stretch", "width": 344}

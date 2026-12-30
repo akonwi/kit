@@ -81,9 +81,11 @@ On iPhone the title becomes **Review changes**. Keep focus, the keyboard,
 marked text, selection, undo history and scroll anchor. Don't switch tabs
 or change the repository Diff target.
 
-Use one scrolling comparison from **− Shared copy** to **+ Your draft**.
-Use Review's `DiffLine` with a sign instead of a line number. Wrap under
-text, with one sign on the first row. Preserve blank lines and source order.
+Show one scrolling comparison. On Mac, omit the separate legend. On iPhone,
+the navigation subtitle reads **− Shared copy   + Your draft**.
+Use Review's `DiffLine` with a sign instead of a line number.
+Wrap under the text, with one sign on the first row. Preserve blank lines
+and source order.
 
 - Edit unchanged and added lines directly. Recompute the diff as the draft
   changes, anchoring the caret to the draft rather than a displayed row.
