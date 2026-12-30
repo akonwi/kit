@@ -416,7 +416,7 @@
                "id": "n1j",
                "name": "New tab",
                "component": "PaneTab",
-               "props": {"label": "New tab", "state": "focused", "glyph": "globe", "mark": "none"}
+               "props": {"label": "New tab", "state": "focused", "glyph": "browser", "mark": "none"}
               },
               {"id": "n1k", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {
@@ -493,7 +493,8 @@
                "id": "n1t",
                "name": "Weekly report",
                "component": "PaneTab",
-               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "stack", "mark": "none"},
+               "parts": {"Glyph": {"color": "#307764"}}
               },
               {"id": "n1u", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {
@@ -574,7 +575,8 @@
                "id": "n2d",
                "name": "Weekly report",
                "component": "PaneTab",
-               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "stack", "mark": "none"},
+               "parts": {"Glyph": {"color": "#307764"}}
               },
               {"id": "n2s", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {
@@ -657,7 +659,7 @@
                "id": "n33",
                "name": "Weekly report",
                "component": "PaneTab",
-               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "browser", "mark": "none"}
               },
               {"id": "n34", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {
@@ -731,7 +733,8 @@
                "id": "n3f",
                "name": "Weekly report",
                "component": "PaneTab",
-               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "stack", "mark": "none"},
+               "parts": {"Glyph": {"color": "#307764"}}
               },
               {"id": "n3g", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {
@@ -836,6 +839,7 @@
       {
        "id": "n4f",
        "name": "Behaviour",
+       "style": {"layout": "column", "align": "stretch", "width": 288, "gap": 18},
        "children": [
         {
          "id": "n4g",
@@ -863,6 +867,38 @@
            "id": "n4k",
            "name": "Focus the address on open. Type ",
            "text": "Focus the address on open. Type an address or local path. Return navigates; Escape restores the current address. Never search.",
+           "style": {
+            "size": 14,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 19
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 7}
+        },
+        {
+         "id": "nrm",
+         "name": "Favicon",
+         "children": [
+          {
+           "id": "nrn",
+           "name": "rule",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "height": 1, "fill": "$color-border"}
+          },
+          {
+           "id": "nro",
+           "name": "Favicon",
+           "text": "Favicon",
+           "style": {"size": 15, "color": "$color-text", "weight": 600, "margin": [6, 0, 0, 0]}
+          },
+          {
+           "id": "nrq",
+           "name": "Show the site’s favicon in its o",
+           "text": "Show the site’s favicon in its own colours. Use the browser icon until one is available. Hover replaces either icon with Close.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",
@@ -1003,8 +1039,7 @@
          ],
          "style": {"layout": "column", "align": "stretch", "gap": 7}
         }
-       ],
-       "style": {"layout": "column", "align": "stretch", "width": 288, "gap": 18}
+       ]
       }
      ],
      "style": {"layout": "row", "align": "start", "gap": 32}
@@ -1225,13 +1260,15 @@
                "id": "n5t",
                "name": "Weekly report",
                "component": "PaneTab",
-               "props": {"label": "Weekly report", "state": "rest", "glyph": "globe", "mark": "none"}
+               "props": {"label": "Weekly report", "state": "rest", "glyph": "stack", "mark": "none"},
+               "parts": {"Glyph": {"color": "#307764"}}
               },
               {
                "id": "n5u",
                "name": "Reports",
                "component": "PaneTab",
-               "props": {"label": "Reports", "state": "focused", "glyph": "globe", "mark": "none"}
+               "props": {"label": "Reports", "state": "focused", "glyph": "stack", "mark": "none"},
+               "parts": {"Glyph": {"color": "#307764"}}
               },
               {"id": "n5v", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {
@@ -1700,7 +1737,8 @@
                "id": "n7k",
                "name": "Weekly report",
                "component": "PaneTab",
-               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "stack", "mark": "none"},
+               "parts": {"Glyph": {"color": "#307764"}}
               },
               {"id": "n7l", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {
@@ -1886,7 +1924,8 @@
                "id": "na0",
                "name": "Weekly report",
                "component": "PaneTab",
-               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "stack", "mark": "none"},
+               "parts": {"Glyph": {"color": "#307764"}}
               },
               {"id": "na1", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {
@@ -2008,7 +2047,8 @@
                "id": "nar",
                "name": "Weekly report",
                "component": "PaneTab",
-               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "stack", "mark": "none"},
+               "parts": {"Glyph": {"color": "#307764"}}
               },
               {"id": "nas", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {
@@ -2316,7 +2356,8 @@
                "id": "nmw",
                "name": "Weekly report",
                "component": "PaneTab",
-               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "stack", "mark": "none"},
+               "parts": {"Glyph": {"color": "#307764"}}
               },
               {"id": "nmx", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {
@@ -2456,7 +2497,8 @@
                "id": "nng",
                "name": "Weekly report",
                "component": "PaneTab",
-               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "stack", "mark": "none"},
+               "parts": {"Glyph": {"color": "#307764"}}
               },
               {"id": "nnh", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {
@@ -3151,7 +3193,8 @@
                "id": "n196",
                "name": "Weekly report",
                "component": "PaneTab",
-               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "stack", "mark": "none"},
+               "parts": {"Glyph": {"color": "#307764"}}
               },
               {"id": "n197", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {
@@ -3291,7 +3334,8 @@
                "id": "n19q",
                "name": "Weekly report",
                "component": "PaneTab",
-               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "stack", "mark": "none"},
+               "parts": {"Glyph": {"color": "#307764"}}
               },
               {"id": "n19r", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {
@@ -3859,7 +3903,8 @@
                "id": "nup",
                "name": "Weekly report",
                "component": "PaneTab",
-               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "stack", "mark": "none"},
+               "parts": {"Glyph": {"color": "#307764"}}
               },
               {"id": "nuq", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {
@@ -3994,7 +4039,8 @@
                "id": "nv8",
                "name": "Weekly report",
                "component": "PaneTab",
-               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "stack", "mark": "none"},
+               "parts": {"Glyph": {"color": "#307764"}}
               },
               {"id": "nv9", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {
@@ -4142,7 +4188,8 @@
                "id": "nw2",
                "name": "Weekly report",
                "component": "PaneTab",
-               "props": {"label": "Weekly report", "state": "rest", "glyph": "globe", "mark": "waiting"}
+               "props": {"label": "Weekly report", "state": "rest", "glyph": "stack", "mark": "waiting"},
+               "parts": {"Glyph": {"color": "#307764"}}
               },
               {"id": "nwg", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {
@@ -4591,7 +4638,7 @@
                "id": "n13k",
                "name": "Weekly report",
                "component": "PaneTab",
-               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "browser", "mark": "none"}
               },
               {"id": "n13l", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {
@@ -4665,7 +4712,8 @@
                "id": "n170",
                "name": "Weekly report",
                "component": "PaneTab",
-               "props": {"label": "Weekly report", "state": "focused", "glyph": "globe", "mark": "none"}
+               "props": {"label": "Weekly report", "state": "focused", "glyph": "stack", "mark": "none"},
+               "parts": {"Glyph": {"color": "#307764"}}
               },
               {"id": "n175", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {
@@ -4746,7 +4794,7 @@
                "id": "n17m",
                "name": "New tab",
                "component": "PaneTab",
-               "props": {"label": "New tab", "state": "focused", "glyph": "globe", "mark": "none"}
+               "props": {"label": "New tab", "state": "focused", "glyph": "browser", "mark": "none"}
               },
               {"id": "n17n", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {
@@ -4836,7 +4884,7 @@
                "id": "n180",
                "name": "localhost",
                "component": "PaneTab",
-               "props": {"label": "localhost", "state": "focused", "glyph": "globe", "mark": "none"}
+               "props": {"label": "localhost", "state": "focused", "glyph": "browser", "mark": "none"}
               },
               {"id": "n181", "name": "plus", "icon": "plus", "style": {"size": 16, "color": "$color-text-muted"}},
               {

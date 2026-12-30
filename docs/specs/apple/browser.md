@@ -17,9 +17,14 @@ page handling. The sample report is web content, not Kit styling.
   browser tab is open. The palette’s `browser [url]` can take an address.
   A tab is identified by its own ID, not the URL. Two views of one address
   can have different history, forms and scroll positions.
-- Use `PaneTab` with the site icon and page title, capped at 180 pt. Fall
-  back to the browser icon and host, local filename or **New tab**. Keep
-  the usual hover close button. Closing stops this page, not its siblings.
+- Use `PaneTab` with the page title, capped at 180 pt. Fall back to the
+  host, local filename or **New tab**. Closing stops only this page.
+- Show the site’s favicon in its original colours, even on a focused tab.
+  Fit it in 14 × 14 pt with 3 pt corners, or 16 × 16 pt in overflow.
+  Prefer the declared site icon, then the Apple touch icon. If neither is
+  declared, try `/favicon.ico`. Use Kit’s browser icon while waiting or if
+  no usable image arrives. Hover swaps either icon for Close without
+  shifting the title.
 - A blank tab focuses **Enter address** over an empty surface. A loaded
   tab gives the page the keyboard; a failure gives it to the address.
   Clicking the field selects the entire address. Keep the edit separate
