@@ -12,6 +12,9 @@ components. See the [Vellum export](../../../design/apple/flows/palette.json).
   Show the command name, what it does and, where applicable, the argument
   hint and source. Use the prompt's location (e.g. project or user) or the
   plugin's name. Distinguish rows by identity, not display name.
+- Use the same `CmdRow` for built-ins, prompts and plugins. Start with the
+  name. No command needs an icon or reserves space for one. Provider marks
+  belong to model choices, not commands.
 - Use `CommandSearch` in `KitShared`. Match case-insensitively, rewarding
   exact matches, prefixes, word boundaries and consecutive letters. Give
   names more weight than aliases and aliases more than descriptions.
@@ -30,6 +33,11 @@ components. See the [Vellum export](../../../design/apple/flows/palette.json).
 - Open with ⌘P, **+ → Commands** or `/` in an empty composer. Center the
   glass card horizontally, its top about a quarter of the way down the
   window. Keep the workspace undimmed but route keys to the palette.
+- Align the command name, argument hint, description and right-aligned
+  source in separate columns. Use 12-point monospace for names and hints,
+  13-point text for descriptions and 11-point monospace for sources. Measure
+  the name and hint columns across the whole catalog so filtering never
+  shifts them. Leave missing hints blank. Highlight the entire 28-point row.
 - With an empty query, list commands alphabetically. A built-in takes
   precedence over a prompt of the same name. Ignore one leading slash.
   Filter on the command word only. Start on the first enabled match, or
@@ -91,6 +99,8 @@ Return or a click commits the highlighted or clicked row and closes the list.
   corners and a maximum height of 308 points. Keep the field above the
   keyboard. Shorten and scroll the list before sacrificing the field.
   Give rows at least 44 points of touch height and room for larger text.
+- In narrow layouts, stack the description and argument hint under the
+  monospaced name. Keep the source or current value at the trailing edge.
 - Show up to three **Recent** commands still in the catalog. List the rest
   under **Session**, **Prompts** and **Plugins**, skipping empty sections.
   Typing produces one ranked list. Return chooses the first enabled command;

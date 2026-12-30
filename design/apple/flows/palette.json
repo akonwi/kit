@@ -104,140 +104,149 @@
            "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
           },
           {"id": "n33", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
-          {"id": "n34", "name": "Commands", "component": "MacMenuTitle", "props": {"label": "Commands"}},
+          {
+           "id": "n34",
+           "name": "browser",
+           "component": "CmdRow",
+           "props": {
+            "format": "columns",
+            "name": "browser",
+            "hint": "[url]",
+            "detail": "Open a web page",
+            "value": "",
+            "state": "pressed"
+           }
+          },
           {
            "id": "n35",
-           "name": "browser [url] — Open a web page",
-           "component": "MacMenuItem",
+           "name": "cd",
+           "component": "CmdRow",
            "props": {
-            "label": "browser [url] — Open a web page",
-            "glyph": "browser",
-            "shortcut": "",
-            "keyed": "no",
-            "state": "highlighted"
+            "format": "columns",
+            "name": "cd",
+            "hint": "[path]",
+            "detail": "Change working directory",
+            "value": "",
+            "state": "rest"
            }
           },
           {
            "id": "n36",
-           "name": "cd [path] — Change working directory",
-           "component": "MacMenuItem",
+           "name": "compact",
+           "component": "CmdRow",
            "props": {
-            "label": "cd [path] — Change working directory",
-            "glyph": "folder",
-            "shortcut": "",
-            "keyed": "no",
+            "format": "columns",
+            "name": "compact",
+            "hint": "",
+            "detail": "Compact session context",
+            "value": "",
             "state": "rest"
            }
           },
           {
            "id": "n37",
-           "name": "compact — Compact session context",
-           "component": "MacMenuItem",
+           "name": "debug",
+           "component": "CmdRow",
            "props": {
-            "label": "compact — Compact session context",
-            "glyph": "arrows-in-line-vertical",
-            "shortcut": "",
-            "keyed": "no",
+            "format": "columns",
+            "name": "debug",
+            "hint": "",
+            "detail": "Show session diagnostics",
+            "value": "",
             "state": "rest"
            }
           },
           {
            "id": "n38",
-           "name": "debug — Show session diagnostics",
-           "component": "MacMenuItem",
+           "name": "diff",
+           "component": "CmdRow",
            "props": {
-            "label": "debug — Show session diagnostics",
-            "glyph": "info",
-            "shortcut": "",
-            "keyed": "no",
+            "format": "columns",
+            "name": "diff",
+            "hint": "",
+            "detail": "Review working-tree changes",
+            "value": "",
             "state": "rest"
            }
           },
           {
            "id": "n39",
-           "name": "diff — Review working-tree changes",
-           "component": "MacMenuItem",
+           "name": "files",
+           "component": "CmdRow",
            "props": {
-            "label": "diff — Review working-tree changes",
-            "glyph": "git-diff",
-            "shortcut": "",
-            "keyed": "no",
+            "format": "columns",
+            "name": "files",
+            "hint": "",
+            "detail": "Open a workspace file",
+            "value": "",
             "state": "rest"
            }
           },
           {
            "id": "n3a",
-           "name": "files — Open a workspace file",
-           "component": "MacMenuItem",
+           "name": "fork",
+           "component": "CmdRow",
            "props": {
-            "label": "files — Open a workspace file",
-            "glyph": "file",
-            "shortcut": "",
-            "keyed": "no",
+            "format": "columns",
+            "name": "fork",
+            "hint": "[message]",
+            "detail": "Fork this session",
+            "value": "",
             "state": "rest"
            }
           },
           {
            "id": "n3b",
-           "name": "fork [message] — Fork this session",
-           "component": "MacMenuItem",
+           "name": "join-tabs",
+           "component": "CmdRow",
            "props": {
-            "label": "fork [message] — Fork this session",
-            "glyph": "git-fork",
-            "shortcut": "",
-            "keyed": "no",
+            "format": "columns",
+            "name": "join-tabs",
+            "hint": "",
+            "detail": "Gather every tab into one tile",
+            "value": "",
             "state": "rest"
            }
           },
           {
            "id": "n3c",
-           "name": "join-tabs — Gather every tab into one tile",
-           "component": "MacMenuItem",
+           "name": "local-file",
+           "component": "CmdRow",
            "props": {
-            "label": "join-tabs — Gather every tab into one tile",
-            "glyph": "plus",
-            "shortcut": "",
-            "keyed": "no",
+            "format": "columns",
+            "name": "local-file",
+            "hint": "",
+            "detail": "View a file on this Mac",
+            "value": "",
             "state": "rest"
            }
           },
           {
            "id": "n3d",
-           "name": "local-file — View a file on this Mac",
-           "component": "MacMenuItem",
+           "name": "login",
+           "component": "CmdRow",
            "props": {
-            "label": "local-file — View a file on this Mac",
-            "glyph": "file",
-            "shortcut": "",
-            "keyed": "no",
+            "format": "columns",
+            "name": "login",
+            "hint": "",
+            "detail": "Connect another provider",
+            "value": "",
             "state": "rest"
            }
           },
+          {"id": "n3e", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
           {
-           "id": "n3e",
-           "name": "login — Connect another provider",
-           "component": "MacMenuItem",
-           "props": {
-            "label": "login — Connect another provider",
-            "glyph": "person",
-            "shortcut": "",
-            "keyed": "no",
-            "state": "rest"
-           }
-          },
-          {"id": "n3f", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
-          {
-           "id": "n3g",
+           "id": "n3f",
            "name": "Completion",
            "children": [
             {
-             "id": "n3h",
+             "id": "n3g",
              "name": "Tab",
              "text": "Tab",
              "style": {"size": 11, "color": "$color-text", "weight": 500, "font": "$font-mono"}
             },
             {
-             "id": "n3i",
+             "id": "n3h",
              "name": "complete",
              "text": "complete",
              "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
@@ -246,7 +255,7 @@
            "style": {"layout": "row", "align": "center", "gap": 6, "padding": [3, 16, 6, 16]}
           }
          ],
-         "style": {"pin": {"left": 24, "right": 24, "top": 98}},
+         "style": {"pin": {"left": 24, "right": 24, "top": 82}},
          "fills": "overlay"
         }
        ],
@@ -273,83 +282,86 @@
            "props": {},
            "children": [
             {
-             "id": "n49",
+             "id": "n3i",
              "children": [
               {
-               "id": "n4a",
+               "id": "n49",
                "icon": "magnifying-glass",
                "name": "G",
                "style": {"color": "$color-text-muted", "size": 14}
               },
-              {"id": "n4b", "name": "Query", "style": {"color": "$color-text", "size": "$text-md"}, "text": "rev"},
-              {"id": "n4c", "name": "Caret", "style": {"fill": "$color-accent", "height": 16, "width": 1.5}}
+              {"id": "n4a", "name": "Query", "style": {"color": "$color-text", "size": "$text-md"}, "text": "rev"},
+              {"id": "n4b", "name": "Caret", "style": {"fill": "$color-accent", "height": 16, "width": 1.5}}
              ],
              "name": "Search",
              "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
             },
-            {"id": "n4d", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
-            {"id": "n4e", "name": "Commands", "component": "MacMenuTitle", "props": {"label": "Commands"}},
+            {"id": "n4c", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+            {
+             "id": "n4d",
+             "name": "review",
+             "component": "CmdRow",
+             "props": {
+              "format": "columns",
+              "name": "review",
+              "hint": "<scope>",
+              "detail": "Review recent changes",
+              "value": "project",
+              "state": "pressed"
+             }
+            },
+            {
+             "id": "n4e",
+             "name": "review-loop",
+             "component": "CmdRow",
+             "props": {
+              "format": "columns",
+              "name": "review-loop",
+              "hint": "",
+              "detail": "Review the working tree",
+              "value": "checks",
+              "state": "rest"
+             }
+            },
             {
              "id": "n4f",
-             "name": "review — Review recent changes in <scope>",
-             "component": "MacMenuItem",
+             "name": "review-pr",
+             "component": "CmdRow",
              "props": {
-              "label": "review — Review recent changes in <scope>",
-              "glyph": "chat-centered-text",
-              "shortcut": "project",
-              "keyed": "yes",
-              "state": "highlighted"
+              "format": "columns",
+              "name": "review-pr",
+              "hint": "",
+              "detail": "Review a pull request",
+              "value": "claude",
+              "state": "rest"
              }
             },
             {
              "id": "n4g",
-             "name": "review-loop — Review the working tree",
-             "component": "MacMenuItem",
+             "name": "diff",
+             "component": "CmdRow",
              "props": {
-              "label": "review-loop — Review the working tree",
-              "glyph": "puzzle-piece",
-              "shortcut": "checks",
-              "keyed": "yes",
+              "format": "columns",
+              "name": "diff",
+              "hint": "",
+              "detail": "Review working-tree changes",
+              "value": "",
               "state": "rest"
              }
             },
-            {
-             "id": "n4h",
-             "name": "review-pr — Review a pull request",
-             "component": "MacMenuItem",
-             "props": {
-              "label": "review-pr — Review a pull request",
-              "glyph": "chat-centered-text",
-              "shortcut": "claude",
-              "keyed": "yes",
-              "state": "rest"
-             }
-            },
+            {"id": "n4h", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
             {
              "id": "n4i",
-             "name": "diff — Review working-tree changes",
-             "component": "MacMenuItem",
-             "props": {
-              "label": "diff — Review working-tree changes",
-              "glyph": "git-diff",
-              "shortcut": "",
-              "keyed": "no",
-              "state": "rest"
-             }
-            },
-            {"id": "n4j", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
-            {
-             "id": "n4k",
              "name": "Completion",
              "children": [
               {
-               "id": "n4l",
+               "id": "n4j",
                "name": "Tab",
                "text": "Tab",
                "style": {"size": 11, "color": "$color-text", "weight": 500, "font": "$font-mono"}
               },
               {
-               "id": "n4m",
+               "id": "n4k",
                "name": "complete",
                "text": "complete",
                "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
@@ -411,7 +423,7 @@
                "style": {"size": 14, "color": "$color-text-muted", "weight": 400}
               }
              ],
-             "style": {"layout": "row", "align": "center", "height": 152.5, "justify": "center"}
+             "style": {"layout": "row", "align": "center", "height": 146.5, "justify": "center"}
             }
            ],
            "style": {"width": "full"}
@@ -638,89 +650,92 @@
            "props": {},
            "children": [
             {
-             "id": "n5p",
+             "id": "n4l",
              "children": [
               {
-               "id": "n5q",
+               "id": "n4m",
                "icon": "magnifying-glass",
                "name": "G",
                "style": {"color": "$color-text-muted", "size": 14}
               },
               {
-               "id": "n5r",
+               "id": "n5p",
                "name": "Query",
                "style": {"color": "$color-text", "size": "$text-md"},
                "text": "review apps/apple",
                "runs": [{"text": "review "}, {"text": "apps/apple", "style": {"color": "$color-text-muted"}}]
               },
-              {"id": "n5s", "name": "Caret", "style": {"fill": "$color-accent", "height": 16, "width": 1.5}}
+              {"id": "n5q", "name": "Caret", "style": {"fill": "$color-accent", "height": 16, "width": 1.5}}
              ],
              "name": "Search",
              "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
             },
-            {"id": "n5t", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
-            {"id": "n5u", "name": "Commands", "component": "MacMenuTitle", "props": {"label": "Commands"}},
+            {"id": "n5r", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+            {
+             "id": "n5s",
+             "name": "review",
+             "component": "CmdRow",
+             "props": {
+              "format": "columns",
+              "name": "review",
+              "hint": "<scope>",
+              "detail": "Review recent changes",
+              "value": "project",
+              "state": "pressed"
+             }
+            },
+            {
+             "id": "n5t",
+             "name": "review-loop",
+             "component": "CmdRow",
+             "props": {
+              "format": "columns",
+              "name": "review-loop",
+              "hint": "",
+              "detail": "Review the working tree",
+              "value": "checks",
+              "state": "rest"
+             }
+            },
+            {
+             "id": "n5u",
+             "name": "review-pr",
+             "component": "CmdRow",
+             "props": {
+              "format": "columns",
+              "name": "review-pr",
+              "hint": "",
+              "detail": "Review a pull request",
+              "value": "claude",
+              "state": "rest"
+             }
+            },
             {
              "id": "n5v",
-             "name": "review — Review recent changes in <scope>",
-             "component": "MacMenuItem",
+             "name": "diff",
+             "component": "CmdRow",
              "props": {
-              "label": "review — Review recent changes in <scope>",
-              "glyph": "chat-centered-text",
-              "shortcut": "project",
-              "keyed": "yes",
-              "state": "highlighted"
-             }
-            },
-            {
-             "id": "n5w",
-             "name": "review-loop — Review the working tree",
-             "component": "MacMenuItem",
-             "props": {
-              "label": "review-loop — Review the working tree",
-              "glyph": "puzzle-piece",
-              "shortcut": "checks",
-              "keyed": "yes",
+              "format": "columns",
+              "name": "diff",
+              "hint": "",
+              "detail": "Review working-tree changes",
+              "value": "",
               "state": "rest"
              }
             },
+            {"id": "n5w", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
             {
              "id": "n5x",
-             "name": "review-pr — Review a pull request",
-             "component": "MacMenuItem",
-             "props": {
-              "label": "review-pr — Review a pull request",
-              "glyph": "chat-centered-text",
-              "shortcut": "claude",
-              "keyed": "yes",
-              "state": "rest"
-             }
-            },
-            {
-             "id": "n5y",
-             "name": "diff — Review working-tree changes",
-             "component": "MacMenuItem",
-             "props": {
-              "label": "diff — Review working-tree changes",
-              "glyph": "git-diff",
-              "shortcut": "",
-              "keyed": "no",
-              "state": "rest"
-             }
-            },
-            {"id": "n5z", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
-            {
-             "id": "n60",
              "name": "Completion",
              "children": [
               {
-               "id": "n61",
+               "id": "n5y",
                "name": "Tab",
                "text": "Tab",
                "style": {"size": 11, "color": "$color-text", "weight": 500, "font": "$font-mono"}
               },
               {
-               "id": "n62",
+               "id": "n5z",
                "name": "complete",
                "text": "complete",
                "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
@@ -751,39 +766,39 @@
            "props": {},
            "children": [
             {
-             "id": "n66",
+             "id": "n60",
              "children": [
               {
-               "id": "n67",
+               "id": "n61",
                "icon": "magnifying-glass",
                "name": "G",
                "style": {"color": "$color-text-muted", "size": 14}
               },
               {
-               "id": "n68",
+               "id": "n62",
                "name": "Query",
                "style": {"color": "$color-text", "size": "$text-md"},
                "text": "review apps/apple…",
                "runs": [{"text": "review "}, {"text": "apps/apple…", "style": {"color": "$color-text-muted"}}]
               },
-              {"id": "n69", "name": "Caret", "style": {"fill": "$color-accent", "height": 16, "width": 1.5}}
+              {"id": "n66", "name": "Caret", "style": {"fill": "$color-accent", "height": 16, "width": 1.5}}
              ],
              "name": "Search",
              "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
             },
-            {"id": "n6a", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+            {"id": "n67", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
             {
-             "id": "n6b",
+             "id": "n68",
              "name": "Problem",
              "children": [
               {
-               "id": "n6c",
+               "id": "n69",
                "name": "warning-circle",
                "icon": "warning-circle",
                "style": {"size": 16, "color": "$color-danger"}
               },
               {
-               "id": "n6d",
+               "id": "n6a",
                "name": "Arguments must fit within 128 Ki",
                "text": "Arguments must fit within 128 KiB.",
                "style": {"size": 13, "color": "$color-danger-text", "weight": 400}
@@ -791,17 +806,17 @@
              ],
              "style": {"layout": "row", "align": "center", "gap": 8, "padding": [6, 14]}
             },
-            {"id": "n6e", "name": "Commands", "component": "MacMenuTitle", "props": {"label": "Commands"}},
             {
-             "id": "n6f",
-             "name": "review — Review recent changes in <scope>",
-             "component": "MacMenuItem",
+             "id": "n6b",
+             "name": "review",
+             "component": "CmdRow",
              "props": {
-              "label": "review — Review recent changes in <scope>",
-              "glyph": "chat-centered-text",
-              "shortcut": "project",
-              "keyed": "yes",
-              "state": "highlighted"
+              "format": "columns",
+              "name": "review",
+              "hint": "<scope>",
+              "detail": "Review recent changes",
+              "value": "project",
+              "state": "pressed"
              }
             }
            ],
@@ -834,53 +849,53 @@
            "props": {},
            "children": [
             {
-             "id": "n6k",
+             "id": "n6c",
              "children": [
               {
-               "id": "n6l",
+               "id": "n6d",
                "icon": "magnifying-glass",
                "name": "G",
                "style": {"color": "$color-text-muted", "size": 14}
               },
               {
-               "id": "n6m",
+               "id": "n6e",
                "name": "Query",
                "style": {"color": "$color-text", "size": "$text-md"},
                "text": "cd ~/kit-old",
                "runs": [{"text": "cd "}, {"text": "~/kit-old", "style": {"color": "$color-text-muted"}}]
               },
-              {"id": "n6n", "name": "Caret", "style": {"fill": "$color-accent", "height": 16, "width": 1.5}}
+              {"id": "n6f", "name": "Caret", "style": {"fill": "$color-accent", "height": 16, "width": 1.5}}
              ],
              "name": "Search",
              "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
             },
-            {"id": "n6o", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
-            {"id": "n6p", "name": "Commands", "component": "MacMenuTitle", "props": {"label": "Commands"}},
+            {"id": "n6k", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
             {
-             "id": "n6q",
-             "name": "cd [path] — Change working directory",
-             "component": "MacMenuItem",
+             "id": "n6l",
+             "name": "cd",
+             "component": "CmdRow",
              "props": {
-              "label": "cd [path] — Change working directory",
-              "glyph": "folder",
-              "shortcut": "",
-              "keyed": "no",
-              "state": "highlighted"
+              "format": "columns",
+              "name": "cd",
+              "hint": "[path]",
+              "detail": "Change working directory",
+              "value": "",
+              "state": "pressed"
              }
             },
-            {"id": "n6r", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
+            {"id": "n6m", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
             {
-             "id": "n6s",
+             "id": "n6n",
              "name": "Completion",
              "children": [
               {
-               "id": "n6t",
+               "id": "n6o",
                "name": "Tab",
                "text": "Tab",
                "style": {"size": 11, "color": "$color-text", "weight": 500, "font": "$font-mono"}
               },
               {
-               "id": "n6u",
+               "id": "n6p",
                "name": "complete",
                "text": "complete",
                "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
@@ -998,34 +1013,34 @@
            "props": {},
            "children": [
             {
-             "id": "n7b",
+             "id": "n6q",
              "children": [
               {
-               "id": "n7c",
+               "id": "n6r",
                "icon": "magnifying-glass",
                "name": "G",
                "style": {"color": "$color-text-muted", "size": 14}
               },
-              {"id": "n7d", "name": "Query", "style": {"color": "$color-text", "size": "$text-md"}, "text": "compact"},
-              {"id": "n7e", "name": "Caret", "style": {"fill": "$color-accent", "height": 16, "width": 1.5}}
+              {"id": "n6s", "name": "Query", "style": {"color": "$color-text", "size": "$text-md"}, "text": "compact"},
+              {"id": "n6t", "name": "Caret", "style": {"fill": "$color-accent", "height": 16, "width": 1.5}}
              ],
              "name": "Search",
              "style": {"align": "center", "gap": 8, "height": 36, "layout": "row", "padding": [0, 14]}
             },
-            {"id": "n7f", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
-            {"id": "n7g", "name": "Commands", "component": "MacMenuTitle", "props": {"label": "Commands"}},
+            {"id": "n6u", "name": "MacMenuRule", "component": "MacMenuRule", "props": {}},
             {
-             "id": "n7h",
-             "name": "compact — idle only · Compact session context",
-             "component": "MacMenuItem",
+             "id": "n7b",
+             "name": "compact",
+             "component": "CmdRow",
              "props": {
-              "label": "compact — idle only · Compact session context",
-              "glyph": "arrows-in-line-vertical",
-              "shortcut": "",
-              "keyed": "no",
-              "state": "disabled"
+              "format": "columns",
+              "name": "compact",
+              "hint": "",
+              "detail": "idle only · Compact session context",
+              "value": "",
+              "state": "rest"
              },
-             "parts": {"Label": {"opacity": 0.78}, "Glyph": {"opacity": 0.78}}
+             "parts": {"Name": {"color": "$color-text-muted"}, "Detail": {"color": "$color-text-muted"}}
             }
            ],
            "style": {"width": "full"}
@@ -1984,9 +1999,9 @@
                    "props": {
                     "name": "review",
                     "detail": "Review recent changes in <scope>",
-                    "glyph": "chat-centered-text",
                     "value": "project",
-                    "checked": "no"
+                    "checked": "no",
+                    "format": "stacked"
                    },
                    "style": {"opacity": 1}
                   },
@@ -1997,9 +2012,9 @@
                    "props": {
                     "name": "model",
                     "detail": "Change session model",
-                    "glyph": "sparkle",
                     "value": "GPT-6 Luna",
-                    "checked": "no"
+                    "checked": "no",
+                    "format": "stacked"
                    },
                    "style": {"opacity": 1}
                   },
@@ -2016,9 +2031,9 @@
                    "props": {
                     "name": "diff",
                     "detail": "Review working-tree changes",
-                    "glyph": "git-diff",
                     "value": "2 files",
-                    "checked": "no"
+                    "checked": "no",
+                    "format": "stacked"
                    },
                    "style": {"opacity": 1}
                   },
@@ -2029,9 +2044,9 @@
                    "props": {
                     "name": "files",
                     "detail": "Open a workspace file",
-                    "glyph": "file",
                     "value": "",
-                    "checked": "no"
+                    "checked": "no",
+                    "format": "stacked"
                    },
                    "style": {"opacity": 1}
                   }
@@ -2155,47 +2170,47 @@
                  "children": [
                   {
                    "id": "nol",
-                   "component": "CmdRow",
                    "name": "C1",
+                   "component": "CmdRow",
                    "props": {
                     "detail": "Review recent changes in <scope>",
-                    "glyph": "chat-centered-text",
                     "name": "review",
                     "state": "pressed",
-                    "value": "project"
+                    "value": "project",
+                    "format": "stacked"
                    }
                   },
                   {
                    "id": "nom",
-                   "component": "CmdRow",
                    "name": "C2",
+                   "component": "CmdRow",
                    "props": {
                     "detail": "Review a pull request",
-                    "glyph": "chat-centered-text",
                     "name": "review-pr",
-                    "value": "claude"
+                    "value": "claude",
+                    "format": "stacked"
                    }
                   },
                   {
                    "id": "non",
-                   "component": "CmdRow",
                    "name": "C4",
+                   "component": "CmdRow",
                    "props": {
                     "detail": "Review the working tree",
-                    "glyph": "puzzle-piece",
                     "name": "review-loop",
-                    "value": "checks"
+                    "value": "checks",
+                    "format": "stacked"
                    }
                   },
                   {
                    "id": "noo",
-                   "component": "CmdRow",
                    "name": "C3",
+                   "component": "CmdRow",
                    "props": {
                     "detail": "Review working-tree changes",
-                    "glyph": "git-diff",
                     "name": "diff",
-                    "value": "2 files"
+                    "value": "2 files",
+                    "format": "stacked"
                    }
                   }
                  ],
