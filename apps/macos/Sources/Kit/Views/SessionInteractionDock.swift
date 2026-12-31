@@ -21,6 +21,7 @@ struct SessionInteractionDock: View {
     /// Set when dictated words land in the answer, so the field comes back
     /// focused with the caret after them.
     @State private var dictatedInto = false
+    @State private var editing = false
 
     /// A request and its question; a recording belongs to the one it was
     /// started on.
@@ -61,16 +62,15 @@ struct SessionInteractionDock: View {
                                          cancel: cancelFromKeyboard,
                                          autofocus: field.autofocus || dictatedInto,
                                          caretAtEnd: dictatedInto,
-                                         focusRequest: field.focusRequest, returnFocus: field.returnFocus)
+                                         focusRequest: field.focusRequest, returnFocus: field.returnFocus,
+                                         editing: $editing)
                     if #available(macOS 26, *), dictates {
                         DictationMic(dictation: dictation, size: 24, iconSize: 13)
                     }
                 }
             }
             .padding(.trailing, dictates ? 4 : 0)
-            .frame(height: 32)
-            .background(theme.surface, in: RoundedRectangle(cornerRadius: 3))
-            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(theme.focusBorder))
+            .micaFieldSurface(focused: editing && !dictating, focusColor: theme.focusBorder)
             .disabled(!field.enabled)
             if #available(macOS 26, *), dictation.hasNotice { DictationNotice(dictation: dictation) }
         }

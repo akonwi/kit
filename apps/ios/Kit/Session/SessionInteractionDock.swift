@@ -34,8 +34,9 @@ struct SessionInteractionDock: View {
                 }
                 .padding(.leading, 14)
                 .padding(.trailing, 6)
-                .frame(minHeight: 44)
-                .background(Theme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .micaFieldSurface(focused: typing)
+                // While disconnected, Done must still be able to finish a recording.
+                .disabled(!field.enabled && !dictation.isActive)
                 if let problem = dictation.problem {
                     DictationProblemLine(problem: problem, dismiss: dictation.dismissProblem)
                 }
@@ -49,13 +50,14 @@ struct SessionInteractionDock: View {
         } else {
             textField(field)
                 .padding(.horizontal, 14)
-                .background(Theme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .micaFieldSurface(focused: typing)
+                .disabled(!field.enabled)
         }
     }
 
     private func textField(_ field: InteractionAnswerField) -> some View {
         TextField(field.prompt, text: field.text, axis: .vertical)
-            .font(.system(size: 17))
+            .font(.body)
             .lineLimit(1...5)
             .focused($typing)
             .textInputAutocapitalization(field.pastesAddress ? .never : .sentences)

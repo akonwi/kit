@@ -30,6 +30,23 @@ final class InteractionTextInputTests: XCTestCase {
         }
     }
 
+    func testEditingTracksFocusBeforeTyping() {
+        let window = NSWindow(testContentRect: NSRect(x: 0, y: 0, width: 300, height: 36))
+        defer { window.close() }
+        let box = InteractionInputBox()
+        var editing = false
+        box.field.editing = Binding(get: { editing }, set: { editing = $0 })
+        window.contentView = box
+        for fromComposer in [false, true] {
+            if fromComposer { box.field.selectText(nil) }
+            else { XCTAssertTrue(window.makeFirstResponder(box.field)) }
+            XCTAssertNotNil(box.field.currentEditor())
+            XCTAssertTrue(editing)
+            XCTAssertTrue(window.makeFirstResponder(nil))
+            XCTAssertFalse(editing)
+        }
+    }
+
     func testFieldEditorCommandsKeepInteractionNavigation() {
         var actions: [String] = []
         let input = InteractionTextInput(text: .constant(""), prompt: "Answer",
