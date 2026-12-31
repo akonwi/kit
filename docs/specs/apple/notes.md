@@ -18,8 +18,7 @@ owns sharing, revisions and persistence.
   original session, all its forks and the agent share the saved notes.
 - A fork of a fork shares the same notes. Starting an independent session
   in the same folder does not. Renaming or archiving doesn't change what
-  is shared. Offer Notes only when the session supports a scratchpad;
-  temporary sessions have none.
+  is shared. Offer Notes only when the session supports a scratchpad.
 - Load through the active server and session. The server identifies the
   shared document. Never use a path, session title or a locally inferred
   parent to identify it. Notes isn't a file in the checkout.

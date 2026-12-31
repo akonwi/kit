@@ -27,9 +27,8 @@ composer commands.
   command and state, with elapsed time while running and time since
   completion otherwise. Tapping the row opens the log. **Stop** has its
   own hit target and never opens the row.
-- [Temporary sessions](sessions.md) support terminals but not background
-  tasks. Omit the Tasks group. [Removing a server](servers.md) detaches
-  this client without closing terminals or stopping tasks on that server.
+- [Removing a server](servers.md) detaches this client without closing
+  terminals or stopping tasks on that server.
 - Push a terminal or log within Shell, with the title above the server and
   folder. A link from Chat switches to Shell and opens that exact run.
   Back returns to the list at the same position; Back there returns to

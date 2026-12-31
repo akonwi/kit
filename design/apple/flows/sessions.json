@@ -841,51 +841,6 @@
     {"when": {"context": "unknown"}, "parts": {"contextData": {"hidden": true}, "contextMissing": {"hidden": false}}},
     {"when": {"usage": "unknown"}, "parts": {"usageData": {"hidden": true}, "usageMissing": {"hidden": false}}}
    ]
-  },
-  "TemporarySessionOption": {
-   "name": "TemporarySessionOption",
-   "props": {"on": "off", "state": "rest"},
-   "children": [
-    {
-     "name": "Card",
-     "children": [
-      {
-       "component": "IOSItem",
-       "children": [
-        {
-         "name": "IOSSwitch",
-         "component": "IOSSwitch",
-         "props": {"on": "{on}", "state": "{state}"},
-         "fills": "trailing"
-        }
-       ],
-       "props": {"label": "Temporary session", "edge": "last", "accessory": "none"}
-      }
-     ],
-     "style": {
-      "layout": "column",
-      "align": "stretch",
-      "fill": "$ios-cell",
-      "radius": 26,
-      "continuous": true,
-      "margin": [0, 16]
-     }
-    },
-    {
-     "name": "Kept in memory until you dispose",
-     "text": "Kept in memory until you dispose of it or the server stops.",
-     "style": {
-      "size": 13,
-      "color": "$color-text-muted",
-      "weight": 400,
-      "width": "full",
-      "wrap": true,
-      "line_height": 18,
-      "margin": [0, 32]
-     }
-    }
-   ],
-   "style": {"layout": "column", "align": "stretch", "gap": 8, "width": "full"}
   }
  },
  "boards": [
@@ -1894,7 +1849,7 @@
        "id": "n7i",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "⌘T opens a New session tab: the launcher. With one server, + at the sidebar's top right does too; grouped, each server's + opens it on that server with the form showing. Its row sits at the top of its server's group in the sidebar. It lists that server's sessions, active first and then recent, with a search over titles and folders; ↑↓ move the highlight and ↩ opens it in this tab. New session opens the form over the window: server, folder, an optional name, model and thinking, and whether the session is temporary. On this Mac the folder is chosen with Choose…; on another machine it's typed as a path there. Create opens the session in the tab that asked for it."
+       "text": "⌘T opens a New session tab: the launcher. With one server, + at the sidebar's top right does too; grouped, each server's + opens it on that server with the form showing. Its row sits at the top of its server's group in the sidebar. It lists that server's sessions, active first and then recent, with a search over titles and folders; ↑↓ move the highlight and ↩ opens it in this tab. New session opens the form over the window: server, folder, an optional name, model and thinking. On this Mac the folder is chosen with Choose…; on another machine it's typed as a path there. Create opens the session in the tab that asked for it."
       }
      ],
      "name": "Heading",
@@ -2220,22 +2175,16 @@
                           {"id": "nav", "name": "Mark box", "style": {"height": 14, "width": 14}},
                           {
                            "id": "naw",
+                           "name": "Title",
+                           "style": {"align": "baseline", "gap": 8, "grow": 1, "layout": "row"},
                            "children": [
                             {
                              "id": "nax",
                              "name": "T",
                              "style": {"color": "$color-text", "size": "$text-sm", "truncate": "end"},
                              "text": "Try the OKLab fallback"
-                            },
-                            {
-                             "id": "nay",
-                             "name": "Temporary",
-                             "style": {"color": "$color-text-muted", "size": 11},
-                             "text": "Temporary"
                             }
-                           ],
-                           "name": "Title",
-                           "style": {"align": "baseline", "gap": 8, "grow": 1, "layout": "row"}
+                           ]
                           },
                           {
                            "id": "naz",
@@ -2708,22 +2657,16 @@
                           {"id": "nnf", "name": "Mark box", "style": {"height": 14, "width": 14}},
                           {
                            "id": "nng",
+                           "name": "Title",
+                           "style": {"align": "baseline", "gap": 8, "grow": 1, "layout": "row"},
                            "children": [
                             {
                              "id": "nnh",
                              "name": "T",
                              "style": {"color": "$color-text", "size": "$text-sm", "truncate": "end"},
                              "text": "Try the OKLab fallback"
-                            },
-                            {
-                             "id": "nni",
-                             "name": "Temporary",
-                             "style": {"color": "$color-text-muted", "size": 11},
-                             "text": "Temporary"
                             }
-                           ],
-                           "name": "Title",
-                           "style": {"align": "baseline", "gap": 8, "grow": 1, "layout": "row"}
+                           ]
                           },
                           {
                            "id": "nnj",
@@ -2876,6 +2819,10 @@
           },
           {
            "id": "nnw",
+           "component": "MacSheet",
+           "name": "New session form",
+           "props": {"title": "New session"},
+           "style": {"pin": {"center_x": 0, "top": 150}},
            "children": [
             {
              "id": "nnx",
@@ -3001,33 +2948,6 @@
              "name": "Model row",
              "style": {"gap": 12, "layout": "row"}
             },
-            {
-             "id": "noh",
-             "children": [
-              {"id": "noi", "component": "MacSwitch", "name": "Switch", "props": {"on": "off", "size": "small"}},
-              {
-               "id": "noj",
-               "children": [
-                {
-                 "id": "nok",
-                 "name": "Label",
-                 "style": {"color": "$color-text", "size": "$text-sm"},
-                 "text": "Temporary session"
-                },
-                {
-                 "id": "nol",
-                 "name": "Note",
-                 "style": {"color": "$color-text-muted", "size": "$text-xs", "width": "full", "wrap": true},
-                 "text": "Not saved. Gone when you delete it or this Mac’s server stops."
-                }
-               ],
-               "name": "Text",
-               "style": {"gap": 2, "grow": 1, "layout": "column"}
-              }
-             ],
-             "name": "Temporary",
-             "style": {"align": "start", "gap": 10, "layout": "row", "margin": [4, 0, 0, 0]}
-            },
             {"id": "nom", "component": "MacButton", "fills": "actions", "name": "Cancel", "props": {"label": "Cancel"}},
             {
              "id": "non",
@@ -3036,11 +2956,7 @@
              "name": "Create",
              "props": {"label": "Create", "variant": "primary"}
             }
-           ],
-           "component": "MacSheet",
-           "name": "New session form",
-           "props": {"title": "New session"},
-           "style": {"pin": {"center_x": 0, "top": 150}}
+           ]
           }
          ]
         }
@@ -3064,10 +2980,13 @@
          "id": "nsu",
          "name": "Cap",
          "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 12},
-         "text": "3 · On another machine · typed folder, temporary"
+         "text": "3 · On another machine · typed folder"
         },
         {
          "id": "noo",
+         "component": "MacSheet",
+         "name": "New session form",
+         "props": {"title": "New session"},
          "children": [
           {
            "id": "nop",
@@ -3166,33 +3085,6 @@
            "name": "Model row",
            "style": {"gap": 12, "layout": "row"}
           },
-          {
-           "id": "np9",
-           "children": [
-            {"id": "npa", "component": "MacSwitch", "name": "Switch", "props": {"on": "on", "size": "small"}},
-            {
-             "id": "npb",
-             "children": [
-              {
-               "id": "npc",
-               "name": "Label",
-               "style": {"color": "$color-text", "size": "$text-sm"},
-               "text": "Temporary session"
-              },
-              {
-               "id": "npd",
-               "name": "Note",
-               "style": {"color": "$color-text-muted", "size": "$text-xs", "width": "full", "wrap": true},
-               "text": "Not saved. Gone when you delete it or ranger’s server stops."
-              }
-             ],
-             "name": "Text",
-             "style": {"gap": 2, "grow": 1, "layout": "column"}
-            }
-           ],
-           "name": "Temporary",
-           "style": {"align": "start", "gap": 10, "layout": "row", "margin": [4, 0, 0, 0]}
-          },
           {"id": "npe", "component": "MacButton", "fills": "actions", "name": "Cancel", "props": {"label": "Cancel"}},
           {
            "id": "npf",
@@ -3201,10 +3093,7 @@
            "name": "Create",
            "props": {"label": "Create", "variant": "primary"}
           }
-         ],
-         "component": "MacSheet",
-         "name": "New session form",
-         "props": {"title": "New session"}
+         ]
         }
        ]
       },
@@ -3221,6 +3110,9 @@
         },
         {
          "id": "npg",
+         "component": "MacSheet",
+         "name": "New session form",
+         "props": {"title": "New session"},
          "children": [
           {
            "id": "nph",
@@ -3342,33 +3234,6 @@
             "radius": "$radius-md"
            }
           },
-          {
-           "id": "nru",
-           "children": [
-            {"id": "nrv", "component": "MacSwitch", "name": "Switch", "props": {"on": "off", "size": "small"}},
-            {
-             "id": "nrw",
-             "children": [
-              {
-               "id": "nrx",
-               "name": "Label",
-               "style": {"color": "$color-text", "size": "$text-sm"},
-               "text": "Temporary session"
-              },
-              {
-               "id": "nry",
-               "name": "Note",
-               "style": {"color": "$color-text-muted", "size": "$text-xs", "width": "full", "wrap": true},
-               "text": "Not saved. Gone when you delete it or this Mac’s server stops."
-              }
-             ],
-             "name": "Text",
-             "style": {"gap": 2, "grow": 1, "layout": "column"}
-            }
-           ],
-           "name": "Temporary",
-           "style": {"align": "start", "gap": 10, "layout": "row", "margin": [4, 0, 0, 0]}
-          },
           {"id": "nrz", "component": "MacButton", "fills": "actions", "name": "Cancel", "props": {"label": "Cancel"}},
           {
            "id": "ns0",
@@ -3377,10 +3242,7 @@
            "name": "Create",
            "props": {"label": "Create", "variant": "primary", "state": "disabled"}
           }
-         ],
-         "component": "MacSheet",
-         "name": "New session form",
-         "props": {"title": "New session"}
+         ]
         }
        ]
       },
@@ -3516,33 +3378,6 @@
            "style": {"gap": 12, "layout": "row"}
           },
           {
-           "id": "nsm",
-           "children": [
-            {"id": "nsn", "component": "MacSwitch", "name": "Switch", "props": {"on": "off", "size": "small"}},
-            {
-             "id": "nso",
-             "children": [
-              {
-               "id": "nsp",
-               "name": "Label",
-               "style": {"color": "$color-text", "size": "$text-sm"},
-               "text": "Temporary session"
-              },
-              {
-               "id": "nsq",
-               "name": "Note",
-               "style": {"color": "$color-text-muted", "size": "$text-xs", "width": "full", "wrap": true},
-               "text": "Not saved. Gone when you delete it or this Mac’s server stops."
-              }
-             ],
-             "name": "Text",
-             "style": {"gap": 2, "grow": 1, "layout": "column"}
-            }
-           ],
-           "name": "Temporary",
-           "style": {"align": "start", "gap": 10, "layout": "row", "margin": [4, 0, 0, 0]}
-          },
-          {
            "id": "nt6",
            "children": [
             {"id": "nt7", "icon": "warning-circle", "name": "G", "style": {"color": "$color-danger", "size": 13}},
@@ -3604,7 +3439,7 @@
        "id": "ntd",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "Rename selects the title in the sidebar row or top tab without switching sessions. Return saves and Esc cancels. In the command palette (⌘P), /name edits the current title and /fork starts a new session from its history. The fork appears under its parent and starts working if you gave it a first message. Open in the toast takes you there. Delete asks first; a temporary session’s alert says it’s removed from the server’s memory. When a server can’t be reached, the menu disables Rename and Delete and says why."
+       "text": "Rename selects the title in the sidebar row or top tab without switching sessions. Return saves and Esc cancels. In the command palette (⌘P), /name edits the current title and /fork starts a new session from its history. The fork appears under its parent and starts working if you gave it a first message. Open in the toast takes you there. Delete asks first and warns if running tasks will stop. When a server can’t be reached, the menu disables Rename and Delete and says why."
       }
      ],
      "name": "Heading",
@@ -6035,7 +5870,7 @@
        "id": "n1ku",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "+ opens New session on the latest server and folder. Switching servers reloads models and folders. While typing a path, choose from up to five recent folders. Model and Thinking use the server defaults. Name is optional. Temporary session starts off. Keep the selection while fixing a folder or retrying. Create opens the session when the server confirms."
+       "text": "+ opens New session on the latest server and folder. Switching servers reloads models and folders. While typing a path, choose from up to five recent folders. Model and Thinking use the server defaults. Name is optional. Create opens the session when the server confirms."
       }
      ],
      "name": "Heading",
@@ -6262,12 +6097,6 @@
                  ],
                  "name": "Configuration",
                  "style": {"align": "stretch", "layout": "column"}
-                },
-                {
-                 "id": "nts",
-                 "name": "TemporarySessionOption",
-                 "component": "TemporarySessionOption",
-                 "props": {"on": "off", "state": "rest"}
                 }
                ]
               }
@@ -6767,12 +6596,6 @@
                  ],
                  "name": "Configuration",
                  "style": {"align": "stretch", "layout": "column"}
-                },
-                {
-                 "id": "ntt",
-                 "name": "TemporarySessionOption",
-                 "component": "TemporarySessionOption",
-                 "props": {"on": "on", "state": "rest"}
                 }
                ]
               }
@@ -7032,12 +6855,6 @@
                    "style": {"align": "start", "gap": 6, "layout": "row", "margin": [8, 32, 0, 32]}
                   }
                  ]
-                },
-                {
-                 "id": "ntu",
-                 "name": "TemporarySessionOption",
-                 "component": "TemporarySessionOption",
-                 "props": {"on": "off", "state": "rest"}
                 }
                ]
               }
@@ -7300,12 +7117,6 @@
                    "style": {"align": "start", "gap": 6, "layout": "row", "margin": [8, 32, 0, 32]}
                   }
                  ]
-                },
-                {
-                 "id": "ntv",
-                 "name": "TemporarySessionOption",
-                 "component": "TemporarySessionOption",
-                 "props": {"on": "off", "state": "disabled"}
                 }
                ]
               }

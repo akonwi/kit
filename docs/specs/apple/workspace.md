@@ -121,8 +121,7 @@ first.
 ### Tabs (iPhone 1)
 
 - Show **Chat, Diff, Files, Notes, Shell** in that order. Omit Notes when
-  the session has no scratchpad. [Temporary sessions](sessions.md) show
-  **Chat, Diff, Files, Shell** with no gap or disabled tab.
+  the session has no scratchpad.
 - Restore tabs by name, not position. If a restored tab isn’t available,
   select Chat. A connection failure alone never removes Notes.
 - Each tab keeps its own scroll position, open file and back stack, so

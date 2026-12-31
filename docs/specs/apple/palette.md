@@ -19,9 +19,9 @@ components. See the [Vellum export](../../../design/apple/flows/palette.json).
   exact matches, prefixes, word boundaries and consecutive letters. Give
   names more weight than aliases and aliases more than descriptions.
   Break ties in catalog order.
-- Omit actions the session doesn't offer, such as Scratchpad in a temporary
-  session. Keep temporarily unavailable commands searchable. Dim the row,
-  keep the reason legible and announce it with the command to VoiceOver.
+- Omit actions the session doesn't offer. Keep temporarily unavailable
+  commands searchable. Dim the row, keep the reason legible and announce
+  it with the command to VoiceOver.
   Check availability again on activation. If the command disappeared,
   refresh the list rather than running another row in its place.
 - Keep the query separate from the message. Dismissal restores the text,

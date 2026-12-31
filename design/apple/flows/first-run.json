@@ -1913,6 +1913,9 @@
         },
         {
          "id": "n1x0",
+         "component": "MacSheet",
+         "name": "New session form",
+         "props": {"title": "New session"},
          "children": [
           {
            "id": "n1x1",
@@ -2039,33 +2042,6 @@
             "radius": "$radius-md"
            }
           },
-          {
-           "id": "n1xk",
-           "children": [
-            {"id": "n1xl", "component": "MacSwitch", "name": "Switch", "props": {"on": "off", "size": "small"}},
-            {
-             "id": "n1xm",
-             "children": [
-              {
-               "id": "n1xn",
-               "name": "Label",
-               "style": {"color": "$color-text", "size": "$text-sm"},
-               "text": "Temporary session"
-              },
-              {
-               "id": "n1xo",
-               "name": "Note",
-               "style": {"color": "$color-text-muted", "size": "$text-xs", "width": "full", "wrap": true},
-               "text": "Not saved. Gone when you delete it or this Mac’s server stops."
-              }
-             ],
-             "name": "Text",
-             "style": {"gap": 2, "grow": 1, "layout": "column"}
-            }
-           ],
-           "name": "Temporary",
-           "style": {"align": "start", "gap": 10, "layout": "row", "margin": [4, 0, 0, 0]}
-          },
           {"id": "n1xp", "component": "MacButton", "fills": "actions", "name": "Cancel", "props": {"label": "Cancel"}},
           {
            "id": "n1xq",
@@ -2074,10 +2050,7 @@
            "name": "Create",
            "props": {"label": "Create", "variant": "primary", "state": "disabled"}
           }
-         ],
-         "component": "MacSheet",
-         "name": "New session form",
-         "props": {"title": "New session"}
+         ]
         }
        ],
        "style": {"layout": "column", "align": "stretch", "width": 544, "gap": 12}

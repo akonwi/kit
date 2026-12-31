@@ -66,14 +66,12 @@ A session has one status at a time, and both apps mark it the same way:
   picks.
 - With no sessions, show the [empty launcher](first-run.md#workspace-04).
 - The launcher lists one server's sessions: active ones first (working or
-  waiting, with their status in words), then recent ones with their age. A
-  temporary session says so after its title. A server menu beside **New
-  session** picks the server.
+  waiting, with their status in words), then recent ones with their age.
+  A menu beside **New session** picks the server.
 - Typing filters by title and folder. ↑ and ↓ move the highlight, and ↩
   opens the highlighted session in this tab.
 - **New session** opens the form over the window: Server, Folder, Name
-  (optional), Model and Thinking, and **Temporary session** ("Not saved.
-  Gone when you delete it or this Mac's server stops.").
+  (optional), Model and Thinking.
 - On this Mac the folder is shown as a path with **Choose…**, which opens
   the folder picker. On another machine the field is a typed path, labelled
   with the server ("Folder on ranger"), with a note that `~` is your home
@@ -89,8 +87,7 @@ A session has one status at a time, and both apps mark it the same way:
 ### Rename, fork and delete (Mac 3)
 
 - Rename and Delete are in a row's and a tab's menu. In the command palette
-  (⌘P), `/name` renames and `/fork` forks the current session; `/delete`
-  disposes of a temporary one.
+  (⌘P), `/name` renames and `/fork` forks the current session.
 - **Rename** selects the title in place, without opening or switching
   sessions. Replace only the title in the sidebar row or top tab. Keep the
   status mark and indentation, pause dragging and hide the tab's close
@@ -110,9 +107,7 @@ A session has one status at a time, and both apps mark it the same way:
   **Open**.
 - **Delete…** asks first, in the words every Kit client uses: "Delete this
   session", "This cannot be undone." When it has running tasks the message
-  reads "Running tasks will stop. This cannot be undone." A temporary
-  session's alert is "Dispose temporary session?" and says it's removed
-  from the server's memory.
+  reads "Running tasks will stop. This cannot be undone."
 
 ### Hidden sidebar and top tabs (Mac 4)
 
@@ -171,9 +166,8 @@ A session has one status at a time, and both apps mark it the same way:
   ranger", "Its sessions show their state from 9:38 AM.", and **Retry**. Its
   rows keep their last-seen state under a hollow ring, with "Was asking: …"
   or "Was running …", sort with the idle rows, and leave Needs you.
-- A long press lifts the row and offers **Rename…** and **Delete…**
-  (**Dispose…** for a temporary session). Both are off while the server
-  can't be reached.
+- A long press lifts the row and offers **Rename…** and **Delete…**.
+  Both are off while the server can't be reached.
 - With nothing to list: "No sessions yet", "Sessions from This Mac show up
   here, including ones you start on your Mac."
 
@@ -190,10 +184,7 @@ A session has one status at a time, and both apps mark it the same way:
   muted and the rest bold, and a footer: "Or type any path. `~` is your home
   folder on This Mac, /Users/akonwi." Tapping a folder picks it.
 - Model and Thinking are pickers that start on the server's defaults. Name
-  is optional. Below Name, show **Temporary session**, off on each new
-  sheet. Explain “Kept in memory until you dispose of it or the server
-  stops.” Keep the choice through folder edits, server changes and errors.
-  Lock it while creation is pending or unconfirmed.
+  is optional.
 - When the server refuses the folder, the field is outlined in the danger
   colour and says "No folder at ~/Developer/kits on This Mac."
 - When models don't load, Model shows **Reload**, the error shows under the
@@ -205,28 +196,11 @@ A session has one status at a time, and both apps mark it the same way:
   to refresh Sessions before trying again; Create and the server segments
   stay off.
 
-### Temporary sessions (iPhone 2 and Workspace iPhone 1)
-
-- Remember the server and session ID before sending Create. Temporary
-  sessions don’t appear in normal server listings. On refresh, reconnect
-  or relaunch, check each remembered ID directly. Do this even if the
-  creation reply was lost. Don’t repeat Create or switch to a saved session.
-- Merge confirmed temporary sessions into Sessions once each. Show
-  **Temporary** after the title. Keep the reference through a disconnect,
-  not a local transcript. Back leaves the session running. Forget the
-  reference on disposal, confirmed absence or removal of its server.
-  See [ADR 0009](../../adrs/0009-keep-temporary-sessions-process-local.md).
-- Open [Chat, Diff, Files and Shell](workspace.md#tabs-iphone-1). Omit
-  Scratchpad and disable Fork with “Temporary sessions can’t be forked”.
-  **Dispose…** asks “Dispose temporary session?” before removing it from
-  server memory and stopping its work. Cancel leaves it running.
-
 ### Rename, fork and delete (iPhone 3)
 
 - **•••** in a session's header opens its menu: **Details**, then
-  **Rename…** and **Fork…**, then **Delete…** in red (**Dispose…** for a
-  temporary session). Rename and Fork are also in the composer's command
-  search.
+  **Rename…** and **Fork…**, then **Delete…** in red. Rename and Fork
+  are also in the composer's command search.
 - **Rename session** is a short sheet over the keyboard, with the current
   title. Save is off until the name changes, and waits for the server.
 - **Fork session** has Name (optional) and First message (optional), and
@@ -247,7 +221,6 @@ A session has one status at a time, and both apps mark it the same way:
 
 ## Changes from the shipped apps
 
-- **iPhone creation.** New session adds the Mac’s Temporary session option.
 - **iPhone list.** A section at the top replaces the shipped **Needs you**
   filter and count. Only servers are filters.
 - **iPhone session menu.** The shipped menu holds Changes, Open File…,
