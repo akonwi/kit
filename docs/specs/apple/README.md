@@ -42,6 +42,7 @@ as the target. Copying an image or file is a separate action.
 | Review: commenting on lines and text, sending comments, changed lines | [review.md](review.md) |
 | Interactions: questions, approvals and sign-ins that wait on you | [interactions.md](interactions.md) |
 | Composer: writing, attachments, model, commands, shell, queue, dictation | [composer.md](composer.md) |
+| Share to Kit: iPhone share sheet, drafts, sending and recovery | [share.md](share.md) |
 | Command palette: search, arguments, choices and recovery | [palette.md](palette.md) |
 | Session details: context, usage and MCP server status | [details.md](details.md) |
 | Sessions: the sidebar and list, starting, renaming, forking and deleting | [sessions.md](sessions.md) |

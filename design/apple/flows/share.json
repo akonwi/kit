@@ -1,0 +1,1582 @@
+{
+ "vellum": 2,
+ "uses": ["composer.json"],
+ "icons": "../../icons-mica",
+ "tokens": {},
+ "themes": {},
+ "components": {
+  "SharePicker": {
+   "name": "SharePicker",
+   "props": {"summary": "CSS Color Module Level 4"},
+   "children": [
+    {
+     "name": "Share to Kit",
+     "component": "IOSHeader",
+     "props": {"title": "Share to Kit", "mode": "inline", "subtitled": "yes", "subtitle": "{summary}"},
+     "children": [
+      {
+       "name": "IOSCircle",
+       "component": "IOSCircle",
+       "props": {"glyph": "xmark", "kind": "glass"},
+       "fills": "leading",
+       "style": {"width": 44, "height": 44}
+      },
+      {
+       "name": "Space",
+       "children": [],
+       "style": {"layout": "row", "align": "center", "grow": 1, "height": 1},
+       "fills": "trailing"
+      }
+     ]
+    },
+    {
+     "name": "Results",
+     "children": [],
+     "style": {"layout": "column", "align": "stretch", "gap": 16, "grow": 1},
+     "slot": "children"
+    }
+   ],
+   "style": {
+    "layout": "column",
+    "align": "stretch",
+    "width": 402,
+    "height": 690,
+    "radius": 36,
+    "continuous": true,
+    "clip": true,
+    "fill": "$ios-grouped",
+    "gap": 16,
+    "padding": [10, 0, 16, 0],
+    "border": {"color": "$color-border", "width": 1}
+   }
+  },
+  "ShareReview": {
+   "name": "ShareReview",
+   "props": {"back": "rest"},
+   "children": [
+    {
+     "name": "Share to Kit",
+     "component": "IOSHeader",
+     "props": {"title": "Share to Kit", "mode": "inline"},
+     "children": [
+      {
+       "name": "IOSCircle",
+       "component": "IOSCircle",
+       "props": {"kind": "glass", "glyph": "chevron-left", "state": "{back}"},
+       "fills": "leading",
+       "style": {"width": 44, "height": 44}
+      },
+      {
+       "name": "Space",
+       "children": [],
+       "style": {"layout": "row", "align": "center", "grow": 1, "height": 1},
+       "fills": "trailing"
+      }
+     ]
+    },
+    {
+     "name": "Body",
+     "children": [],
+     "style": {"layout": "column", "align": "stretch", "gap": 20, "grow": 1},
+     "slot": "children"
+    },
+    {
+     "name": "Footer",
+     "children": [],
+     "style": {"layout": "column", "align": "stretch", "gap": 10, "padding": [0, 16, 8, 16]},
+     "slot": "footer"
+    },
+    {
+     "name": "Overlay",
+     "children": [],
+     "style": {"layout": "column", "align": "stretch", "pin": {"top": 0, "left": 0, "right": 0, "bottom": 0}},
+     "slot": "overlay"
+    }
+   ],
+   "style": {
+    "layout": "column",
+    "align": "stretch",
+    "width": 402,
+    "height": 690,
+    "radius": 36,
+    "continuous": true,
+    "clip": true,
+    "fill": "$ios-grouped",
+    "gap": 16,
+    "padding": [10, 0, 16, 0],
+    "border": {"color": "$color-border", "width": 1}
+   }
+  },
+  "LinkPreview": {
+   "name": "LinkPreview",
+   "props": {"title": "CSS Color Module Level 4", "detail": "https://www.w3.org/TR/css-color-4/"},
+   "children": [
+    {
+     "name": "Preview",
+     "children": [
+      {
+       "name": "Link",
+       "children": [
+        {
+         "name": "Tile",
+         "children": [
+          {"name": "link", "icon": "link", "style": {"size": 20, "color": "$color-text-muted"}}
+         ],
+         "style": {
+          "layout": "row",
+          "align": "center",
+          "width": 44,
+          "height": 44,
+          "radius": 10,
+          "fill": "$color-text/6",
+          "justify": "center"
+         }
+        },
+        {
+         "name": "Shared item",
+         "children": [
+          {
+           "name": "CSS Color Module Level 4",
+           "text": "CSS Color Module Level 4",
+           "style": {"size": 16, "color": "$color-text", "weight": 600},
+           "slot": "title"
+          },
+          {
+           "name": "https://www.w3.org/TR/css-color-",
+           "text": "https://www.w3.org/TR/css-color-4/",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"},
+           "slot": "detail"
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 4, "grow": 1}
+        }
+       ],
+       "style": {"layout": "row", "align": "center", "gap": 12, "padding": 14}
+      }
+     ],
+     "style": {
+      "layout": "column",
+      "align": "stretch",
+      "radius": "$radius-lg",
+      "continuous": true,
+      "clip": true,
+      "fill": "$ios-cell",
+      "border": {"color": "$color-border", "width": 1}
+     }
+    }
+   ],
+   "style": {"layout": "column", "align": "stretch", "width": "full", "padding": [0, 16], "gap": 12}
+  },
+  "FilePreview": {
+   "name": "FilePreview",
+   "props": {"title": "2 files", "detail": "palette.png, colors.json"},
+   "children": [
+    {
+     "name": "Preview",
+     "children": [
+      {
+       "name": "Attachments",
+       "children": [
+        {
+         "name": "Files",
+         "children": [
+          {"name": "Thumb", "component": "Thumb", "props": {}, "parts": {"Remove": {"hidden": true}}},
+          {
+           "name": "Tile",
+           "children": [
+            {"name": "file", "icon": "file", "style": {"size": 20, "color": "$color-text-muted"}}
+           ],
+           "style": {
+            "layout": "row",
+            "align": "center",
+            "width": 44,
+            "height": 44,
+            "radius": 10,
+            "fill": "$color-text/6",
+            "justify": "center"
+           }
+          }
+         ],
+         "style": {"layout": "row", "align": "center", "gap": 4}
+        },
+        {
+         "name": "Shared item",
+         "children": [
+          {
+           "name": "2 files",
+           "text": "2 files",
+           "style": {"size": 16, "color": "$color-text", "weight": 600},
+           "slot": "title"
+          },
+          {
+           "name": "palette.png, colors.json",
+           "text": "palette.png, colors.json",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"},
+           "slot": "detail"
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 4, "grow": 1}
+        }
+       ],
+       "style": {"layout": "row", "align": "center", "gap": 12, "padding": 14}
+      }
+     ],
+     "style": {
+      "layout": "column",
+      "align": "stretch",
+      "radius": "$radius-lg",
+      "continuous": true,
+      "clip": true,
+      "fill": "$ios-cell",
+      "border": {"color": "$color-border", "width": 1}
+     }
+    }
+   ],
+   "style": {"layout": "column", "align": "stretch", "width": "full", "padding": [0, 16], "gap": 12}
+  }
+ },
+ "boards": [
+  {
+   "id": "n2y",
+   "name": "iPhone 1 · Share sheet",
+   "style": {
+    "layout": "column",
+    "width": 1808,
+    "gap": 24,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n2z",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n30",
+       "name": "SHARE TO KIT · IPHONE 1 · SHARE ",
+       "text": "SHARE TO KIT · IPHONE 1 · SHARE SHEET",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "n31",
+       "name": "Choose a session, then review wh",
+       "text": "Choose a session, then review what to share",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n32",
+       "name": "List sessions across paired serv",
+       "text": "List sessions across paired servers by recent activity. Search the title, folder and server together. Add to Draft appends to the existing message. Send Now sends only this share and queues it if the session is busy.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1170}
+    },
+    {
+     "id": "n33",
+     "name": "Examples",
+     "children": [
+      {
+       "id": "n34",
+       "name": "Choose a session",
+       "children": [
+        {
+         "id": "n35",
+         "name": "1 · Choose a session",
+         "text": "1 · Choose a session",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n36",
+         "name": "SharePicker",
+         "component": "SharePicker",
+         "props": {"summary": "CSS Color Module Level 4"},
+         "children": [
+          {
+           "id": "n37",
+           "name": "Inset",
+           "children": [
+            {
+             "id": "n38",
+             "name": "Search",
+             "children": [
+              {
+               "id": "n39",
+               "name": "IOSSearchField",
+               "component": "IOSSearchField",
+               "props": {"query": "Sessions", "state": "idle"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center"}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "width": "full", "padding": [0, 16], "gap": 12}
+          },
+          {
+           "id": "n3a",
+           "name": "Inset",
+           "children": [
+            {
+             "id": "n3b",
+             "name": "Preview",
+             "children": [
+              {
+               "id": "n3c",
+               "name": "Tune the dark palette",
+               "component": "IOSItem",
+               "props": {
+                "label": "Tune the dark palette",
+                "detail": "studio · ~/kit",
+                "lines": "two",
+                "accessory": "chevron",
+                "edge": "inner"
+               },
+               "parts": {"Detail": {"font": "$font-mono", "size": 12}}
+              },
+              {
+               "id": "n3d",
+               "name": "Document the OKLCH helper",
+               "component": "IOSItem",
+               "props": {
+                "label": "Document the OKLCH helper",
+                "detail": "studio · ~/kit",
+                "lines": "two",
+                "accessory": "chevron",
+                "edge": "inner"
+               },
+               "parts": {"Detail": {"font": "$font-mono", "size": 12}}
+              },
+              {
+               "id": "n3e",
+               "name": "Fix the share extension",
+               "component": "IOSItem",
+               "props": {
+                "label": "Fix the share extension",
+                "detail": "laptop · ~/dev/kit",
+                "lines": "two",
+                "accessory": "chevron",
+                "edge": "inner"
+               },
+               "parts": {"Detail": {"font": "$font-mono", "size": 12}}
+              },
+              {
+               "id": "n3f",
+               "name": "Check launch time",
+               "component": "IOSItem",
+               "props": {
+                "label": "Check launch time",
+                "detail": "studio · ~/dash",
+                "lines": "two",
+                "accessory": "chevron",
+                "edge": "inner"
+               },
+               "parts": {"Detail": {"font": "$font-mono", "size": 12}}
+              },
+              {
+               "id": "n3g",
+               "name": "Tune the dark palette",
+               "component": "IOSItem",
+               "props": {
+                "label": "Tune the dark palette",
+                "detail": "laptop · ~/dev/site",
+                "lines": "two",
+                "accessory": "chevron",
+                "edge": "inner"
+               },
+               "parts": {"Detail": {"font": "$font-mono", "size": 12}}
+              },
+              {
+               "id": "n3h",
+               "name": "Update release notes",
+               "component": "IOSItem",
+               "props": {
+                "label": "Update release notes",
+                "detail": "studio · ~/kit",
+                "lines": "two",
+                "accessory": "chevron",
+                "edge": "last"
+               },
+               "parts": {"Detail": {"font": "$font-mono", "size": 12}}
+              }
+             ],
+             "style": {
+              "layout": "column",
+              "align": "stretch",
+              "radius": "$radius-lg",
+              "continuous": true,
+              "clip": true,
+              "fill": "$ios-cell",
+              "border": {"color": "$color-border", "width": 1}
+             }
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "width": "full", "padding": [0, 16], "gap": 12}
+          },
+          {
+           "id": "n3i",
+           "name": "Inset",
+           "children": [
+            {
+             "id": "n3j",
+             "name": "Notice",
+             "children": [
+              {"id": "n3k", "name": "warning", "icon": "warning", "style": {"size": 16, "color": "$color-warn-text"}},
+              {
+               "id": "n47",
+               "name": "Couldn’t reach the build server.",
+               "text": "Couldn’t reach the build server.",
+               "style": {
+                "size": 13,
+                "color": "$color-warn-text",
+                "weight": 400,
+                "wrap": true,
+                "grow": 1,
+                "shrink": 1,
+                "line_height": 18
+               }
+              }
+             ],
+             "style": {
+              "layout": "row",
+              "align": "start",
+              "gap": 8,
+              "padding": 12,
+              "radius": 12,
+              "fill": "$color-warn-text/7",
+              "width": "full"
+             }
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "width": "full", "padding": [0, 16], "gap": 12}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      },
+      {
+       "id": "n48",
+       "name": "Search across servers",
+       "children": [
+        {
+         "id": "n49",
+         "name": "2 · Search across servers",
+         "text": "2 · Search across servers",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n4a",
+         "name": "SharePicker",
+         "component": "SharePicker",
+         "props": {"summary": "CSS Color Module Level 4"},
+         "children": [
+          {
+           "id": "n4b",
+           "name": "Inset",
+           "children": [
+            {
+             "id": "n4c",
+             "name": "Search",
+             "children": [
+              {
+               "id": "n4d",
+               "name": "IOSSearchField",
+               "component": "IOSSearchField",
+               "props": {"query": "palette studio", "state": "typing"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center"}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "width": "full", "padding": [0, 16], "gap": 12}
+          },
+          {
+           "id": "n4e",
+           "name": "Inset",
+           "children": [
+            {
+             "id": "n4f",
+             "name": "Preview",
+             "children": [
+              {
+               "id": "n4g",
+               "name": "Tune the dark palette",
+               "component": "IOSItem",
+               "props": {
+                "label": "Tune the dark palette",
+                "detail": "studio · ~/kit",
+                "lines": "two",
+                "accessory": "chevron",
+                "edge": "last"
+               },
+               "parts": {"Detail": {"font": "$font-mono", "size": 12}}
+              }
+             ],
+             "style": {
+              "layout": "column",
+              "align": "stretch",
+              "radius": "$radius-lg",
+              "continuous": true,
+              "clip": true,
+              "fill": "$ios-cell",
+              "border": {"color": "$color-border", "width": 1}
+             }
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "width": "full", "padding": [0, 16], "gap": 12}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      },
+      {
+       "id": "n4h",
+       "name": "Share a link",
+       "children": [
+        {
+         "id": "n4i",
+         "name": "3 · Share a link",
+         "text": "3 · Share a link",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n4j",
+         "name": "ShareReview",
+         "component": "ShareReview",
+         "props": {"back": "rest"},
+         "children": [
+          {"id": "n4k", "name": "LinkPreview", "component": "LinkPreview", "props": {}},
+          {
+           "id": "n4l",
+           "name": "IOSSection",
+           "component": "IOSSection",
+           "props": {"header": "Session", "noted": "no"},
+           "children": [
+            {
+             "id": "n4m",
+             "name": "Tune the dark palette",
+             "component": "IOSItem",
+             "props": {
+              "label": "Tune the dark palette",
+              "detail": "studio · ~/kit",
+              "lines": "two",
+              "accessory": "none",
+              "edge": "last"
+             },
+             "parts": {"Detail": {"font": "$font-mono", "size": 12}}
+            }
+           ]
+          },
+          {
+           "id": "n4n",
+           "name": "IOSSection",
+           "component": "IOSSection",
+           "props": {"header": "Note", "noted": "no"},
+           "children": [
+            {
+             "id": "n4o",
+             "name": "Editor",
+             "children": [
+              {
+               "id": "n4p",
+               "name": "Check how we handle out-of-gamut",
+               "text": "Check how we handle out-of-gamut colors.",
+               "style": {
+                "size": 17,
+                "color": "$color-text",
+                "weight": 400,
+                "width": "full",
+                "wrap": true,
+                "line_height": 22
+               }
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "padding": 16, "min_height": 100}
+            }
+           ]
+          },
+          {
+           "id": "n4q",
+           "name": "Actions",
+           "children": [
+            {
+             "id": "n4r",
+             "name": "Send Now",
+             "component": "IOSPill",
+             "props": {"label": "Send Now", "variant": "default", "state": "rest", "size": "large"},
+             "style": {"grow": 1, "basis": 0}
+            },
+            {
+             "id": "n4s",
+             "name": "Add to Draft",
+             "component": "IOSPill",
+             "props": {"label": "Add to Draft", "variant": "primary", "state": "rest", "size": "large"},
+             "style": {"grow": 1, "basis": 0}
+            }
+           ],
+           "style": {"layout": "row", "align": "center", "gap": 10},
+           "fills": "footer"
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      },
+      {
+       "id": "n4t",
+       "name": "Share images and files",
+       "children": [
+        {
+         "id": "n4u",
+         "name": "4 · Share images and files",
+         "text": "4 · Share images and files",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n4v",
+         "name": "ShareReview",
+         "component": "ShareReview",
+         "props": {"back": "rest"},
+         "children": [
+          {"id": "n4w", "name": "FilePreview", "component": "FilePreview", "props": {}},
+          {
+           "id": "n4x",
+           "name": "IOSSection",
+           "component": "IOSSection",
+           "props": {"header": "Session", "noted": "no"},
+           "children": [
+            {
+             "id": "n4y",
+             "name": "Tune the dark palette",
+             "component": "IOSItem",
+             "props": {
+              "label": "Tune the dark palette",
+              "detail": "studio · ~/kit",
+              "lines": "two",
+              "accessory": "none",
+              "edge": "last"
+             },
+             "parts": {"Detail": {"font": "$font-mono", "size": 12}}
+            }
+           ]
+          },
+          {
+           "id": "n4z",
+           "name": "IOSSection",
+           "component": "IOSSection",
+           "props": {"header": "Note", "noted": "no"},
+           "children": [
+            {
+             "id": "n50",
+             "name": "Editor",
+             "children": [
+              {
+               "id": "n51",
+               "name": "Use these values for dark mode.",
+               "text": "Use these values for dark mode.",
+               "style": {
+                "size": 17,
+                "color": "$color-text",
+                "weight": 400,
+                "width": "full",
+                "wrap": true,
+                "line_height": 22
+               }
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "padding": 16, "min_height": 100}
+            }
+           ]
+          },
+          {
+           "id": "n52",
+           "name": "Actions",
+           "children": [
+            {
+             "id": "n53",
+             "name": "Send Now",
+             "component": "IOSPill",
+             "props": {"label": "Send Now", "variant": "default", "state": "rest", "size": "large"},
+             "style": {"grow": 1, "basis": 0}
+            },
+            {
+             "id": "n54",
+             "name": "Add to Draft",
+             "component": "IOSPill",
+             "props": {"label": "Add to Draft", "variant": "primary", "state": "rest", "size": "large"},
+             "style": {"grow": 1, "basis": 0}
+            }
+           ],
+           "style": {"layout": "row", "align": "center", "gap": 10},
+           "fills": "footer"
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 40}
+    }
+   ],
+   "at": [0, 0],
+   "theme": "ios"
+  },
+  {
+   "id": "n55",
+   "name": "iPhone 2 · Recovery",
+   "style": {
+    "layout": "column",
+    "width": 1808,
+    "gap": 24,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n56",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n57",
+       "name": "SHARE TO KIT · IPHONE 2 · RECOVE",
+       "text": "SHARE TO KIT · IPHONE 2 · RECOVERY",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "n58",
+       "name": "Retry failed uploads without sen",
+       "text": "Retry failed uploads without sending twice",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n59",
+       "name": "Both actions upload files first.",
+       "text": "Both actions upload files first. Retrying in the same session reuses successful uploads. If a send loses its connection before the server replies, offer to save a draft or close the sheet. Never resend automatically.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1170}
+    },
+    {
+     "id": "n5a",
+     "name": "Examples",
+     "children": [
+      {
+       "id": "n5b",
+       "name": "Model can’t take images",
+       "children": [
+        {
+         "id": "n5c",
+         "name": "1 · Model can’t take images",
+         "text": "1 · Model can’t take images",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n5d",
+         "name": "ShareReview",
+         "component": "ShareReview",
+         "props": {"back": "rest"},
+         "children": [
+          {"id": "n5e", "name": "FilePreview", "component": "FilePreview", "props": {}},
+          {
+           "id": "n5f",
+           "name": "IOSSection",
+           "component": "IOSSection",
+           "props": {"header": "Session", "noted": "no"},
+           "children": [
+            {
+             "id": "n5g",
+             "name": "Tune the dark palette",
+             "component": "IOSItem",
+             "props": {
+              "label": "Tune the dark palette",
+              "detail": "studio · ~/kit",
+              "lines": "two",
+              "accessory": "none",
+              "edge": "last"
+             },
+             "parts": {"Detail": {"font": "$font-mono", "size": 12}}
+            }
+           ]
+          },
+          {
+           "id": "n5h",
+           "name": "Inset",
+           "children": [
+            {
+             "id": "n5i",
+             "name": "Notice",
+             "children": [
+              {"id": "n5j", "name": "warning", "icon": "warning", "style": {"size": 16, "color": "$color-warn-text"}},
+              {
+               "id": "n5k",
+               "name": "Text Pro doesn’t accept images. ",
+               "text": "Text Pro doesn’t accept images. Choose another session.",
+               "style": {
+                "size": 13,
+                "color": "$color-warn-text",
+                "weight": 400,
+                "wrap": true,
+                "grow": 1,
+                "shrink": 1,
+                "line_height": 18
+               }
+              }
+             ],
+             "style": {
+              "layout": "row",
+              "align": "start",
+              "gap": 8,
+              "padding": 12,
+              "radius": 12,
+              "fill": "$color-warn-text/7",
+              "width": "full"
+             }
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "width": "full", "padding": [0, 16], "gap": 12}
+          },
+          {
+           "id": "n5l",
+           "name": "IOSSection",
+           "component": "IOSSection",
+           "props": {"header": "Note", "noted": "no"},
+           "children": [
+            {
+             "id": "n5m",
+             "name": "Editor",
+             "children": [
+              {
+               "id": "n5n",
+               "name": "Use these values for dark mode.",
+               "text": "Use these values for dark mode.",
+               "style": {
+                "size": 17,
+                "color": "$color-text",
+                "weight": 400,
+                "width": "full",
+                "wrap": true,
+                "line_height": 22
+               }
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "padding": 16, "min_height": 100}
+            }
+           ]
+          },
+          {
+           "id": "n5o",
+           "name": "Actions",
+           "children": [
+            {
+             "id": "n5p",
+             "name": "Send Now",
+             "component": "IOSPill",
+             "props": {"label": "Send Now", "variant": "default", "state": "disabled", "size": "large"},
+             "style": {"grow": 1, "basis": 0}
+            },
+            {
+             "id": "n5q",
+             "name": "Add to Draft",
+             "component": "IOSPill",
+             "props": {"label": "Add to Draft", "variant": "primary", "state": "disabled", "size": "large"},
+             "style": {"grow": 1, "basis": 0}
+            }
+           ],
+           "style": {"layout": "row", "align": "center", "gap": 10},
+           "fills": "footer"
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      },
+      {
+       "id": "n5r",
+       "name": "Uploading files",
+       "children": [
+        {
+         "id": "n5s",
+         "name": "2 · Uploading files",
+         "text": "2 · Uploading files",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n5t",
+         "name": "ShareReview",
+         "component": "ShareReview",
+         "props": {"back": "disabled"},
+         "children": [
+          {"id": "n5u", "name": "FilePreview", "component": "FilePreview", "props": {}},
+          {
+           "id": "n5v",
+           "name": "IOSSection",
+           "component": "IOSSection",
+           "props": {"header": "Session", "noted": "no"},
+           "children": [
+            {
+             "id": "n5w",
+             "name": "Tune the dark palette",
+             "component": "IOSItem",
+             "props": {
+              "label": "Tune the dark palette",
+              "detail": "studio · ~/kit",
+              "lines": "two",
+              "accessory": "none",
+              "edge": "last"
+             },
+             "parts": {"Detail": {"font": "$font-mono", "size": 12}}
+            }
+           ]
+          },
+          {
+           "id": "n5x",
+           "name": "IOSSection",
+           "component": "IOSSection",
+           "props": {"header": "Note", "noted": "no"},
+           "children": [
+            {
+             "id": "n5y",
+             "name": "Editor",
+             "children": [
+              {
+               "id": "n5z",
+               "name": "Use these values for dark mode.",
+               "text": "Use these values for dark mode.",
+               "style": {
+                "size": 17,
+                "color": "$color-text",
+                "weight": 400,
+                "width": "full",
+                "wrap": true,
+                "line_height": 22
+               }
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "padding": 16, "min_height": 100}
+            }
+           ]
+          },
+          {
+           "id": "n60",
+           "name": "Uploading…",
+           "text": "Uploading…",
+           "style": {"size": 15, "color": "$color-text-muted", "weight": 400, "align_self": "center"},
+           "fills": "footer"
+          },
+          {
+           "id": "n61",
+           "name": "Actions",
+           "children": [
+            {
+             "id": "n62",
+             "name": "Send Now",
+             "component": "IOSPill",
+             "props": {"label": "Send Now", "variant": "default", "state": "disabled", "size": "large"},
+             "style": {"grow": 1, "basis": 0}
+            },
+            {
+             "id": "n63",
+             "name": "Add to Draft",
+             "component": "IOSPill",
+             "props": {"label": "Add to Draft", "variant": "primary", "state": "disabled", "size": "large"},
+             "style": {"grow": 1, "basis": 0}
+            }
+           ],
+           "style": {"layout": "row", "align": "center", "gap": 10},
+           "fills": "footer"
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      },
+      {
+       "id": "n64",
+       "name": "One upload failed",
+       "children": [
+        {
+         "id": "n65",
+         "name": "3 · One upload failed",
+         "text": "3 · One upload failed",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n66",
+         "name": "ShareReview",
+         "component": "ShareReview",
+         "props": {"back": "rest"},
+         "children": [
+          {"id": "n67", "name": "FilePreview", "component": "FilePreview", "props": {}},
+          {
+           "id": "n68",
+           "name": "IOSSection",
+           "component": "IOSSection",
+           "props": {"header": "Session", "noted": "no"},
+           "children": [
+            {
+             "id": "n69",
+             "name": "Tune the dark palette",
+             "component": "IOSItem",
+             "props": {
+              "label": "Tune the dark palette",
+              "detail": "studio · ~/kit",
+              "lines": "two",
+              "accessory": "none",
+              "edge": "last"
+             },
+             "parts": {"Detail": {"font": "$font-mono", "size": 12}}
+            }
+           ]
+          },
+          {
+           "id": "n6a",
+           "name": "IOSSection",
+           "component": "IOSSection",
+           "props": {"header": "Note", "noted": "no"},
+           "children": [
+            {
+             "id": "n6b",
+             "name": "Editor",
+             "children": [
+              {
+               "id": "n6c",
+               "name": "Use these values for dark mode.",
+               "text": "Use these values for dark mode.",
+               "style": {
+                "size": 17,
+                "color": "$color-text",
+                "weight": 400,
+                "width": "full",
+                "wrap": true,
+                "line_height": 22
+               }
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "padding": 16, "min_height": 100}
+            }
+           ]
+          },
+          {
+           "id": "n6d",
+           "name": "Inset",
+           "children": [
+            {
+             "id": "n6e",
+             "name": "Notice",
+             "children": [
+              {"id": "n6f", "name": "warning", "icon": "warning", "style": {"size": 16, "color": "$color-warn-text"}},
+              {
+               "id": "n6g",
+               "name": "colors.json didn’t upload. Check",
+               "text": "colors.json didn’t upload. Check your connection and try again.",
+               "style": {
+                "size": 13,
+                "color": "$color-warn-text",
+                "weight": 400,
+                "wrap": true,
+                "grow": 1,
+                "shrink": 1,
+                "line_height": 18
+               }
+              }
+             ],
+             "style": {
+              "layout": "row",
+              "align": "start",
+              "gap": 8,
+              "padding": 12,
+              "radius": 12,
+              "fill": "$color-warn-text/7",
+              "width": "full"
+             }
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "width": "full", "padding": [0, 16], "gap": 12}
+          },
+          {
+           "id": "n6h",
+           "name": "Actions",
+           "children": [
+            {
+             "id": "n6i",
+             "name": "Send Now",
+             "component": "IOSPill",
+             "props": {"label": "Send Now", "variant": "default", "state": "rest", "size": "large"},
+             "style": {"grow": 1, "basis": 0}
+            },
+            {
+             "id": "n6j",
+             "name": "Add to Draft",
+             "component": "IOSPill",
+             "props": {"label": "Add to Draft", "variant": "primary", "state": "rest", "size": "large"},
+             "style": {"grow": 1, "basis": 0}
+            }
+           ],
+           "style": {"layout": "row", "align": "center", "gap": 10},
+           "fills": "footer"
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      },
+      {
+       "id": "n6k",
+       "name": "Send not confirmed",
+       "children": [
+        {
+         "id": "n6l",
+         "name": "4 · Send not confirmed",
+         "text": "4 · Send not confirmed",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n6m",
+         "name": "ShareReview",
+         "component": "ShareReview",
+         "props": {"back": "disabled"},
+         "children": [
+          {"id": "n6n", "name": "LinkPreview", "component": "LinkPreview", "props": {}},
+          {
+           "id": "n6o",
+           "name": "IOSSection",
+           "component": "IOSSection",
+           "props": {"header": "Session", "noted": "no"},
+           "children": [
+            {
+             "id": "n6p",
+             "name": "Tune the dark palette",
+             "component": "IOSItem",
+             "props": {
+              "label": "Tune the dark palette",
+              "detail": "studio · ~/kit",
+              "lines": "two",
+              "accessory": "none",
+              "edge": "last"
+             },
+             "parts": {"Detail": {"font": "$font-mono", "size": 12}}
+            }
+           ]
+          },
+          {
+           "id": "n6q",
+           "name": "IOSSection",
+           "component": "IOSSection",
+           "props": {"header": "Note", "noted": "no"},
+           "children": [
+            {
+             "id": "n6r",
+             "name": "Editor",
+             "children": [
+              {
+               "id": "n6s",
+               "name": "Check how we handle out-of-gamut",
+               "text": "Check how we handle out-of-gamut colors.",
+               "style": {
+                "size": 17,
+                "color": "$color-text",
+                "weight": 400,
+                "width": "full",
+                "wrap": true,
+                "line_height": 22
+               }
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "padding": 16, "min_height": 100}
+            }
+           ]
+          },
+          {
+           "id": "n6t",
+           "name": "Actions",
+           "children": [
+            {
+             "id": "n6u",
+             "name": "Send Now",
+             "component": "IOSPill",
+             "props": {"label": "Send Now", "variant": "default", "state": "disabled", "size": "large"},
+             "style": {"grow": 1, "basis": 0}
+            },
+            {
+             "id": "n6v",
+             "name": "Add to Draft",
+             "component": "IOSPill",
+             "props": {"label": "Add to Draft", "variant": "primary", "state": "disabled", "size": "large"},
+             "style": {"grow": 1, "basis": 0}
+            }
+           ],
+           "style": {"layout": "row", "align": "center", "gap": 10},
+           "fills": "footer"
+          },
+          {
+           "id": "n6w",
+           "name": "Scrim",
+           "children": [
+            {
+             "id": "n6x",
+             "name": "Send not confirmed",
+             "component": "IOSAlert",
+             "props": {
+              "title": "Send not confirmed",
+              "message": "The connection to studio dropped. Check the session in Kit before sending again.",
+              "stack": "column"
+             },
+             "children": [
+              {
+               "id": "n6y",
+               "name": "Add to Draft",
+               "component": "IOSAlertButton",
+               "props": {"label": "Add to Draft", "role": "prominent"},
+               "style": {"grow": 0, "basis": 48}
+              },
+              {
+               "id": "n6z",
+               "name": "Done",
+               "component": "IOSAlertButton",
+               "props": {"label": "Done", "role": "cancel"},
+               "style": {"grow": 0, "basis": 48}
+              }
+             ]
+            }
+           ],
+           "style": {"layout": "column", "align": "center", "grow": 1, "justify": "center", "fill": "#00000040"},
+           "fills": "overlay"
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 40}
+    }
+   ],
+   "at": [1870, 0],
+   "theme": "ios"
+  },
+  {
+   "id": "n70",
+   "name": "iPhone 3 · Before sharing",
+   "style": {
+    "layout": "column",
+    "width": 1808,
+    "gap": 24,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n71",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n72",
+       "name": "SHARE TO KIT · IPHONE 3 · BEFORE",
+       "text": "SHARE TO KIT · IPHONE 3 · BEFORE SHARING",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "n73",
+       "name": "Show what’s missing",
+       "text": "Show what’s missing",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n74",
+       "name": "Read the selection while paired ",
+       "text": "Read the selection while paired servers respond. Show sessions as they arrive. If all servers fail, show the reasons instead of an empty list. If any file is unreadable, stop before uploading anything.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1170}
+    },
+    {
+     "id": "n75",
+     "name": "Examples",
+     "children": [
+      {
+       "id": "n76",
+       "name": "Waiting for sessions",
+       "children": [
+        {
+         "id": "n77",
+         "name": "1 · Waiting for sessions",
+         "text": "1 · Waiting for sessions",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n78",
+         "name": "SharePicker",
+         "component": "SharePicker",
+         "props": {"summary": "CSS Color Module Level 4"},
+         "children": [
+          {
+           "id": "n79",
+           "name": "Inset",
+           "children": [
+            {
+             "id": "n7a",
+             "name": "Search",
+             "children": [
+              {
+               "id": "n7b",
+               "name": "IOSSearchField",
+               "component": "IOSSearchField",
+               "props": {"query": "Sessions", "state": "idle"}
+              }
+             ],
+             "style": {"layout": "row", "align": "center"}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "width": "full", "padding": [0, 16], "gap": 12}
+          },
+          {
+           "id": "n7c",
+           "name": "Inset",
+           "children": [
+            {
+             "id": "n7d",
+             "name": "Preview",
+             "children": [
+              {
+               "id": "n7e",
+               "name": "Reading",
+               "children": [
+                {
+                 "id": "n7f",
+                 "name": "IOSSkeleton",
+                 "component": "IOSSkeleton",
+                 "props": {},
+                 "style": {"width": 175, "height": 14, "fill": "$color-text/12"}
+                },
+                {
+                 "id": "n7g",
+                 "name": "IOSSkeleton",
+                 "component": "IOSSkeleton",
+                 "props": {},
+                 "style": {"width": 112, "fill": "$color-text/12"}
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 8, "padding": [14, 16]}
+              },
+              {
+               "id": "n7h",
+               "name": "Reading",
+               "children": [
+                {
+                 "id": "n7i",
+                 "name": "IOSSkeleton",
+                 "component": "IOSSkeleton",
+                 "props": {},
+                 "style": {"width": 234, "height": 14, "fill": "$color-text/12"}
+                },
+                {
+                 "id": "n7j",
+                 "name": "IOSSkeleton",
+                 "component": "IOSSkeleton",
+                 "props": {},
+                 "style": {"width": 112, "fill": "$color-text/12"}
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 8, "padding": [14, 16]}
+              },
+              {
+               "id": "n7k",
+               "name": "Reading",
+               "children": [
+                {
+                 "id": "n7l",
+                 "name": "IOSSkeleton",
+                 "component": "IOSSkeleton",
+                 "props": {},
+                 "style": {"width": 180, "height": 14, "fill": "$color-text/12"}
+                },
+                {
+                 "id": "n7m",
+                 "name": "IOSSkeleton",
+                 "component": "IOSSkeleton",
+                 "props": {},
+                 "style": {"width": 112, "fill": "$color-text/12"}
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 8, "padding": [14, 16]}
+              },
+              {
+               "id": "n7n",
+               "name": "Reading",
+               "children": [
+                {
+                 "id": "n7o",
+                 "name": "IOSSkeleton",
+                 "component": "IOSSkeleton",
+                 "props": {},
+                 "style": {"width": 140, "height": 14, "fill": "$color-text/12"}
+                },
+                {
+                 "id": "n7p",
+                 "name": "IOSSkeleton",
+                 "component": "IOSSkeleton",
+                 "props": {},
+                 "style": {"width": 112, "fill": "$color-text/12"}
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 8, "padding": [14, 16]}
+              }
+             ],
+             "style": {
+              "layout": "column",
+              "align": "stretch",
+              "radius": "$radius-lg",
+              "continuous": true,
+              "clip": true,
+              "fill": "$ios-cell",
+              "border": {"color": "$color-border", "width": 1}
+             }
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "width": "full", "padding": [0, 16], "gap": 12}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      },
+      {
+       "id": "n7q",
+       "name": "No paired servers",
+       "children": [
+        {
+         "id": "n7r",
+         "name": "2 · No paired servers",
+         "text": "2 · No paired servers",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n7s",
+         "name": "SharePicker",
+         "component": "SharePicker",
+         "props": {"summary": "CSS Color Module Level 4"},
+         "children": [
+          {
+           "id": "n7v",
+           "name": "Empty",
+           "children": [
+            {
+             "id": "n7w",
+             "name": "No paired servers",
+             "component": "IOSEmpty",
+             "props": {"glyph": "link", "title": "No paired servers", "message": "Pair a server in Kit first."}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "justify": "center", "grow": 1, "padding": [0, 0, 80, 0]}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      },
+      {
+       "id": "n7x",
+       "name": "No sessions",
+       "children": [
+        {
+         "id": "n7y",
+         "name": "3 · No sessions",
+         "text": "3 · No sessions",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n7z",
+         "name": "SharePicker",
+         "component": "SharePicker",
+         "props": {"summary": "CSS Color Module Level 4"},
+         "children": [
+          {
+           "id": "n80",
+           "name": "Empty",
+           "children": [
+            {
+             "id": "n81",
+             "name": "No sessions",
+             "component": "IOSEmpty",
+             "props": {"glyph": "folder", "title": "No sessions", "message": "Start a session in Kit first."}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "justify": "center", "grow": 1, "padding": [0, 0, 80, 0]}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      },
+      {
+       "id": "n82",
+       "name": "Incomplete selection",
+       "children": [
+        {
+         "id": "n85",
+         "name": "4 · Incomplete selection",
+         "text": "4 · Incomplete selection",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n86",
+         "name": "SharePicker",
+         "component": "SharePicker",
+         "props": {"summary": "2 files"},
+         "children": [
+          {
+           "id": "n87",
+           "name": "Empty",
+           "children": [
+            {
+             "id": "n88",
+             "name": "Couldn’t read 1 of 2 files",
+             "component": "IOSEmpty",
+             "props": {
+              "glyph": "warning",
+              "title": "Couldn’t read 1 of 2 files",
+              "message": "Try sharing both files again."
+             }
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "justify": "center", "grow": 1, "padding": [0, 0, 80, 0]}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 40}
+    }
+   ],
+   "at": [3740, 0],
+   "theme": "ios"
+  }
+ ]
+}
