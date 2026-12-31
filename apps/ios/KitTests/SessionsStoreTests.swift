@@ -501,6 +501,24 @@ struct SessionsStoreTests {
         }
     }
 
+    @Test func retryRestoresTheWaitingRowOnJustTheServerThatRecovered() async throws {
+        let scenario = try #require(UITestScenarios.make("session-offline"))
+        let store = SessionsStore(network: scenario.network, seen: SeenSessions(defaults: UserDefaults(suiteName: UUID().uuidString)!),
+                                  drafts: SessionDrafts(defaults: UserDefaults(suiteName: UUID().uuidString)!))
+        await store.refresh(scenario.servers)
+        let first = try #require(store.sections(.server("ranger")).waiting.first)
+        #expect(first.mark == .waiting)
+        await store.refresh(scenario.servers)
+        #expect(store.problems.map(\.server) == ["ranger"])
+        #expect(store.sections(.all).waiting.map(\.server) == ["studio"])
+        let stale = try #require(store.sections(.server("ranger")).others.first?.row)
+        #expect(stale.mark == .stale)
+        #expect(stale.preview?.text(stale: true) == "Was asking: Which theme should ship first?")
+        await store.retry("ranger")
+        #expect(store.problems.isEmpty)
+        #expect(store.sections(.server("ranger")).waiting.first?.mark == .waiting)
+    }
+
     @Test func aRemovedServerLeavesTheList() async {
         let network = FakeSessionsNetwork()
         network.set(studio, sessions: [SessionTesting.session("a", at: 100)])

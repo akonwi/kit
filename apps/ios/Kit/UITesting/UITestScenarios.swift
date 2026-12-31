@@ -25,6 +25,7 @@ enum UITestScenarios {
         let scenario: UITestScenario? = switch name {
         case "smoke": smokeScenario()
         case "session-list": sessionListScenario()
+        case "session-offline": sessionListScenario(interrupted: true)
         case "gallery": galleryScenario()
         case "dock-overflow": dockOverflowScenario()
         case "long-reply": longReplyScenario()
@@ -40,7 +41,7 @@ enum UITestScenarios {
 
     /// Mixed activity, a fork, and a second server for checking the list
     /// before and after its selected server's last request is answered.
-    private static func sessionListScenario() -> UITestScenario {
+    private static func sessionListScenario(interrupted: Bool = false) -> UITestScenario {
         let now = Date()
         func session(_ id: String, _ title: String, minutes: Int, parent: String? = nil) -> SessionExcerpt {
             SessionExcerpt(id: id, title: title, parentSessionID: parent, sourceTitle: "Kit server",
@@ -63,7 +64,13 @@ enum UITestScenarios {
             session("notes", "Release notes for 0.9", minutes: 23)])
         var overview = session("overview", "Ranger overview", minutes: 3)
         overview.cwd = "/Users/demo/src/ranger"
-        let remote = StubServer(serverID: ranger.name, sessions: [overview])
+        // Let the list cache the request, miss one refresh, then recover
+        // on Retry or the next poll without touching a real server.
+        if interrupted {
+            overview.pendingInteractions = [WireInteractionRequest(id: "interaction_theme", sessionId: overview.id,
+                kind: .value2, title: "Which theme should ship first?", createdAt: overview.date)]
+        }
+        let remote = StubServer(serverID: ranger.name, sessions: [overview], failedListings: interrupted ? [2] : [])
         return UITestScenario(servers: [local, ranger], network: StubNetwork(server: mac, additionalServers: [ranger.name: remote]))
     }
 

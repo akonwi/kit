@@ -5,6 +5,20 @@ import Testing
 /// The In Sidebar inventory grouped by server, whenever the app knows more
 /// than one.
 @MainActor struct SessionSidebarServerGroupsTests {
+    @Test func retryReplacesCreationButLeavesSSHRecoveryInTheLauncher() {
+        let identity = ServerIdentity(id: "server_" + String(repeating: "a", count: 32), instance: "i",
+                                      kitVersion: "0.48.0", protocolVersion: kitWireVersion,
+                                      machine: String(repeating: "b", count: 64), home: "/Users/kit")
+        #expect(SessionSidebar.offersRetry(.connected(identity), catalogFailed: false) == false)
+        #expect(SessionSidebar.offersRetry(.connected(identity), catalogFailed: true))
+        #expect(SessionSidebar.offersRetry(.reconnecting(identity, retry: .now), catalogFailed: false))
+        #expect(SessionSidebar.offersRetry(.unreachable(reason: "Offline", retry: nil), catalogFailed: false))
+        for status in [ServerStatus.signInRequired, .serverStopped] {
+            #expect(!SessionSidebar.offersRetry(status, catalogFailed: true))
+            #expect(LauncherServerOption.available(status))
+        }
+    }
+
     private func entry(_ id: String, parent: String? = nil, day: Int) -> SessionExcerpt {
         SessionExcerpt(id: id, title: id, parentSessionID: parent, sourceTitle: "", model: "", thinking: "",
                        workspace: "kit", date: "2026-01-0\(day)T00:00:00Z", messages: [])

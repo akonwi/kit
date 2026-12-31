@@ -9,6 +9,16 @@ struct SessionSidebar: View {
     @State private var scroll = ScrollPosition(idType: String.self)
     @State private var overflow = ListOverflow()
 
+    /// A probe can't prompt for SSH credentials or start a stopped
+    /// server. Keep the launcher available for those explicit actions.
+    static func offersRetry(_ status: ServerStatus, catalogFailed: Bool) -> Bool {
+        switch status {
+        case .connecting, .signInRequired, .serverStopped: false
+        case .connected: catalogFailed
+        case .reconnecting, .unreachable, .incompatible, .needsPairing, .hostKeyChanged: true
+        }
+    }
+
     static let inset: CGFloat = 8
     /// How far the list fades at an edge with rows hidden past it.
     static let fade: CGFloat = 24
@@ -169,9 +179,10 @@ private struct SessionSidebarList: View {
         if let server {
             if stale && server.status != .connecting {
                 issue = Self.issue(server)
-                retry = { Self.retry(server) }
             }
-            if LauncherServerOption.available(server.status) {
+            if SessionSidebar.offersRetry(server.status, catalogFailed: server.catalog.error != nil) {
+                retry = { Self.retry(server) }
+            } else if LauncherServerOption.available(server.status) {
                 newSession = { [model] in model.newSession(on: server.name) }
             }
         }
@@ -322,7 +333,7 @@ private struct SessionSidebarTrailing: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            if status != .idle { SessionTabStatusMarker(status: status) }
+            SessionTabStatusMarker(status: status)
             if let number { TabNumberHint(number: number) }
             else if showingNumbers { Color.clear.frame(width: TabNumberHint.size, height: TabNumberHint.size) }
         }
@@ -374,14 +385,14 @@ private struct SessionSidebarInventoryRow: View {
         }
         .padding(.leading, CGFloat(min(depth, SessionTreeRails.maximumLevel)) * 12)
         .padding(.trailing, 8)
-        .background(selected || hovering ? theme.frameHover : .clear, in: RoundedRectangle(cornerRadius: 3))
+        .background(selected ? theme.frameHover : hovering ? theme.text.opacity(0.04) : .clear, in: Capsule())
         .onHover { hovering = $0 && enabled }
         .padding(.bottom, 2)
     }
 }
 
 /// A server's header in the sidebar grouped by server: a server icon, its
-/// name with a chevron after it, any trouble with Retry, and + for a new session there.
+/// name with a chevron after it, and either Retry or + for a new session.
 /// Clicking it folds the server; folded, it shows its rows' most urgent
 /// marker. Hover only paints the header.
 private struct SessionSidebarServerHeader: View {
@@ -396,7 +407,7 @@ private struct SessionSidebarServerHeader: View {
     let toggle: () -> Void
     @State private var hovering = false
 
-    static let height: CGFloat = 26
+    static let height: CGFloat = 30
 
     var body: some View {
         HStack(spacing: 4) {
@@ -404,20 +415,17 @@ private struct SessionSidebarServerHeader: View {
                 HStack(spacing: 2) {
                     // In the family caret's lane, so the name lines up
                     // with the titles of the server's rows.
-                    IconView(.hardDrives, size: 12).foregroundStyle(theme.muted)
+                    IconView(.hardDrives, size: 13).foregroundStyle(theme.muted)
                         .frame(width: 18)
                     HStack(spacing: 4) {
-                        Text(title).font(.kit(size: 11, weight: .semibold))
+                        Text(title).font(.kit(size: 12, weight: .semibold))
                             .foregroundStyle(hovering ? theme.text : theme.muted)
                             .lineLimit(1).truncationMode(.tail)
-                            // The reason gives way first.
-                            .layoutPriority(1)
-                        IconView(folded ? .caretRight : .caretDown, size: 9).foregroundStyle(theme.muted)
-                            .frame(width: 12)
+                        IconView(folded ? .caretRight : .caretDown, size: 10).foregroundStyle(theme.muted)
                             .accessibilityHidden(true)
                         if let issue {
-                            Text("· " + issue).font(.kit(size: 11)).foregroundStyle(theme.muted)
-                                .lineLimit(1).truncationMode(.tail)
+                            IconView(.warning, size: 13).foregroundStyle(theme.warning)
+                                .help(issue).accessibilityHidden(true)
                         }
                     }
                 }
@@ -431,18 +439,27 @@ private struct SessionSidebarServerHeader: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityHint(folded ? "Shows this server’s sessions" : "Hides this server’s sessions")
             if let retry {
-                Button("Retry", action: retry)
-                    .buttonStyle(.plain).font(.kit(size: 11)).foregroundStyle(theme.accent)
-                    .accessibilityLabel("Retry \(title)")
+                Button(action: retry) {
+                    Text("Retry").font(.kit(size: 12, weight: .medium)).lineLimit(1)
+                        .foregroundStyle(theme.text)
+                        .padding(.horizontal, 10).frame(height: 24)
+                        .background(theme.frameHover, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Retry \(title)")
+            } else {
+                if let newSession {
+                    ChromeIconButton(icon: .plus, size: 13, frame: 24, help: "New session on \(title)", action: newSession)
+                        .background(theme.surface.opacity(0.65), in: Circle())
+                        .overlay { Circle().strokeBorder(theme.border, lineWidth: 0.5).allowsHitTesting(false) }
+                }
+                SessionSidebarTrailing(status: marker ?? .idle, showingNumbers: showingNumbers, number: nil)
             }
-            if let newSession {
-                ChromeIconButton(icon: .plus, size: 11, frame: 18, help: "New session on \(title)", action: newSession)
-            }
-            SessionSidebarTrailing(status: marker ?? .idle, showingNumbers: showingNumbers, number: nil)
         }
         .padding(.trailing, 8)
         .frame(height: Self.height)
-        .background(hovering ? theme.frameHover : .clear, in: RoundedRectangle(cornerRadius: 3))
+        .background(hovering ? theme.text.opacity(0.04) : .clear, in: Capsule())
         .onHover { hovering = $0 }
         .padding(.bottom, 2)
         .accessibilityElement(children: .contain)

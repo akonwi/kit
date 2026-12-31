@@ -34,7 +34,6 @@ struct SessionsView: View {
                             .padding(.bottom, 4)
                     }
                     content
-                        .padding(.top, 12)
                 }
                 .padding(.bottom, 24)
             }
@@ -194,7 +193,7 @@ struct SessionsView: View {
                     Task { await store.retry(problem.server) }
                 }
                 .padding(.horizontal, 16)
-                .padding(.bottom, 4)
+                .padding(.top, 8)
             }
             if sections.isEmpty {
                 if store.loaded {
@@ -223,6 +222,7 @@ struct SessionsView: View {
                         }
                     }
                 }
+                .padding(.top, problems.isEmpty ? 12 : 9)
             }
         }
     }
@@ -370,18 +370,20 @@ struct ServerProblemBanner: View {
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.muted)
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
             if case .unreachable = problem.state {
                 Button("Retry", action: retry)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.accent)
+                    .accessibilityLabel("Retry \(problem.server)")
             }
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 12)
-        .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
-        .overlay { RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.border, lineWidth: 0.5) }
-        .accessibilityElement(children: .combine)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .circular))
+        .overlay { RoundedRectangle(cornerRadius: Theme.cardRadius, style: .circular).strokeBorder(Theme.border, lineWidth: 0.5) }
+        .accessibilityElement(children: .contain)
     }
 
     private var title: String {
