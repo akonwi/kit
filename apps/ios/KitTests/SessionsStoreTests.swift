@@ -406,17 +406,80 @@ struct SessionsStoreTests {
         #expect(defaults.object(forKey: "sessions.finished") == nil)
     }
 
-    @Test func sessionsThatNeedYouGetPreviewsAndAFilter() async {
+    @Test func sessionsThatNeedYouGetPreviewsAndASection() async {
         let network = FakeSessionsNetwork()
         var waiting = SessionTesting.session("w", at: 100)
         waiting.pendingInteractions = [SessionTesting.interaction(.value0, title: "Push?")]
         network.set(studio, sessions: [SessionTesting.session("idle", at: 50), waiting], activity: ["w": .awaitingResponse])
         let store = SessionTesting.store(network)
         await store.refresh([studio])
-        #expect(store.needsYouCount == 1)
-        #expect(store.rows(.needsYou).map(\.session.id) == ["w"])
-        #expect(store.rows(.needsYou).first?.preview == .asking(.approve, title: "Push?"))
+        #expect(store.filterChoices == [.all])
+        #expect(store.sections(.all).others.map(\.id.session) == ["idle"])
+        #expect(store.sections(.all).waiting.map(\.session.id) == ["w"])
+        #expect(store.sections(.all).waiting.first?.preview == .asking(.approve, title: "Push?"))
         #expect(network.snapshots == ["w"])
+    }
+
+    @Test func onlyWaitingRowsStayFlatAndAnEmptyServerRemainsSelectable() async {
+        let network = FakeSessionsNetwork()
+        let parent = SessionTesting.session("parent", at: 1)
+        var child = SessionTesting.session("child", at: 2)
+        child.parentSessionID = parent.id
+        let first = Date(timeIntervalSince1970: 1_800_000_000)
+        network.set(studio, sessions: [parent, child], activity: ["parent": .awaitingResponse, "child": .awaitingResponse],
+                    waitingSince: ["child": first, "parent": first.addingTimeInterval(10)])
+        network.set(vps, sessions: [])
+        let store = SessionTesting.store(network)
+        await store.refresh([studio, vps])
+        #expect(store.filterChoices == [.all, .server("studio"), .server("vps")])
+        #expect(store.sections(.server("vps")).isEmpty)
+        let all = store.sections(.all)
+        #expect(all.waiting.map(\.id.session) == ["child", "parent"])
+        #expect(all.others.isEmpty)
+    }
+
+    @Test func familiesRankByTheirFirstMemberAndRegroupAfterAnAnswer() async {
+        let network = FakeSessionsNetwork()
+        let parent = SessionTesting.session("parent", at: 1)
+        var child = SessionTesting.session("child", at: 2)
+        child.parentSessionID = parent.id
+        var grandchild = SessionTesting.session("deep", at: 3)
+        grandchild.parentSessionID = child.id
+        let recent = SessionTesting.session("recent", at: 100)
+        let sessions = [parent, recent, child, grandchild]
+        network.set(studio, sessions: sessions, activity: ["parent": .awaitingResponse, "deep": .running])
+        network.set(vps, sessions: [parent])
+        let store = SessionTesting.store(network)
+        await store.refresh([studio, vps])
+        #expect(store.filterChoices == [.all, .server("studio"), .server("vps")])
+        let all = store.sections(.all)
+        #expect(all.waiting.map(\.id.server) == ["studio"])
+        #expect(all.others.map(\.id.session) == ["child", "deep", "recent", "parent"])
+        #expect(all.others.map(\.parentTitle) == [nil, "Session child", nil, nil])
+        network.set(studio, sessions: sessions, activity: ["deep": .running])
+        await store.refresh([studio, vps])
+        let selected = store.sections(.server("studio"))
+        #expect(selected.waiting.isEmpty)
+        #expect(selected.others.map(\.id.session) == ["parent", "deep", "child", "recent"])
+        #expect(selected.others.map(\.parentTitle) == [nil, "Session child", "Session parent", nil])
+        #expect(store.sections(.server("vps")).others.map(\.id.session) == ["parent"])
+    }
+
+    @Test func unseenChildMovesItsFamilyAheadOfLiveWorkAndCyclesStayFinite() async {
+        let network = FakeSessionsNetwork()
+        let parent = SessionTesting.session("parent", at: 1)
+        var child = SessionTesting.session("child", at: 2)
+        child.parentSessionID = parent.id
+        var a = SessionTesting.session("a", at: 4), b = SessionTesting.session("b", at: 3)
+        a.parentSessionID = b.id
+        b.parentSessionID = a.id
+        let sessions = [SessionTesting.session("work", at: 5), parent, a, b]
+        network.set(studio, sessions: sessions, activity: ["work": .running])
+        let store = SessionTesting.store(network)
+        await store.refresh([studio])
+        network.set(studio, sessions: sessions + [child], activity: ["work": .running])
+        await store.refresh([studio])
+        #expect(store.sections(.all).others.map(\.id.session) == ["parent", "child", "work", "b", "a"])
     }
 
     @Test func anUnreachableServerKeepsItsListAsStale() async {
@@ -430,7 +493,7 @@ struct SessionsStoreTests {
         await store.refresh([vps])
         #expect(store.rows.map(\.session.id) == ["r"])
         #expect(store.rows.first?.stale == true)
-        #expect(store.rows(.needsYou).isEmpty)
+        #expect(store.sections(.all).waiting.isEmpty)
         #expect(store.problems.map(\.server) == ["vps"])
         guard case .unreachable = store.problems.first?.state else {
             Issue.record("Expected unreachable, got \(String(describing: store.problems.first?.state))")

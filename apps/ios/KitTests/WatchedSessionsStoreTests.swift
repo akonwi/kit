@@ -126,7 +126,7 @@ import Testing
         await network.release()
         try await until { await network.deliveries == 3 }
         #expect(store.rows.map(\.session.title) == ["Renamed", b.title, c.title])
-        #expect(store.rows(.needsYou).map(\.session.id) == ["a", "b"])
+        #expect(store.sections(.all).waiting.map(\.session.id) == ["a", "b"])
 
         await network.setDetail(["a": .init(status: .awaitingResponse, waitingSince: next.addingTimeInterval(1)),
                                  "b": .init(status: .awaitingResponse, waitingSince: next)])

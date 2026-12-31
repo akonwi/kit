@@ -2,8 +2,7 @@ import KitClient
 import KitConversationUI
 import SwiftUI
 
-/// Every session on every paired server, what needs you first, with
-/// filters for sessions that need you and for each server.
+/// Sessions waiting for a response first, then families, filtered by server.
 struct SessionsView: View {
     @Environment(ServerStore.self) private var servers
     @Environment(SessionsStore.self) private var store
@@ -39,7 +38,7 @@ struct SessionsView: View {
                 }
                 .padding(.bottom, 24)
             }
-            .background(Theme.surface)
+            .background(Theme.raised)
             .navigationTitle("Sessions")
             .navigationDestination(for: SessionIdentity.self) { id in
                 if let server = store.server(named: id.server) {
@@ -160,20 +159,13 @@ struct SessionsView: View {
 
     // MARK: Filters
 
-    /// All; Needs you while something does; and each server when there's more than one.
-    private var filterChoices: [SessionsStore.Filter] {
-        var choices: [SessionsStore.Filter] = [.all]
-        if store.needsYouCount > 0 { choices.append(.needsYou) }
-        if store.servers.count > 1 { choices += store.servers.map(SessionsStore.Filter.server) }
-        return choices
-    }
+    private var filterChoices: [SessionsStore.Filter] { store.filterChoices }
 
     private var filters: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 ForEach(filterChoices, id: \.self) { choice in
-                    FilterChip(title: title(choice), count: choice == .needsYou ? store.needsYouCount : nil,
-                               selected: filter == choice) {
+                    FilterChip(title: title(choice), selected: filter == choice) {
                         filter = choice
                     }
                 }
@@ -186,7 +178,6 @@ struct SessionsView: View {
     private func title(_ filter: SessionsStore.Filter) -> String {
         switch filter {
         case .all: "All"
-        case .needsYou: "Needs you"
         case .server(let name): name
         }
     }
@@ -195,7 +186,7 @@ struct SessionsView: View {
 
     @ViewBuilder
     private var content: some View {
-        let rows = store.rows(filter)
+        let sections = store.sections(filter)
         let problems = store.problems.filter { filter == .all || filter == .server($0.server) }
         VStack(spacing: 0) {
             ForEach(problems) { problem in
@@ -205,7 +196,7 @@ struct SessionsView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 4)
             }
-            if rows.isEmpty {
+            if sections.isEmpty {
                 if store.loaded {
                     empty
                 } else {
@@ -214,20 +205,41 @@ struct SessionsView: View {
                         .frame(maxWidth: .infinity)
                 }
             } else {
+                // Keep a session in one ForEach when its request clears.
+                // Across two lazy loops SwiftUI can reuse the waiting label
+                // for the same identity after it moves into Other sessions.
+                let items = sections.waiting.map { SessionsStore.ListItem(row: $0, parentTitle: nil) } + sections.others
                 TimelineView(.periodic(from: .now, by: 30)) { context in
-                    LazyVStack(spacing: 0) {
-                        ForEach(rows) { row in
-                            NavigationLink(value: row.id) {
-                                SessionRow(row: row, now: context.date)
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(items) { item in
+                            VStack(alignment: .leading, spacing: 0) {
+                                if item.id == sections.waiting.first?.id {
+                                    heading("Needs you", top: 3)
+                                } else if !sections.waiting.isEmpty, item.id == sections.others.first?.id {
+                                    heading("Other sessions", top: 16)
+                                }
+                                link(item, now: context.date)
                             }
-                            .buttonStyle(.plain)
-                            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 22, style: .continuous))
-                            .contextMenu { menu(row) }
                         }
                     }
                 }
             }
         }
+    }
+
+    private func heading(_ title: String, top: CGFloat) -> some View {
+        Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.text)
+            .padding(.horizontal, 20).padding(.top, top).padding(.bottom, 2)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func link(_ item: SessionsStore.ListItem, now: Date) -> some View {
+        NavigationLink(value: item.id) {
+            SessionRow(row: item.row, now: now, parentTitle: item.parentTitle)
+        }
+        .buttonStyle(.plain)
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .contextMenu { menu(item.row) }
     }
 
     // MARK: Row menu
@@ -283,7 +295,7 @@ struct SessionsView: View {
                 .font(.system(size: 28))
                 .foregroundStyle(Theme.muted)
                 .padding(.bottom, 4)
-            Text(filter == .needsYou ? "Nothing needs you" : "No sessions yet")
+            Text("No sessions yet")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(Theme.text)
             Text(emptyDetail)
@@ -298,7 +310,6 @@ struct SessionsView: View {
 
     private var emptyDetail: String {
         switch filter {
-        case .needsYou: return "Sessions that ask you something show up here."
         case .server(let name): return "Sessions from \(name) show up here, including ones you start on your Mac."
         case .all:
             let names = store.servers.formatted(.list(type: .and))
@@ -323,32 +334,20 @@ struct ListedSession: Identifiable {
 /// A filter in the row under the title.
 struct FilterChip: View {
     let title: String
-    var count: Int?
     let selected: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
-                Text(title)
-                    .font(.system(size: 15, weight: selected ? .semibold : .medium))
-                    .foregroundStyle(selected ? Theme.surface : Theme.text)
-                if let count, count > 0 {
-                    Text("\(count)")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(Theme.surface)
-                        .padding(.horizontal, 6)
-                        .frame(minWidth: 20, minHeight: 20)
-                        .background(Theme.warning, in: Capsule())
+            Text(title)
+                .font(.system(size: 15, weight: selected ? .semibold : .medium))
+                .foregroundStyle(selected ? Theme.surface : Theme.text)
+                .padding(.horizontal, 14)
+                .frame(height: 34)
+                .background(selected ? Theme.text : Theme.surface, in: Capsule())
+                .overlay {
+                    if !selected { Capsule().strokeBorder(Theme.border, lineWidth: 0.5) }
                 }
-            }
-            .padding(.leading, 14)
-            .padding(.trailing, count ?? 0 > 0 ? 12 : 14)
-            .frame(height: 34)
-            .background(selected ? Theme.text : Theme.raised, in: Capsule())
-            .overlay {
-                if !selected { Capsule().strokeBorder(Theme.border, lineWidth: 0.5) }
-            }
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -403,6 +402,7 @@ struct ServerProblemBanner: View {
 struct SessionRow: View {
     let row: SessionsStore.Row
     let now: Date
+    let parentTitle: String?
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -436,7 +436,8 @@ struct SessionRow: View {
                 Rectangle().fill(Theme.border).frame(height: 0.5)
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.leading, parentTitle == nil ? 20 : 42)
+        .padding(.trailing, 20)
         .padding(.top, 11)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -452,6 +453,7 @@ struct SessionRow: View {
         var parts = [row.session.title]
         if let status = row.statusDescription { parts.append(status) }
         if let preview = row.preview { parts.append(preview.text(stale: row.stale)) }
+        if let parentTitle { parts.append("Child of \(parentTitle)") }
         parts.append(row.server)
         return parts.joined(separator: ", ")
     }

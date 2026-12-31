@@ -24,6 +24,7 @@ enum UITestScenarios {
     static func make(_ name: String) -> UITestScenario? {
         let scenario: UITestScenario? = switch name {
         case "smoke": smokeScenario()
+        case "session-list": sessionListScenario()
         case "gallery": galleryScenario()
         case "dock-overflow": dockOverflowScenario()
         case "long-reply": longReplyScenario()
@@ -33,6 +34,37 @@ enum UITestScenarios {
         default: nil
         }
         return scenario.map { UITestScenario(name: name, servers: $0.servers, network: $0.network) }
+    }
+
+    // MARK: Sessions
+
+    /// Mixed activity, a fork, and a second server for checking the list
+    /// before and after its selected server's last request is answered.
+    private static func sessionListScenario() -> UITestScenario {
+        let now = Date()
+        func session(_ id: String, _ title: String, minutes: Int, parent: String? = nil) -> SessionExcerpt {
+            SessionExcerpt(id: id, title: title, parentSessionID: parent, sourceTitle: "Kit server",
+                           model: "stub/fast", thinking: "off", workspace: "kit", cwd: "/Users/demo/kit",
+                           date: timestamp(now.addingTimeInterval(Double(-60 * minutes))), messages: [])
+        }
+        var asking = session("focus", "Pick a refresh focus", minutes: 14)
+        asking.pendingInteractions = [WireInteractionRequest(
+            plugin: WirePluginInteractionOwner(pluginId: "preview", instance: "default"),
+            confirmLabel: "Allow", cancelLabel: "Not now", id: "interaction_build", sessionId: asking.id,
+            kind: .value0, title: "rm -rf .build && swift build", createdAt: asking.date)]
+        var working = session("helper", "Document the OKLCH helper", minutes: 0)
+        working.activeRunID = "stub_turn_helper"
+        working.activity = "Running go test ./internal/session/..."
+        let local = defaultServer
+        let ranger = SavedServer(name: "ranger", kind: .url, address: "http://127.0.0.1:2")
+        let mac = StubServer(serverID: local.name, sessions: [asking, working,
+            session("lab", "Try OKLab before OKLCH", minutes: 1, parent: working.id),
+            session("contrast", "Check the contrast", minutes: 6, parent: working.id),
+            session("notes", "Release notes for 0.9", minutes: 23)])
+        var overview = session("overview", "Ranger overview", minutes: 3)
+        overview.cwd = "/Users/demo/src/ranger"
+        let remote = StubServer(serverID: ranger.name, sessions: [overview])
+        return UITestScenario(servers: [local, ranger], network: StubNetwork(server: mac, additionalServers: [ranger.name: remote]))
     }
 
     // MARK: Smoke

@@ -240,7 +240,7 @@ final class SessionsStore {
     }
 
     enum Filter: Hashable {
-        case all, needsYou
+        case all
         case server(String)
     }
 
@@ -402,15 +402,64 @@ final class SessionsStore {
         rows.sorted { ($0.changed ?? .distantPast) > ($1.changed ?? .distantPast) }
     }
 
-    func rows(_ filter: Filter) -> [Row] {
-        switch filter {
-        case .all: rows
-        case .needsYou: rows.filter { $0.status == .awaitingResponse && !$0.stale }
-        case .server(let name): rows.filter { $0.server == name }
-        }
+    var filterChoices: [Filter] {
+        servers.count > 1 ? [.all] + servers.map(Filter.server) : [.all]
     }
 
-    var needsYouCount: Int { rows(.needsYou).count }
+    struct ListItem: Identifiable {
+        let row: Row
+        let parentTitle: String?
+        var id: SessionIdentity { row.id }
+    }
+
+    struct Sections {
+        let waiting: [Row]
+        let others: [ListItem]
+        var isEmpty: Bool { waiting.isEmpty && others.isEmpty }
+    }
+
+    func sections(_ filter: Filter) -> Sections {
+        let visible = rows.filter { filter == .all || filter == .server($0.server) }
+        // Waiting sessions form a flat prefix. Only the remaining sessions
+        // can parent another row, and only on the same server.
+        let waiting = visible.prefix { Self.group($0) == .waiting }
+        let rest = visible.dropFirst(waiting.count)
+        let byID = Dictionary(rest.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        func parent(of row: Row) -> Row? {
+            guard let id = row.session.parentSessionID else { return nil }
+            return byID[SessionIdentity(server: row.server, session: id)]
+        }
+
+        // Resolve visible roots once. A broken link ends a family; a cycle
+        // stops at the last distinct ancestor rather than looping forever.
+        var rootOf: [SessionIdentity: SessionIdentity] = [:]
+        for row in rest where rootOf[row.id] == nil {
+            var chain: Set = [row.id]
+            var ancestor = row
+            while let next = parent(of: ancestor), chain.insert(next.id).inserted {
+                ancestor = next
+                if rootOf[next.id] != nil { break }
+            }
+            let root = rootOf[ancestor.id] ?? ancestor.id
+            for id in chain { rootOf[id] = root }
+        }
+
+        // The first member ranks the family. Only the root jumps the
+        // queue: descendants share one indent and keep their priority.
+        var families: [SessionIdentity: [ListItem]] = [:]
+        var roots: [SessionIdentity] = []
+        for row in rest {
+            guard let root = rootOf[row.id], let head = byID[root] else { continue }
+            if families[root] == nil {
+                roots.append(root)
+                families[root] = [ListItem(row: head, parentTitle: nil)]
+            }
+            if row.id != root {
+                families[root, default: []].append(ListItem(row: row, parentTitle: parent(of: row)?.session.title))
+            }
+        }
+        return Sections(waiting: Array(waiting), others: roots.flatMap { families[$0] ?? [] })
+    }
 
     var problems: [Problem] {
         servers.compactMap { name in

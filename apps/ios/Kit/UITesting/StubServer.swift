@@ -916,29 +916,32 @@ actor StubServer {
 /// `SessionsStore` (`SessionsNetwork`).
 struct StubNetwork: ServerNetwork, SessionsNetwork {
     let server: StubServer
+    var additionalServers: [String: StubServer] = [:]
+
+    private func stub(_ name: String) -> StubServer { additionalServers[name] ?? server }
 
     func redeem(server: URL, code: String, deviceName: String) async throws -> String {
         "kit_device_stub"
     }
 
     func status(server: URL, token: String, name: String) async throws -> ServerStatus {
-        await self.server.status()
+        await stub(name).status()
     }
 
     func sessionsByAttention(on server: SavedServer) async throws -> AttentionListing {
-        await self.server.attentionListing()
+        await stub(server.name).attentionListing()
     }
 
     func activity(on server: SavedServer) async throws -> [String: SessionTabStatus] {
-        await self.server.activity()
+        await stub(server.name).activity()
     }
 
     func snapshot(_ id: String, on server: SavedServer) async throws -> SessionExcerpt {
-        try await self.server.snapshot(id)
+        try await stub(server.name).snapshot(id)
     }
 
     func client(for server: SavedServer) -> any SessionService {
-        StubClient(serverID: server.name, server: self.server)
+        StubClient(serverID: server.name, server: stub(server.name))
     }
 }
 
