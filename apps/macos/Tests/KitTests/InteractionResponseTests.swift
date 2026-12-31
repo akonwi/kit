@@ -74,6 +74,32 @@ private actor RespondingClient: ComposerClient {
         store.finishInteraction(cancelled: false)
     }
 
+    @Test func overflowTracksTheHiddenAgentUntilAnsweredElsewhere() async throws {
+        let (store, client) = try await asking(["interaction_name"])
+        defer { store.detach() }
+        let flow = try #require(store.dockedInteraction)
+        let others: [WorkspacePane] = [.browser(UUID()), .agent("reviewer")]
+        let visible = TileOverflowStatus(hidden: others, agentWaiting: store.approval)
+        #expect(visible.label == "2 more tabs")
+        let hidden = TileOverflowStatus(hidden: [.conversation] + others, agentWaiting: store.approval)
+        #expect(hidden.waiting)
+        #expect(hidden.label == "3 more tabs, Agent is waiting for you")
+        #expect(hidden.title("Agent", for: .conversation) == "Agent — Waiting for you")
+        #expect(hidden.title("Agent", for: others[0]) == "Agent")
+        #expect(hidden.title("reviewer", for: others[1]) == "reviewer")
+
+        await client.emit(session())
+        try await eventually { store.interactions.isEmpty }
+        let answered = TileOverflowStatus(hidden: [.conversation], agentWaiting: store.approval)
+        #expect(answered.label == "1 more tab")
+        #expect(answered.title("Agent", for: .conversation) == "Agent")
+
+        // An answered request still docked isn't waiting.
+        store.interactionHold.hold(flow) {}
+        #expect(store.dockedInteraction === flow)
+        #expect(!TileOverflowStatus(hidden: [.conversation], agentWaiting: store.approval).waiting)
+    }
+
     @Test func anAnswerKeepsTheSessionConnected() async throws {
         let (store, client) = try await asking(["interaction_name"])
         defer { store.detach() }
