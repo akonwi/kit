@@ -442,7 +442,7 @@
               {
                "id": "n2y",
                "name": "Kit and the kit command will for",
-               "text": "Kit and the kit command will forget studio and remove its token from the Keychain. Two tabs will close. The server and its sessions keep running. This doesn’t revoke the device on studio.",
+               "text": "Kit and the kit command forget studio and remove its token from the Keychain. Two tabs close. Sessions, terminals and tasks keep running on studio. This doesn’t revoke device access.",
                "style": {
                 "size": 14,
                 "color": "$color-text-muted",
@@ -7912,7 +7912,7 @@
            "component": "IOSAlert",
            "props": {
             "title": "Remove studio?",
-            "message": "This iPhone forgets the server and its token. To revoke access, use kit server devices revoke with the device ID on the server."
+            "message": "This iPhone forgets studio and its token. Sessions, terminals and tasks keep running on studio. To revoke access, run kit server devices revoke with the device ID on studio."
            },
            "children": [
             {

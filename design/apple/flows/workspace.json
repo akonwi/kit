@@ -1215,7 +1215,7 @@
        "id": "n1b5",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "The + after a tile’s tabs focuses that tile and opens its menu. A check marks an open pane. Choose it to select it where it is. Terminal lists shells on the session’s server and offers New Terminal when supported. Open file… shows the file picker (⌘O). A new pane opens as the last tab of the tile and is selected."
+       "text": "The + after a tile’s tabs focuses that tile and opens its menu. A check marks an open pane. Choose it to select it where it is. Omit Scratchpad for temporary sessions. Terminal lists shells on the session’s server and offers New Terminal when supported. Open file… shows the file picker (⌘O). A new pane opens as the last tab of the tile and is selected."
       }
      ],
      "name": "Heading",
@@ -5781,7 +5781,7 @@
        "id": "n1px",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "A session has five tabs: Chat, Diff, Files, Notes and Shell. Each tab keeps its own scroll position, open file and back stack, so switching tabs never loses your place. A file link in Chat switches to Files and opens the file at the linked lines, marked and scrolled into view. Back in a file returns to the Files list, not to Chat. Back on a tab's first screen returns to the session list. Chat, Diff and Files keep the composer above the tab bar, with one shared draft, so a follow-up can be sent from any of them. Notes and Shell hide the composer, and the draft waits in Chat. Scrolling Chat down shrinks the tab bar to its current tab beside the composer. Scrolling up restores it."
+       "text": "Chat, Diff and Files share a draft. Notes and Shell hide the composer. Temporary sessions have no Notes tab or background tasks. Each tab keeps its scroll position and navigation stack. A file link in Chat opens Files at the linked lines. Back returns to the file list, then Sessions. Scrolling down in Chat shrinks the tab bar to its current tab beside the composer. Scroll up to restore it."
       }
      ],
      "name": "Heading",
@@ -6532,17 +6532,21 @@
          "id": "n1rk",
          "name": "Cap",
          "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 12},
-         "text": "4 · Shell · a tab without the composer"
+         "text": "4 · Shell · temporary session"
         },
         {
          "id": "n1rl",
          "component": "Phone",
          "name": "Phone",
+         "props": {"subtitle": "Studio · ~/kit", "title": "Shell"},
          "children": [
           {"id": "n1vu", "name": "ShellTerminals", "component": "ShellTerminals", "props": {}},
-          {"id": "n1vy", "name": "ShellTasks", "component": "ShellTasks", "props": {}},
           {
            "id": "n1ru",
+           "component": "IOSTabBar",
+           "fills": "bottom",
+           "name": "Tab bar",
+           "style": {"width": "full"},
            "children": [
             {
              "id": "n1rv",
@@ -6596,23 +6600,6 @@
              "props": {"label": "Files"}
             },
             {
-             "id": "n1s4",
-             "children": [
-              {
-               "id": "n1s5",
-               "children": [
-                {"id": "n1s6", "icon": "note", "name": "I", "style": {"color": "$color-text", "size": 24}}
-               ],
-               "fills": "icon",
-               "name": "Ic",
-               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
-              }
-             ],
-             "component": "IOSTab",
-             "name": "Notes",
-             "props": {"label": "Notes"}
-            },
-            {
              "id": "n1s7",
              "children": [
               {
@@ -6629,14 +6616,9 @@
              "name": "Shell",
              "props": {"current": "yes", "label": "Shell"}
             }
-           ],
-           "component": "IOSTabBar",
-           "fills": "bottom",
-           "name": "Tab bar",
-           "style": {"width": "full"}
+           ]
           }
-         ],
-         "props": {"subtitle": "Studio · ~/kit", "title": "Shell"}
+         ]
         }
        ],
        "name": "Shell",

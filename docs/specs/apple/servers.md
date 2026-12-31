@@ -81,11 +81,11 @@ edge put a short status, the next action if needed, then **•••**.
 - **Rename…** selects the current name. Validate as for Add. On save,
   update open tabs, saved references and the command’s list together.
   Keep the connection, drafts and credential. This doesn’t rename the host.
-- **Remove…** names the server, the tabs that will close and any running
-  terminal commands that will end. Omit zero counts. Say which credentials
-  Kit will forget, if any. Don’t delete unrelated SSH keys or trust records.
-  Use **Cancel** and a red **Remove**. The server, its sessions and other
-  devices keep running. Never offer Rename or Remove for **This Mac**.
+- **Remove…** names the server, how many local tabs will close (if any)
+  and which credentials Kit will forget. Don’t delete unrelated SSH keys
+  or trust records. Use **Cancel** and a red **Remove**. Say that sessions,
+  terminals and tasks keep running on the server. Other devices stay
+  connected. Never offer Rename or Remove for **This Mac**.
 - If a local server update is ready, show its version under **On this Mac**.
   **Restart Server…** names the interruption to connected devices and any
   active work. Cancel leaves it running. On confirmation show progress,
@@ -299,8 +299,9 @@ edge put a short status, the next action if needed, then **•••**.
   bring it back or save a token for it.
 - Swipe a row for **Remove**, or tap **Remove server** in red in its own
   group in the detail. Both ask “Remove studio?” with **Cancel** and a
-  red **Remove**. Say this iPhone forgets the server and token and how
-  to revoke access on the server. If removal fails, keep the row and
+  red **Remove**. Say this iPhone forgets the server and token. Sessions,
+  terminals and tasks keep running on the server. Explain how to revoke
+  access there. If removal fails, keep the row and
   show the error with **Try again**. Never report successful credential
   deletion if Keychain cleanup failed.
 - Removing a server takes its sessions out of the list, not off the server.

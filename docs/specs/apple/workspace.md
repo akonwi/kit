@@ -17,7 +17,8 @@ session and comes back when the session is reopened.
 ### Add a pane (Mac 1)
 
 - The **+** after a tile's tabs focuses that tile and opens a menu of panes:
-  Browser, Diff, Scratchpad, Terminal, then Open file… (⌘O).
+  Browser, Diff, Scratchpad, Terminal, then Open file… (⌘O). Omit Scratchpad
+  from the menu and command palette when the session has none.
 - [Browser](browser.md) always opens a new tab with the address focused.
 - A single-instance pane already open in the session has a check. Choosing it
   selects that pane in whichever tile holds it; it never opens a second copy.
@@ -119,7 +120,11 @@ first.
 
 ### Tabs (iPhone 1)
 
-- A session has five tabs in a tab bar: **Chat, Diff, Files, Notes, Shell**.
+- Show **Chat, Diff, Files, Notes, Shell** in that order. Omit Notes when
+  the session has no scratchpad. [Temporary sessions](sessions.md) show
+  **Chat, Diff, Files, Shell** with no gap or disabled tab.
+- Restore tabs by name, not position. If a restored tab isn’t available,
+  select Chat. A connection failure alone never removes Notes.
 - Each tab keeps its own scroll position, open file and back stack, so
   switching tabs never loses your place.
 - A file link in Chat switches to Files and opens the file at the linked

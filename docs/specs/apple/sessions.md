@@ -190,7 +190,10 @@ A session has one status at a time, and both apps mark it the same way:
   muted and the rest bold, and a footer: "Or type any path. `~` is your home
   folder on This Mac, /Users/akonwi." Tapping a folder picks it.
 - Model and Thinking are pickers that start on the server's defaults. Name
-  is optional. The iPhone doesn't start temporary sessions.
+  is optional. Below Name, show **Temporary session**, off on each new
+  sheet. Explain “Kept in memory until you dispose of it or the server
+  stops.” Keep the choice through folder edits, server changes and errors.
+  Lock it while creation is pending or unconfirmed.
 - When the server refuses the folder, the field is outlined in the danger
   colour and says "No folder at ~/Developer/kits on This Mac."
 - When models don't load, Model shows **Reload**, the error shows under the
@@ -201,6 +204,22 @@ A session has one status at a time, and both apps mark it the same way:
   form says the server may have created the session and to close and pull
   to refresh Sessions before trying again; Create and the server segments
   stay off.
+
+### Temporary sessions (iPhone 2 and Workspace iPhone 1)
+
+- Remember the server and session ID before sending Create. Temporary
+  sessions don’t appear in normal server listings. On refresh, reconnect
+  or relaunch, check each remembered ID directly. Do this even if the
+  creation reply was lost. Don’t repeat Create or switch to a saved session.
+- Merge confirmed temporary sessions into Sessions once each. Show
+  **Temporary** after the title. Keep the reference through a disconnect,
+  not a local transcript. Back leaves the session running. Forget the
+  reference on disposal, confirmed absence or removal of its server.
+  See [ADR 0009](../../adrs/0009-keep-temporary-sessions-process-local.md).
+- Open [Chat, Diff, Files and Shell](workspace.md#tabs-iphone-1). Omit
+  Scratchpad and disable Fork with “Temporary sessions can’t be forked”.
+  **Dispose…** asks “Dispose temporary session?” before removing it from
+  server memory and stopping its work. Cancel leaves it running.
 
 ### Rename, fork and delete (iPhone 3)
 
@@ -228,6 +247,7 @@ A session has one status at a time, and both apps mark it the same way:
 
 ## Changes from the shipped apps
 
+- **iPhone creation.** New session adds the Mac’s Temporary session option.
 - **iPhone list.** A section at the top replaces the shipped **Needs you**
   filter and count. Only servers are filters.
 - **iPhone session menu.** The shipped menu holds Changes, Open File…,
@@ -258,6 +278,5 @@ A session has one status at a time, and both apps mark it the same way:
 
 - Whether the iPhone list nests forks and child sessions under their
   parents, as the Mac sidebar does. It lists them flat today.
-- Whether the iPhone can start a temporary session.
 - Whether the iPhone's New session offers a folder browser for This Mac, as
   the Mac's Choose… does.
