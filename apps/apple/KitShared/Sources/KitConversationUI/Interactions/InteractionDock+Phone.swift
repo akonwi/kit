@@ -7,6 +7,8 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
     @Environment(\.conversationTheme) private var theme
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var goingBack = false
     let dock: InteractionDock<Detail, Field>
 
     private var flow: InteractionFlow { dock.flow }
@@ -30,7 +32,7 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
         }
         .padding(.top, 12)
         .presentationBackground(theme.panel)
-        .animation(.snappy(duration: 0.2), value: flow.step)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: flow.step)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("interaction-dock")
     }
@@ -45,13 +47,6 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             actions
-            if flow.guided {
-                Button("Skip questions", role: .cancel) { dock.cancel() }
-                    .font(theme.font(size: 13))
-                    .foregroundStyle(theme.muted)
-                    .frame(maxWidth: .infinity, minHeight: 32)
-                    .disabled(!enabled)
-            }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
@@ -68,10 +63,8 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
             // The set's title, then under it what it says and each question.
             HStack(alignment: .top, spacing: 10) {
                 DockTitle(text: flow.title)
-                PhoneStepTrail(flow: flow)
+                PhoneStepTrail(flow: flow, revisit: revisit)
                     .padding(.top, 9)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Question \(flow.step + 1) of \(flow.questions.count)")
                 if let collapse = dock.collapse {
                     CollapseButton(action: collapse)
                         .padding(-8) // A 44 pt button in the header’s 28 pt slot.
@@ -132,22 +125,9 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             if flow.guided {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("QUESTION \(flow.step + 1) OF \(flow.questions.count)")
-                        .font(theme.font(size: 12, weight: .medium))
-                        .tracking(0.6)
-                        .foregroundStyle(theme.muted)
-                        .accessibilityHidden(true)
-                    Text(flow.question.prompt)
-                        .font(theme.font(size: 16, weight: .semibold))
-                        .foregroundStyle(theme.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                if !flow.question.detail.isEmpty {
-                    dock.detail(flow.question.detail)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+                guidedQuestion
+                    .id(flow.step)
+                    .transition(reduceMotion ? .identity : .push(from: goingBack ? .leading : .trailing))
             }
             if let url = flow.authorizationURL {
                 Link(url.absoluteString, destination: url)
@@ -158,7 +138,65 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
                     .font(theme.font(size: 13))
                     .foregroundStyle(theme.muted)
             }
-            answer
+            if !flow.guided { answer }
+        }
+    }
+
+    private var canNavigate: Bool { enabled && !dock.answerBusy }
+
+    private func revisit(_ page: Int) {
+        guard canNavigate, page >= 0, page < flow.step else { return }
+        goingBack = true
+        flow.show(page)
+    }
+
+    private func advance() {
+        guard canNavigate else { return }
+        goingBack = false
+        dock.forward { flow.advancePhoneQuestion() }
+    }
+
+    private var guidedQuestion: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("QUESTION \(flow.step + 1) OF \(flow.questions.count)")
+                    .font(.caption.weight(.medium)).tracking(0.6)
+                    .foregroundStyle(theme.muted)
+                Text(flow.question.prompt)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(theme.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .contentShape(Rectangle())
+            .simultaneousGesture(pageSwipe)
+            .accessibilityElement(children: .combine)
+            .accessibilityActions {
+                if canNavigate && flow.step > 0 {
+                    Button("Previous question") { revisit(flow.step - 1) }
+                }
+                if canNavigate && flow.phoneAction != nil {
+                    Button(flow.isLastStep ? "Submit" : "Next question", action: advance)
+                }
+            }
+            if !flow.question.detail.isEmpty {
+                dock.detail(flow.question.detail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            // Panning code or positioning a caret must never submit an answer.
+            if flow.mode == .text {
+                answer
+            } else {
+                answer.contentShape(Rectangle()).simultaneousGesture(pageSwipe)
+            }
+        }
+    }
+
+    private var pageSwipe: some Gesture {
+        DragGesture(minimumDistance: 24).onEnded { gesture in
+            let delta = gesture.translation
+            guard abs(delta.width) > max(60, 2 * abs(delta.height)) else { return }
+            if delta.width > 0 { revisit(flow.step - 1) } else { advance() }
         }
     }
 
@@ -167,16 +205,18 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
         switch flow.mode {
         case .text:
             dock.answerField(submit: { dock.forward { flow.submitText() } }, back: { flow.back() })
-        case .choice, .multiple:
+        case .confirm where !flow.guided, .unsupported:
+            EmptyView()
+        case .choice, .multiple, .confirm:
             OptionList(flow: flow, enabled: enabled) { index in
-                if flow.mode == .multiple {
+                if flow.guided {
+                    flow.selectPhoneAnswer(index)
+                } else if flow.mode == .multiple {
                     dock.forward { flow.choose(index) }
                 } else {
                     flow.cursor = index
                 }
             }
-        case .confirm, .unsupported:
-            EmptyView()
         }
     }
 
@@ -185,36 +225,32 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
     @ViewBuilder
     private var actions: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
-        layout {
-            switch flow.mode {
-            case .unsupported:
-                DockButton(title: "Cancel request", primary: true, busy: flow.submitting) { dock.cancel() }
-                    .disabled(!enabled)
-            case .confirm:
-                // Without a default choice the affirmative answer leads.
-                let affirmative = !flow.offersChoice || flow.confirming
-                confirmButton(false, primary: !affirmative)
-                confirmButton(true, primary: affirmative)
-            case .text, .choice, .multiple:
-                if flow.guided && flow.step > 0 {
-                    DockButton(title: "Back", primary: false) { flow.back() }
-                        .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 110)
-                        .disabled(flow.submitting)
-                }
-                if flow.guided && !flow.question.required {
-                    DockButton(title: "Skip", primary: false) { dock.forward { flow.skip() } }
-                        .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 110)
+        if flow.guided && flow.mode != .unsupported {
+            DockButton(title: flow.phoneAction ?? (flow.isLastStep ? "Submit" : "Next"),
+                       primary: true, busy: flow.submitting, action: advance)
+                .disabled(!canNavigate || flow.phoneAction == nil)
+        } else {
+            layout {
+                switch flow.mode {
+                case .unsupported:
+                    DockButton(title: "Cancel request", primary: true, busy: flow.submitting) { dock.cancel() }
                         .disabled(!enabled)
+                case .confirm:
+                    // Without a default choice the affirmative answer leads.
+                    let affirmative = !flow.offersChoice || flow.confirming
+                    confirmButton(false, primary: !affirmative)
+                    confirmButton(true, primary: affirmative)
+                case .text, .choice, .multiple:
+                    if let url = flow.authorizationURL {
+                        DockButton(title: "Open", primary: false) { openURL(url) }
+                            .disabled(flow.submitting)
+                    }
+                    DockButton(title: "Submit", primary: true, busy: flow.submitting) {
+                        dock.forward { flow.next() }
+                    }
+                    // Waits for dictated words to arrive.
+                    .disabled(!enabled || dock.answerBusy)
                 }
-                if let url = flow.authorizationURL {
-                    DockButton(title: "Open", primary: false) { openURL(url) }
-                        .disabled(flow.submitting)
-                }
-                DockButton(title: flow.guided && !flow.isLastStep ? "Next" : "Submit", primary: true, busy: flow.submitting) {
-                    dock.forward { flow.next() }
-                }
-                // Waits for dictated words to arrive.
-                .disabled(!enabled || dock.answerBusy)
             }
         }
     }
@@ -225,6 +261,37 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
             dock.forward { flow.confirm(value) }
         }
         .disabled(!enabled)
+    }
+}
+
+extension InteractionFlow {
+    /// Selecting on the phone edits an answer without advancing. A cursor alone
+    /// is not a selection, and optional radio answers can be cleared again.
+    func selectPhoneAnswer(_ index: Int) {
+        guard guided, !submitting, question.options.indices.contains(index) else { return }
+        if mode == .multiple { _ = choose(index); return }
+        guard mode == .choice || mode == .confirm else { return }
+        cursor = index
+        let option = question.options[index]
+        let clear = !question.required && answers[step].choices.contains(option)
+        answers[step] = Answer(choices: clear ? [] : [option])
+    }
+
+    private var emptyPhoneAnswer: Bool {
+        let answer = answers[step]
+        return mode == .text ? answer.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                             : answer.choices.isEmpty
+    }
+
+    var phoneAction: String? {
+        guard guided, mode != .unsupported else { return nil }
+        if emptyPhoneAnswer { return question.required ? nil : "Skip" }
+        return isLastStep ? "Submit" : "Next"
+    }
+
+    func advancePhoneQuestion() -> Bool {
+        guard !submitting, phoneAction != nil else { return false }
+        return emptyPhoneAnswer ? skip() : next()
     }
 }
 
@@ -348,7 +415,7 @@ struct OptionList: View {
         let multiple = flow.mode == .multiple
         VStack(spacing: 0) {
             ForEach(Array(question.options.enumerated()), id: \.offset) { index, option in
-                let selected = multiple ? flow.answers[flow.step].choices.contains(option) : flow.cursor == index
+                let selected = (multiple || flow.guided) ? flow.answers[flow.step].choices.contains(option) : flow.cursor == index
                 if index > 0 {
                     Rectangle().fill(theme.border).frame(height: 0.5)
                         .padding(.leading, MicaChoiceMark.size + 14)
@@ -381,19 +448,23 @@ struct OptionList: View {
     }
 }
 
-/// One dash per guided question: done and current ones dark, the rest light.
+/// A single enlarged target maps taps to the nearest earlier dot. The count
+/// on a long questionnaire takes the reader back one page at a time.
 private struct PhoneStepTrail: View {
-    @Environment(\.conversationTheme) private var theme
     let flow: InteractionFlow
+    let revisit: (Int) -> Void
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(flow.questions.indices, id: \.self) { index in
-                Capsule()
-                    .fill(index <= flow.step ? theme.text : theme.border)
-                    .frame(width: 18, height: 4)
+        let count = flow.questions.count
+        MicaPageDots(page: flow.step, count: count)
+            .padding(.vertical, (44 - MicaPageDots.diameter) / 2)
+            .contentShape(Rectangle())
+            .onTapGesture { location in
+                let stride = MicaPageDots.diameter + MicaPageDots.spacing
+                let index = Int((location.x + MicaPageDots.spacing / 2) / stride)
+                revisit(count > MicaPageDots.limit ? flow.step - 1 : index)
             }
-        }
+            .padding(.vertical, -(44 - MicaPageDots.diameter) / 2)
     }
 }
 #endif

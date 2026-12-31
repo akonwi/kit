@@ -320,6 +320,7 @@ struct ComposerBar: View {
         if search != nil { return search?.page == .commands ? "Search commands" : "Search" }
         if let command = composer.command { return CommandHint.placeholder(command) }
         if composer.shell != nil { return "Command" }
+        if interactions.collapsed { return "Or reply instead…" }
         return "Ask Kit…"
     }
 

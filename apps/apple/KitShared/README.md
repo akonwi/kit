@@ -144,6 +144,7 @@ On `Kit/apple/flows/interactions`, compare with the matching theme and
 | deny / allow | `n3pz` / `n3q0` | `n3ul` / `n3um` |
 | options | `n398` | `n3r7` |
 | multiple | `n3qc` | `n3vk` |
+| dots | `n425` | `n426` |
 | field | `n3qs` | — |
 
 Close and Collapse are parts, not standalone nodes. Crop `n396` at 2× to

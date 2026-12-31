@@ -106,7 +106,7 @@ struct DeskInteractionDock<Detail: View, Field: View>: View {
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(theme.text.opacity(0.06), in: Capsule())
                 }
-                if flow.guided { DeskStepTrail(flow: flow) }
+                if flow.guided { MicaPageDots(page: flow.step, count: flow.questions.count) }
                 if dock.pendingCount > 1 {
                     Text("1 of " + String(dock.pendingCount)).font(theme.font(size: 11)).foregroundStyle(theme.muted)
                 }
@@ -313,38 +313,7 @@ struct DeskInteractionDock<Detail: View, Field: View>: View {
 /// A one-point line between the dock's parts.
 private struct DockRule: View {
     @Environment(\.conversationTheme) private var theme
-    var body: some View { Rectangle().fill(theme.border).frame(height: 1) }
-}
-
-/// Answered, current, and remaining questions: ● ◉ ○ in the TUI. Long
-/// questionnaires show a count instead.
-private struct DeskStepTrail: View {
-    @Environment(\.conversationTheme) private var theme
-    let flow: InteractionFlow
-
-    var body: some View {
-        Group {
-            if flow.questions.count > 8 {
-                Text(String(flow.step + 1) + "/" + String(flow.questions.count))
-                    .font(theme.font(size: 11, design: .monospaced)).foregroundStyle(theme.muted)
-            } else {
-                HStack(spacing: 5) {
-                    ForEach(flow.questions.indices, id: \.self) { index in
-                        if index == flow.step {
-                            Circle().strokeBorder(theme.accent, lineWidth: 1.5).frame(width: 8, height: 8)
-                                .overlay(Circle().fill(theme.accent).frame(width: 3, height: 3))
-                        } else if flow.answered(index) {
-                            Circle().fill(theme.text).frame(width: 6, height: 6)
-                        } else {
-                            Circle().strokeBorder(theme.strongBorder, lineWidth: 1).frame(width: 6, height: 6)
-                        }
-                    }
-                }
-            }
-        }
-        .accessibilityElement()
-        .accessibilityLabel("Question " + String(flow.step + 1) + " of " + String(flow.questions.count))
-    }
+    var body: some View { Rectangle().fill(theme.text.opacity(0.08)).frame(height: 1) }
 }
 
 /// Lettered options, each with its whole label and up to three lines of

@@ -14,6 +14,65 @@ struct MicaActionTests {
     private let scale: CGFloat = 3
     #endif
 
+    @Test(arguments: [false, true])
+    func guidedDots(dark: Bool) throws {
+        let image = try render(MicaPageDots(page: 1, count: 3), name: "dots", width: nil, theme: fixtureTheme(dark: dark))
+        #if os(macOS)
+        #expect(image.width == 56 && image.height == 12)
+        #else
+        #expect(image.width == 99 && image.height == 21)
+        #endif
+    }
+
+    #if os(iOS)
+    @Test func guidedAnswersWaitForTheSingleAction() {
+        let flow = InteractionFlow(title: "Release notes", questions: [
+            .init(prompt: "What changed?", kind: .text),
+            .init(prompt: "Platforms?", kind: .multiselect, required: false, options: ["Mac", "iPhone"]),
+            .init(prompt: "Publish?", kind: .boolean, options: ["true", "false"])
+        ])
+        flow.answers[0].text = "  "
+        #expect(flow.phoneAction == nil)
+        #expect(!flow.advancePhoneQuestion())
+        #expect(flow.step == 0)
+        flow.answers[0].text = " Updated "
+        #expect(flow.phoneAction == "Next")
+        #expect(!flow.advancePhoneQuestion())
+        #expect(flow.phoneAction == "Skip")
+        flow.selectPhoneAnswer(1)
+        #expect(flow.step == 1)
+        #expect(flow.phoneAction == "Next")
+        #expect(!flow.advancePhoneQuestion())
+        flow.selectPhoneAnswer(1)
+        #expect(flow.phoneAction == "Submit")
+        flow.back()
+        #expect(flow.answers[1].choices == ["iPhone"])
+        flow.selectPhoneAnswer(1)
+        #expect(flow.phoneAction == "Skip")
+        #expect(!flow.advancePhoneQuestion())
+        #expect(flow.answers[1].skipped)
+        #expect(flow.answers[0].text == "Updated")
+        #expect(flow.answers[2].choices == ["false"])
+        #expect(flow.advancePhoneQuestion())
+        flow.submitting = true
+        flow.selectPhoneAnswer(0)
+        #expect(flow.answers[2].choices == ["false"])
+        #expect(!flow.advancePhoneQuestion())
+    }
+
+    @Test func optionalRadioDoesNotSubmitTheCursor() {
+        let flow = InteractionFlow(title: "Destination", guided: true, questions: [
+            .init(prompt: "Branch?", kind: .select, required: false, options: ["main", "topic"])
+        ])
+        #expect(flow.phoneAction == "Skip")
+        flow.selectPhoneAnswer(0)
+        #expect(flow.phoneAction == "Submit")
+        flow.selectPhoneAnswer(0)
+        #expect(flow.advancePhoneQuestion())
+        #expect(flow.answers[0].skipped)
+    }
+    #endif
+
     @Test func progressFollowsTheSubmittedAnswer() {
         let flow = InteractionFlow(title: "Run git push?", questions: [.init(prompt: "", kind: .boolean)])
         #expect(flow.confirm(false))
