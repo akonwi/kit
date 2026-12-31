@@ -56,12 +56,12 @@ final class SmokeUITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.buttons["session-menu"].waitForExistence(timeout: 10))
 
-        // Subagent strip switch -> Main -> back to Sessions -> Settings tab.
+        // Subagent strip switch -> Agent -> back to Sessions -> Settings tab.
         let reviewer = app.buttons["agent-reviewer"]
         XCTAssertTrue(reviewer.waitForExistence(timeout: 5))
         reviewer.tap()
         XCTAssertTrue(app.descendants(matching: .any)["agent-bar"].waitForExistence(timeout: 5))
-        app.buttons["agent-Main"].tap()
+        app.buttons["agent-Agent"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["composer"].firstMatch.waitForExistence(timeout: 5))
 
         app.navigationBars.buttons.element(boundBy: 0).tap()

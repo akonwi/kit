@@ -24,7 +24,27 @@ struct MicaActionTests {
         #endif
     }
 
+    @Test(arguments: [false, true])
+    func waitingMark(dark: Bool) throws {
+        let theme = fixtureTheme(dark: dark)
+        let dot = MicaWaitingDot().background(theme.surface)
+        let image = try render(dot, name: "waiting", width: nil, theme: theme)
+        #if os(macOS)
+        #expect(image.width == 14 && image.height == 14)
+        #else
+        #expect(image.width == 24 && image.height == 24)
+        #endif
+    }
+
     #if os(iOS)
+    @Test(arguments: [false, true])
+    func foldedRequest(dark: Bool) throws {
+        // ImageRenderer leaves native glass blank. Render the row inside it.
+        let row = PendingRequestRow(title: "Where should I push this?") {}
+        let image = try render(row, name: "folded", width: 370, theme: fixtureTheme(dark: dark))
+        #expect(image.width == 1110 && image.height == 168)
+    }
+
     @Test func guidedAnswersWaitForTheSingleAction() {
         let flow = InteractionFlow(title: "Release notes", questions: [
             .init(prompt: "What changed?", kind: .text),
@@ -239,6 +259,8 @@ struct MicaActionTests {
         theme.border = neutral(219, 46)
         theme.accent = dark ? Color(.sRGB, red: 85/255, green: 150/255, blue: 1)
                             : Color(.sRGB, red: 41/255, green: 101/255, blue: 233/255)
+        theme.warning = dark ? Color(.sRGB, red: 1, green: 154/255, blue: 89/255)
+                             : Color(.sRGB, red: 181/255, green: 74/255, blue: 0)
         theme.dark = dark
         return theme
     }

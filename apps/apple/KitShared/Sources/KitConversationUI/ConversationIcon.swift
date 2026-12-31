@@ -14,6 +14,7 @@ public enum ConversationIcon: String, CaseIterable, Sendable {
     case caretLeft = "caret-left"
     case caretRight = "caret-right"
     case caretUp = "caret-up"
+    case chatCircle = "chat-circle"
     case chatCircleDots = "chat-circle-dots"
     case check
     case file

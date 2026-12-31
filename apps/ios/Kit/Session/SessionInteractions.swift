@@ -31,8 +31,11 @@ final class SessionInteractions {
     /// answered one still held.
     var docked: InteractionFlow? { flows.first ?? hold.flow }
 
-    /// The request the reader folded away to read the transcript. Another
-    /// request arrives open.
+    /// Only a request that reaches the front while reading Agent opens by itself.
+    /// Other screens can still open it explicitly with Answer.
+    var agentVisible = true
+
+    /// A fold belongs to one request, even across screen changes.
     private var collapsedID: UUID?
 
     /// Whether the docked request shows as a pill instead of in full.
@@ -49,6 +52,7 @@ final class SessionInteractions {
             previous.first { $0.requestID == request.id } ?? (try? InteractionFlow(request: request))
         }
         if !flows.isEmpty { hold.clear() }
+        if let first = flows.first, first !== previous.first { collapsed = !agentVisible }
     }
 
     /// Runs an answer step, and sends the request once it is answered.

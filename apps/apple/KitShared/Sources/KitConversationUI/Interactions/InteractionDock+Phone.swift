@@ -337,7 +337,6 @@ struct CollapseButton: View {
 /// A folded request above the composer: what it waits on, and Answer to
 /// open it again.
 public struct CollapsedInteractionDock: View {
-    @Environment(\.conversationTheme) private var theme
     let flow: InteractionFlow
     let expand: () -> Void
 
@@ -348,7 +347,7 @@ public struct CollapsedInteractionDock: View {
     }
 
     public var body: some View {
-        glass(row)
+        glass(PendingRequestRow(title: flow.title, expand: expand))
             .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
             .onTapGesture(perform: expand)
             .gesture(DragGesture(minimumDistance: 24).onEnded { drag in
@@ -358,7 +357,22 @@ public struct CollapsedInteractionDock: View {
             .accessibilityIdentifier("interaction-dock-collapsed")
     }
 
-    private var row: some View {
+    @ViewBuilder private func glass(_ content: some View) -> some View {
+        if #available(iOS 26, *) {
+            content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        } else {
+            content.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        }
+    }
+}
+
+/// The folded request's content, inside the native glass.
+struct PendingRequestRow: View {
+    @Environment(\.conversationTheme) private var theme
+    let title: String
+    let expand: () -> Void
+
+    var body: some View {
         HStack(spacing: 10) {
             Text("?")
                 .font(theme.font(size: 12, weight: .bold))
@@ -370,7 +384,7 @@ public struct CollapsedInteractionDock: View {
                 Text("Waiting for you")
                     .font(theme.font(size: 15, weight: .semibold))
                     .foregroundStyle(theme.text)
-                Text(flow.title)
+                Text(title)
                     .font(theme.font(size: 13))
                     .foregroundStyle(theme.muted)
                     .lineLimit(1)
@@ -390,14 +404,6 @@ public struct CollapsedInteractionDock: View {
         .padding(.leading, 16)
         .padding(.trailing, 8)
         .frame(minHeight: 56)
-    }
-
-    @ViewBuilder private func glass(_ content: some View) -> some View {
-        if #available(iOS 26, *) {
-            content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        } else {
-            content.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        }
     }
 }
 

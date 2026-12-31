@@ -19,7 +19,7 @@ struct AgentLinks {
 
 // MARK: Strip
 
-/// The agents under the session's title: Main pinned at the left, then each
+/// The agents under the session's title: Agent pinned at the left, then each
 /// started subagent. Tapping one shows its transcript in place.
 struct AgentStrip: View {
     let focus: SubagentFocus
@@ -34,13 +34,13 @@ struct AgentStrip: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
-            AgentChip(label: "Main", status: nil, selected: focus.focus == nil, needsYou: mainNeedsYou) {
+        HStack(spacing: 2) {
+            AgentChip(label: "Agent", status: nil, selected: focus.focus == nil, needsYou: mainNeedsYou && focus.focus != nil) {
                 focus.show(nil)
             }
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 2) {
                         ForEach(focus.strip.agents) { agent in
                             AgentChip(label: agent.name, status: AgentChip.Status(agent),
                                       selected: focus.focus == agent.name) { focus.show(agent.name) }
@@ -65,7 +65,7 @@ struct AgentStrip: View {
                     }
                 }
                 // The agent in view scrolls into sight, also when the strip
-                // reorders; Main brings back the start.
+                // reorders; Agent brings back the start.
                 .onChange(of: focus.focus) { _, name in
                     guard let target = name ?? focus.strip.agents.first?.name else { return }
                     withAnimation(.snappy) { proxy.scrollTo(target, anchor: name == nil ? .leading : .center) }
@@ -121,44 +121,28 @@ private struct AgentChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                // The label says the status; a checkmark would read as selected.
-                if let status { icon(status).frame(width: 14, height: 14).accessibilityHidden(true) }
+                (status == nil ? ConversationIcon.chatCircle : .robot).image
+                    .resizable().frame(width: 15, height: 15)
                 Text(label)
-                    .font(.system(size: 15, weight: selected ? .semibold : .regular))
-                    .foregroundStyle(selected ? Theme.surface : Theme.text)
+                    .font(.system(size: 17, weight: selected ? .semibold : .medium))
                     .lineLimit(1)
                 if needsYou {
-                    Circle().fill(Theme.accent).frame(width: 8, height: 8)
+                    MicaWaitingDot()
+                } else if status == .working {
+                    KitSpinner()
                 }
             }
-            .padding(.leading, status == nil ? 14 : 11)
-            .padding(.trailing, 13)
+            .foregroundStyle(selected ? Theme.text : Theme.muted)
+            .padding(.leading, 10)
+            .padding(.trailing, 12)
             .frame(height: 32)
-            .background(selected ? Theme.text : Theme.hover, in: Capsule())
+            .background(selected ? Theme.text.opacity(0.08) : .clear, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("agent-\(label)")
-    }
-
-    @ViewBuilder
-    private func icon(_ status: Status) -> some View {
-        switch status {
-        case .working: KitSpinner().foregroundStyle(Theme.accent)
-        case .queued: symbol("clock", Theme.muted)
-        case .failed: symbol("exclamationmark.circle", Theme.danger)
-        case .interrupted: symbol("exclamationmark.circle", Theme.warning)
-        case .stopped: symbol("stop.circle", Theme.muted)
-        case .done: symbol("checkmark.circle", Theme.success)
-        }
-    }
-
-    private func symbol(_ name: String, _ color: Color) -> some View {
-        Image(systemName: name)
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(selected ? Theme.surface : color)
     }
 
     private var accessibilityLabel: String {

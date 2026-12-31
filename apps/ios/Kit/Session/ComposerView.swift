@@ -45,7 +45,9 @@ struct ComposerBar: View {
     @State private var attaching: AttachmentSource?
     @AppStorage(ComposerControlStyle.storageKey) private var controlStyle = ComposerControlStyle.hold
 
-    @State private var presentsRequest = false
+    // Several composers can be retained on the navigation stack. Only the
+    // one on screen should react when Answer expands the shared request.
+    @State private var visible = false
     private var showsRequest: Bool { interactions.docked != nil && !interactions.collapsed }
 
     /// The session's dictation, shared by its screens' composers so a
@@ -122,16 +124,12 @@ struct ComposerBar: View {
         .animation(.snappy(duration: 0.25), value: interactions.collapsed)
         .animation(.snappy(duration: 0.2), value: search == nil)
         .animation(.snappy(duration: 0.2), value: composer.command)
-        .onChange(of: showsRequest, initial: true) { _, showing in
+        .onAppear { visible = true }
+        .onDisappear { visible = false }
+        .onChange(of: visible && showsRequest) { _, showing in
             if showing { focused = false }
-            presentsRequest = showing
         }
-        .sheet(isPresented: requestPresentation, onDismiss: {
-            // Stay on the composer after dismissing. If the visible request was
-            // replaced during the animation, its replacement still gets a pill.
-            if showsRequest { interactions.collapsed = true }
-            presentsRequest = false
-        }) {
+        .sheet(isPresented: requestPresentation) {
             if let flow = interactions.docked {
                 SessionInteractionDock(flow: flow, interactions: interactions)
                     .id(flow.id)
@@ -144,8 +142,7 @@ struct ComposerBar: View {
 
     private var requestPresentation: Binding<Bool> {
         let requestID = interactions.docked?.id
-        return Binding(get: { presentsRequest }, set: { showing in
-            presentsRequest = showing
+        return Binding(get: { visible && showsRequest }, set: { showing in
             // Swiping down only hides the request, and never folds its replacement.
             if !showing, interactions.docked?.id == requestID { interactions.collapsed = true }
         })

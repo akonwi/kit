@@ -146,6 +146,8 @@ On `Kit/apple/flows/interactions`, compare with the matching theme and
 | multiple | `n3qc` | `n3vk` |
 | dots | `n425` | `n426` |
 | field | `n3qs` | — |
+| waiting | `n3mz` (Waiting part) | `n40i` |
+| folded | — | `n3un` |
 
 Close and Collapse are parts, not standalone nodes. Crop `n396` at 2× to
 `48x48+952+14` and `n3r5` at 3× to `84x84+1062+72` for their resting images.

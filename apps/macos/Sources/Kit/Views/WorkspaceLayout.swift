@@ -417,6 +417,9 @@ private struct WorkspaceTab: View {
                 HStack(spacing: 8) {
                     if !showsClose { icon.frame(width: 14, height: 14) }
                     title
+                    if pane == .conversation, !selected, !state.interactions.isEmpty {
+                        MicaWaitingDot(tint: theme.token("warningText", fallback: MicaWaitingDot.fill(dark: theme.dark)))
+                    }
                     if workspace.terminal(pane)?.bell == true {
                         Circle().fill(theme.accent).frame(width: 6, height: 6)
                             .accessibilityLabel("Bell")
