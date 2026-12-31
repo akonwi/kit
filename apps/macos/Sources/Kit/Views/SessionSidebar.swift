@@ -20,13 +20,16 @@ struct SessionSidebar: View {
     }
 
     static let inset: CGFloat = 8
+    static let rowGap: CGFloat = 1
+    static let titleInset: CGFloat = 22
+    static let trailingInset: CGFloat = 10
     /// How far the list fades at an edge with rows hidden past it.
     static let fade: CGFloat = 24
 
     var body: some View {
         let connected = model.servers.connections.filter(\.status.isConnected)
         VStack(spacing: 0) {
-            Color.clear.frame(maxWidth: .infinity).frame(height: SessionChrome.rowHeight)
+            Color.clear.frame(maxWidth: .infinity).frame(height: SessionChrome.rowHeight + 16)
                 .background(WindowTitlebarRegion())
             // The list works out its rows itself, so scrolling, which
             // changes this view's state, doesn't rebuild the inventory.
@@ -105,7 +108,7 @@ private struct SessionSidebarList: View {
         let numbers = model.tabNumberHints(.side)
         let context = RowContext(activity: activity, stale: stale, connected: Set(connected.map(\.name)),
                                  numbers: numbers, dragged: dragged)
-        LazyVStack(alignment: .leading, spacing: 0) {
+        LazyVStack(alignment: .leading, spacing: SessionSidebar.rowGap) {
             if grouped {
                 let sections = SessionSidebarInventory.sections(all, id: \.id, servers: model.sidebarServers)
                 ForEach(Array(sections.enumerated()), id: \.element.server) { index, section in
@@ -162,7 +165,7 @@ private struct SessionSidebarList: View {
             if section.rows.isEmpty, let server, Self.loading(server) {
                 // At the title lane, under the header it belongs to.
                 Text("Loading sessions…").font(.kit(size: 12)).foregroundStyle(theme.muted)
-                    .padding(.leading, 20).frame(height: SessionSidebarServerHeader.height)
+                    .padding(.leading, SessionSidebar.titleInset).frame(height: SessionSidebarServerHeader.height)
             }
             ForEach(section.rows, id: \.id) { row in inventoryRow(row, context: context) }
         }
@@ -357,22 +360,23 @@ private struct SessionSidebarInventoryRow: View {
     @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 0) {
             if let toggle {
-                ChromeIconButton(icon: collapsed ? .caretRight : .caretDown, size: 9, frame: 18,
+                ChromeIconButton(icon: collapsed ? .caretRight : .caretDown, size: 10, frame: 20,
                                  help: collapsed ? "Show child sessions" : "Hide child sessions", action: toggle)
+                    .frame(width: SessionSidebar.titleInset, alignment: .trailing)
             } else {
-                Color.clear.frame(width: 18).accessibilityHidden(true)
+                Color.clear.frame(width: SessionSidebar.titleInset).accessibilityHidden(true)
             }
             Button(action: open) {
                 HStack(spacing: 5) {
-                    Text(title).font(.kit(size: 13)).lineLimit(1).truncationMode(.tail)
+                    Text(title).font(.kit(size: 14)).lineLimit(1).truncationMode(.tail)
                         .foregroundStyle(!enabled ? theme.muted : theme.text)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     SessionSidebarTrailing(status: SessionSidebarMarker.shown(status: status, hidden: hidden),
                                            showingNumbers: showingNumbers, number: number)
                 }
-                .frame(height: 30).contentShape(Rectangle())
+                .frame(height: 28).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(!enabled)
@@ -382,10 +386,9 @@ private struct SessionSidebarInventoryRow: View {
             .accessibilityAddTraits(selected ? .isSelected : [])
         }
         .padding(.leading, CGFloat(min(depth, SessionTreeRails.maximumLevel)) * 12)
-        .padding(.trailing, 8)
+        .padding(.trailing, SessionSidebar.trailingInset)
         .background(selected ? theme.frameHover : hovering ? theme.text.opacity(0.04) : .clear, in: Capsule())
         .onHover { hovering = $0 && enabled }
-        .padding(.bottom, 2)
     }
 }
 
@@ -410,11 +413,11 @@ private struct SessionSidebarServerHeader: View {
     var body: some View {
         HStack(spacing: 4) {
             Button(action: toggle) {
-                HStack(spacing: 2) {
+                HStack(spacing: 0) {
                     // In the family caret's lane, so the name lines up
                     // with the titles of the server's rows.
                     IconView(.hardDrives, size: 13).foregroundStyle(theme.muted)
-                        .frame(width: 18)
+                        .frame(width: SessionSidebar.titleInset)
                     HStack(spacing: 4) {
                         Text(title).font(.kit(size: 12, weight: .semibold))
                             .foregroundStyle(hovering ? theme.text : theme.muted)
@@ -455,11 +458,10 @@ private struct SessionSidebarServerHeader: View {
                 SessionSidebarTrailing(status: marker ?? .idle, showingNumbers: showingNumbers, number: nil)
             }
         }
-        .padding(.trailing, 8)
+        .padding(.trailing, SessionSidebar.trailingInset)
         .frame(height: Self.height)
         .background(hovering ? theme.text.opacity(0.04) : .clear, in: Capsule())
         .onHover { hovering = $0 }
-        .padding(.bottom, 2)
         .accessibilityElement(children: .contain)
     }
 }
@@ -660,10 +662,9 @@ final class SessionTreeDrag {
                   let span = span(of: sibling, in: layout) else { return nil }
             return (layout.ids[sibling], span)
         }
-        guard let first = spans.first, let last = spans.last else { return nil }
-        let hit = spans.first { $0.span.contains(y) }
-            ?? (y < first.span.lowerBound ? first : last)
-        guard hit.id != id else { return nil }
+        // In the gap between siblings, insert before the next one.
+        guard let hit = spans.first(where: { y <= $0.span.upperBound }) ?? spans.last,
+              hit.id != id else { return nil }
         return Target(id: hit.id, after: y > (hit.span.lowerBound + hit.span.upperBound) / 2)
     }
 
@@ -681,8 +682,9 @@ final class SessionTreeDrag {
         let layout = layout(for: rows)
         guard let index = layout.index[target.id], let left = frames[target.id]?.minX,
               let span = span(of: index, in: layout) else { return nil }
+        let halfGap = SessionSidebar.rowGap / 2
         return CGPoint(x: left + CGFloat(min(rows[index].depth, SessionTreeRails.maximumLevel)) * 12,
-                       y: target.after ? span.upperBound + 1 : span.lowerBound - 1)
+                       y: target.after ? span.upperBound + halfGap : span.lowerBound - halfGap)
     }
 }
 

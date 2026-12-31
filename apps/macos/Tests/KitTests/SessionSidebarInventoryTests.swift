@@ -154,7 +154,7 @@ import Testing
         #expect(drag.resolve("A2", y: 200, rows: rows) == nil)
         // The family under the pointer spans its descendants.
         #expect(drag.family(in: rows) == [])
-        #expect(drag.marker(for: .init(id: "A", after: true), rows: rows) == CGPoint(x: 0, y: 121))
+        #expect(drag.marker(for: .init(id: "A", after: true), rows: rows) == CGPoint(x: 0, y: 120.5))
 
         // Once the rows change, as after a drop, targets follow the new list.
         let moved = SessionSidebarInventory.rows(entries, order: ["C", "B", "B1", "A", "A2", "A1", "A11"])

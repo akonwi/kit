@@ -392,13 +392,13 @@ private actor IdleClient: SessionClient {
             let theme = ThemeConfiguration.decode("").theme(dark: dark)
             let model = model((0..<10).map { "s\($0)" }, selected: "s0")
             try await showHints(model)
-            let size = NSSize(width: 248, height: 560)
+            let size = NSSize(width: 264, height: 560)
             let (bitmap, scale) = try await render(SessionSidebar(model: model, placement: .constant(.side)), size: size, theme: theme)
             let keycaps = try await keycaps(theme)
-            // The 30 pt rows start below the 44 pt title row.
-            // Each has 2 pt of trailing vertical space.
+            // The 16 pt keycaps sit 10 pt inside each 28 pt row.
+            // Rows start at y60 with a 1 pt gap.
             for row in 0..<9 {
-                let origin = CGPoint(x: 216, y: 51 + CGFloat(row) * 32)
+                let origin = CGPoint(x: 230, y: 66 + CGFloat(row) * 29)
                 try expectKeycap(bitmap, scale: scale, at: origin, number: row + 1, keycaps: keycaps, theme: theme, "row \(row + 1)")
             }
 
