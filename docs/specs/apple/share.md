@@ -25,21 +25,21 @@ switching the session in its workspace.
 
 ## Review and share (iPhone 1)
 
-- Choosing a session opens the preview, destination and optional note.
-  Back returns to the list with the note intact. No upload starts until
+- Choosing a session opens the preview, destination and optional **Message** field.
+  Back returns to the list with the text intact. No upload starts until
   the person chooses an action.
 - Show the link title and address, or filenames and up to four thumbnails.
   For more than four files, use the fourth tile for the remaining count.
   VoiceOver reads full names and addresses even when truncated visually.
-- Grow the note from three to eight lines before scrolling. Pin equal-width
+- Grow the field from three to eight lines before scrolling. Pin equal-width
   actions above the keyboard, **Send Now** on the left and **Add to Draft**
   primary on the right. Stack them when the labels don’t fit, draft first.
 - **Add to Draft** closes after saving the share locally. When Kit takes
   the share, append it once to that session’s open or saved [composer
-  draft](composer.md). Keep existing text and attachments. Append the note
+  draft](composer.md). Keep existing text and attachments. Append the message
   then the URL as separate paragraphs, skipping empty parts. Convert a shell
   draft to a message first so the shared text can’t run as a command.
-- **Send Now** submits just the note and shared URL or attachments, not the
+- **Send Now** submits just the message and shared URL or attachments, not the
   existing draft or pending comments. It queues when busy and doesn’t answer
   or decline an unseen [request](interactions.md). Close once the server
   accepts the message.
@@ -52,12 +52,12 @@ switching the session in its workspace.
   above the actions, then “Sending…” for a send. Announce progress and
   failures to VoiceOver. Block editing, repeat taps, Back and dismissal
   while working.
-- On upload failure, name the file and reason. Keep the note and selection.
+- On upload failure, name the file and reason. Keep the message and selection.
   Tapping either action again retries failed uploads and reuses successful
   ones only for the same destination. Don’t submit or save a partial share.
 - On a definite rejection or failed draft save, show the reason in place
   and restore editing. If the server is no longer paired, return to the
-  picker to choose another destination without losing the note.
+  picker to choose another destination without losing the message.
 - If delivery is uncertain, show **Send not confirmed**. Ask the person to
   check the session before sending again. **Add to Draft** saves the exact
   attempted message, including uploaded attachments. **Done** closes without

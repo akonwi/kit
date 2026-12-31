@@ -579,7 +579,7 @@
            "id": "n4n",
            "name": "IOSSection",
            "component": "IOSSection",
-           "props": {"header": "Note", "noted": "no"},
+           "props": {"header": "Message", "noted": "no"},
            "children": [
             {
              "id": "n4o",
@@ -672,7 +672,7 @@
            "id": "n4z",
            "name": "IOSSection",
            "component": "IOSSection",
-           "props": {"header": "Note", "noted": "no"},
+           "props": {"header": "Message", "noted": "no"},
            "children": [
             {
              "id": "n50",
@@ -856,7 +856,7 @@
            "id": "n5l",
            "name": "IOSSection",
            "component": "IOSSection",
-           "props": {"header": "Note", "noted": "no"},
+           "props": {"header": "Message", "noted": "no"},
            "children": [
             {
              "id": "n5m",
@@ -949,7 +949,7 @@
            "id": "n5x",
            "name": "IOSSection",
            "component": "IOSSection",
-           "props": {"header": "Note", "noted": "no"},
+           "props": {"header": "Message", "noted": "no"},
            "children": [
             {
              "id": "n5y",
@@ -1049,7 +1049,7 @@
            "id": "n6a",
            "name": "IOSSection",
            "component": "IOSSection",
-           "props": {"header": "Note", "noted": "no"},
+           "props": {"header": "Message", "noted": "no"},
            "children": [
             {
              "id": "n6b",
@@ -1179,7 +1179,7 @@
            "id": "n6q",
            "name": "IOSSection",
            "component": "IOSSection",
-           "props": {"header": "Note", "noted": "no"},
+           "props": {"header": "Message", "noted": "no"},
            "children": [
             {
              "id": "n6r",
