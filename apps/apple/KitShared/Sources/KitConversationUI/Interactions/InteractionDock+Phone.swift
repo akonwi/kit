@@ -6,6 +6,7 @@ import SwiftUI
 struct PhoneInteractionDock<Detail: View, Field: View>: View {
     @Environment(\.conversationTheme) private var theme
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
     let dock: InteractionDock<Detail, Field>
 
     private var flow: InteractionFlow { dock.flow }
@@ -18,37 +19,43 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
                     content
                 }
                 .padding(20)
+                // A stacked footer can otherwise consume the whole viewport above the keyboard.
+                if typeSize.isAccessibilitySize { footer }
             }
             .scrollBounceBehavior(.basedOnSize)
             .modifier(ClearSheetScrollEdges())
             .accessibilityIdentifier("interaction-dock-viewport")
 
-            VStack(spacing: 10) {
-                if let error = flow.error {
-                    Text(error)
-                        .font(theme.font(size: 14))
-                        .foregroundStyle(theme.danger)
-                        .lineLimit(3)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                actions
-                if flow.guided {
-                    Button("Skip questions", role: .cancel) { dock.cancel() }
-                        .font(theme.font(size: 13))
-                        .foregroundStyle(theme.muted)
-                        .frame(maxWidth: .infinity, minHeight: 32)
-                        .disabled(!enabled)
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .overlay(alignment: .top) { Divider().overlay(theme.border) }
+            if !typeSize.isAccessibilitySize { footer }
         }
         .padding(.top, 12)
         .presentationBackground(theme.panel)
         .animation(.snappy(duration: 0.2), value: flow.step)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("interaction-dock")
+    }
+
+    private var footer: some View {
+        VStack(spacing: 10) {
+            if let error = flow.error {
+                Text(error)
+                    .font(theme.font(size: 14))
+                    .foregroundStyle(theme.danger)
+                    .lineLimit(3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            actions
+            if flow.guided {
+                Button("Skip questions", role: .cancel) { dock.cancel() }
+                    .font(theme.font(size: 13))
+                    .foregroundStyle(theme.muted)
+                    .frame(maxWidth: .infinity, minHeight: 32)
+                    .disabled(!enabled)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .overlay(alignment: .top) { Divider().overlay(theme.border) }
     }
 
     private var enabled: Bool { dock.enabled && !flow.submitting }
@@ -67,6 +74,7 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
                     .accessibilityLabel("Question \(flow.step + 1) of \(flow.questions.count)")
                 if let collapse = dock.collapse {
                     CollapseButton(action: collapse)
+                        .padding(-8) // A 44 pt button in the header’s 28 pt slot.
                         .padding(.top, -3)
                 }
             }
@@ -102,20 +110,8 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let collapse = dock.collapse {
                     CollapseButton(action: collapse)
+                        .padding(-8) // A 44 pt button in the header’s 28 pt slot.
                         .padding(.top, -3)
-                }
-                if flow.mode != .unsupported {
-                    Button { dock.cancel() } label: {
-                        Image(systemName: "xmark")
-                            .font(theme.font(size: 12, weight: .semibold))
-                            .foregroundStyle(theme.muted)
-                            .frame(width: 28, height: 28)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.top, -3)
-                    .disabled(!enabled)
-                    .accessibilityLabel("Cancel request")
                 }
             }
         }
@@ -188,7 +184,8 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
 
     @ViewBuilder
     private var actions: some View {
-        HStack(spacing: 10) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        layout {
             switch flow.mode {
             case .unsupported:
                 DockButton(title: "Cancel request", primary: true, busy: flow.submitting) { dock.cancel() }
@@ -201,12 +198,12 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
             case .text, .choice, .multiple:
                 if flow.guided && flow.step > 0 {
                     DockButton(title: "Back", primary: false) { flow.back() }
-                        .frame(maxWidth: 110)
+                        .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 110)
                         .disabled(flow.submitting)
                 }
                 if flow.guided && !flow.question.required {
                     DockButton(title: "Skip", primary: false) { dock.forward { flow.skip() } }
-                        .frame(maxWidth: 110)
+                        .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 110)
                         .disabled(!enabled)
                 }
                 if let url = flow.authorizationURL {
@@ -224,7 +221,7 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
 
     private func confirmButton(_ value: Bool, primary: Bool) -> some View {
         let label = flow.question.optionLabels[value ? "true" : "false"] ?? (value ? "Yes" : "No")
-        return DockButton(title: label, primary: primary, busy: primary && flow.submitting) {
+        return DockButton(title: label, primary: primary, busy: flow.submittingConfirmation(value)) {
             dock.forward { flow.confirm(value) }
         }
         .disabled(!enabled)
@@ -257,19 +254,14 @@ private struct DockTitle: View {
 }
 
 /// Folds the dock into its pill.
-private struct CollapseButton: View {
-    @Environment(\.conversationTheme) private var theme
+struct CollapseButton: View {
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "chevron.down")
-                .font(theme.font(size: 13, weight: .semibold))
-                .foregroundStyle(theme.muted)
-                .frame(width: 28, height: 28)
-                .contentShape(Rectangle())
+            ConversationIconView(.caretDown, size: 14)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MicaIconButtonStyle())
         .accessibilityLabel("Show the transcript")
         .accessibilityIdentifier("collapse-dock")
     }
@@ -342,90 +334,49 @@ public struct CollapsedInteractionDock: View {
     }
 }
 
-/// A full-width capsule button: black for the answer that leads, grey for the other.
-private struct DockButton: View {
-    @Environment(\.conversationTheme) private var theme
-    let title: String
-    let primary: Bool
-    var busy = false
-    let action: () -> Void
-    @Environment(\.isEnabled) private var isEnabled
-
-    var body: some View {
-        Button(action: action) {
-            ZStack {
-                Text(title).opacity(busy ? 0 : 1)
-                if busy { ProgressView().controlSize(.small).tint(primary ? theme.surface : theme.text) }
-            }
-            .font(theme.font(size: 17, weight: .semibold))
-            .foregroundStyle(primary ? theme.surface : theme.text)
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .background(primary ? theme.text : theme.raised, in: Capsule())
-            .overlay(Capsule().strokeBorder(primary ? .clear : theme.border, lineWidth: 0.5))
-            .opacity(isEnabled || busy ? 1 : 0.4)
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-    }
-}
-
 /// The options of a choice: radio buttons for one, checkboxes for several.
-private struct OptionList: View {
+struct OptionList: View {
     @Environment(\.conversationTheme) private var theme
+    @ScaledMetric(relativeTo: .body) private var labelSize = 17.0
+    @ScaledMetric(relativeTo: .subheadline) private var detailSize = 14.0
     let flow: InteractionFlow
     let enabled: Bool
     let tap: (Int) -> Void
 
     var body: some View {
         let question = flow.question
+        let multiple = flow.mode == .multiple
         VStack(spacing: 0) {
-            ForEach(Array(question.options.enumerated()), id: \.element) { index, option in
-                if index > 0 { Divider().padding(.leading, 48) }
+            ForEach(Array(question.options.enumerated()), id: \.offset) { index, option in
+                let selected = multiple ? flow.answers[flow.step].choices.contains(option) : flow.cursor == index
+                if index > 0 {
+                    Rectangle().fill(theme.border).frame(height: 0.5)
+                        .padding(.leading, MicaChoiceMark.size + 14)
+                }
                 Button { tap(index) } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        mark(selected(index, option))
-                        VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .top, spacing: 14) {
+                        MicaChoiceMark(multiple: multiple, selected: selected)
+                        // The rounded system line boxes leave 5 px of the 39 pt text block at 3×.
+                        VStack(alignment: .leading, spacing: 5.0 / 3) {
                             Text(question.optionLabels[option] ?? option)
-                                .font(theme.font(size: 17))
+                                .font(theme.font(size: labelSize))
                                 .foregroundStyle(theme.text)
                             if let detail = question.optionDetails[option], !detail.isEmpty {
                                 Text(detail)
-                                    .font(theme.font(size: 13))
+                                    .font(theme.font(size: detailSize))
                                     .foregroundStyle(theme.muted)
                             }
                         }
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 11)
+                    .padding(.vertical, 12)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(!enabled)
-                .accessibilityAddTraits(selected(index, option) ? .isSelected : [])
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
-        }
-        .background(theme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-    }
-
-    private func selected(_ index: Int, _ option: String) -> Bool {
-        flow.mode == .multiple ? flow.answers[flow.step].choices.contains(option) : flow.cursor == index
-    }
-
-    @ViewBuilder
-    private func mark(_ on: Bool) -> some View {
-        if flow.mode == .multiple {
-            Image(systemName: on ? "checkmark.square.fill" : "square")
-                .font(theme.font(size: 20))
-                .foregroundStyle(on ? theme.text : theme.strongBorder)
-                .frame(width: 22)
-        } else {
-            ZStack {
-                Circle().strokeBorder(on ? theme.text : theme.strongBorder, lineWidth: on ? 6 : 1.5)
-            }
-            .frame(width: 22, height: 22)
-            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 6 }
         }
     }
 }

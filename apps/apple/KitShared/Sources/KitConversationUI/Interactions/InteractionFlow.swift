@@ -160,6 +160,12 @@ public final class InteractionFlow: Identifiable {
         return advance()
     }
 
+    /// The progress indicator belongs to the answer submitted, even if the
+    /// user clicked the secondary button instead of accepting the default.
+    func submittingConfirmation(_ value: Bool) -> Bool {
+        submitting && answers[step].choices.contains(value ? "true" : "false")
+    }
+
     public func confirm(_ value: Bool) -> Bool {
         guard !submitting, mode == .confirm else { return false }
         answers[step] = Answer(choices: [value ? "true" : "false"])

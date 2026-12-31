@@ -14,6 +14,7 @@ struct ComposerBar: View {
     let interactions: SessionInteractions
     let feed: SessionFeed
     var latest: TranscriptJump? = nil
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Shows a comment in Changes or its file when its chip is tapped.
     var revealComment: ((FileAnnotation) -> Void)? = nil
@@ -134,7 +135,7 @@ struct ComposerBar: View {
             if let flow = interactions.docked {
                 SessionInteractionDock(flow: flow, interactions: interactions)
                     .id(flow.id)
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
                     .presentationDragIndicator(.visible)
                     .presentationContentInteraction(.scrolls)
             }

@@ -41,7 +41,8 @@ import Testing
     /// A row is its label and detail stacked inside its padding.
     private func expectedRowHeight(label: String, detail: String, column: CGFloat) -> CGFloat {
         let padding = DockOptionRow.padding.top + DockOptionRow.padding.bottom
-        let text = labelHeight(label, width: column) + (detail.isEmpty ? 0 : DockOptionRow.detailSpacing + detailHeight(detail, width: column))
+        let text = max(18, labelHeight(label, width: column))
+            + (detail.isEmpty ? 0 : DockOptionRow.detailSpacing + max(16, detailHeight(detail, width: column)))
         return max(DockOptionList.minimumRowHeight, padding + text)
     }
     /// The text column beside the letter, and the checkbox in a multiple choice.
@@ -54,6 +55,7 @@ import Testing
         _ = NSApplication.shared
         let theme = ThemeConfiguration.decode("").theme(dark: true)
         let host = NSHostingView(rootView: content.frame(width: width).environment(\.mica, theme)
+            .environment(\.conversationTheme, theme.conversation)
             .environment(\.colorScheme, .dark).background(theme.surface))
         let window = NSWindow(testContentRect: NSRect(x: 0, y: 0, width: width, height: 800))
         window.contentView = host
@@ -118,10 +120,9 @@ import Testing
 
     @Test func shortListsStackEveryOptionWithoutOverflow() async throws {
         let flow = flow()
-        // The list bleeds 6 points past each side so row fills align with the dock text.
-        let width: CGFloat = 228, rowWidth = width + 12
+        let width: CGFloat = 228
         let rows = flow.question.options.map {
-            expectedRowHeight(label: Self.labels[$0]!, detail: Self.details[$0]!, column: column(rowWidth: rowWidth))
+            expectedRowHeight(label: Self.labels[$0]!, detail: Self.details[$0]!, column: column(rowWidth: width))
         }
         let list = try await host(DockOptionList(flow: flow) { _ in }, width: width, snapshot: "list-narrow")
         #expect(list.fittingSize.height == rows.reduce(0, +) + DockOptionList.spacing * CGFloat(rows.count - 1))
@@ -137,13 +138,13 @@ import Testing
     @Test func longListsScrollWithinTheirLimitAndCountWhatIsHidden() async throws {
         let flow = longFlow(10)
         let width: CGFloat = 400
-        let row = expectedRowHeight(label: "Choice option0", detail: "Explains option0 in a sentence.", column: column(rowWidth: width + 12))
+        let row = expectedRowHeight(label: "Choice option0", detail: "Explains option0 in a sentence.", column: column(rowWidth: width))
         let frames = (0..<10).map { index in
             let top = CGFloat(index) * (row + DockOptionList.spacing)
             return top...(top + row)
         }
-        // Opened at the top, six options show and four are counted below.
-        #expect(DockOptionList.hidden(frames: frames, offset: 0, viewport: DockOptionList.maxScrollHeight) == (0, 4))
+        // Opened at the top, five options show and five are counted below.
+        #expect(DockOptionList.hidden(frames: frames, offset: 0, viewport: DockOptionList.maxScrollHeight) == (0, 5))
         let list = try await host(DockOptionList(flow: flow) { _ in }, width: width, snapshot: "list-long")
         let overflow = 22 + DockOptionList.spacing
         #expect(list.fittingSize.height == DockOptionList.maxScrollHeight + overflow)
@@ -158,12 +159,15 @@ import Testing
         #expect(list.fittingSize.height == DockOptionList.maxScrollHeight + 22 + DockOptionList.spacing)
         // The highlight's fill is at the bottom of the scroll view, on the
         // last option, and not on the first option shown under the count.
-        let highlighted = try await host(DockOptionRow(flow: flow, index: 9, option: "option9") { _ in }, width: width + 12)
-        let fill = try pixel(highlighted, x: width - 14, fromBottom: 10)
+        let highlighted = try await host(DockOptionRow(flow: flow, index: 9, option: "option9") { _ in }, width: width)
+        let fill = try pixel(highlighted, x: width - 20, fromBottom: 10)
         let bottom = try pixel(list, x: width - 20, fromBottom: 10)
         let firstShown = try pixel(list, x: width - 20, fromBottom: list.bounds.height - 22 - DockOptionList.spacing - 10)
-        #expect(zip(bottom, fill).allSatisfy { abs($0 - $1) <= 12 })
-        #expect(zip(firstShown, fill).contains { abs($0 - $1) > 24 })
+        #expect(zip(bottom, fill).allSatisfy { abs($0 - $1) <= 3 })
+        let normal = try await host(DockOptionRow(flow: flow, index: 0, option: "option0") { _ in }, width: width)
+        let surface = try pixel(normal, x: width - 20, fromBottom: 10)
+        #expect(zip(firstShown, surface).allSatisfy { abs($0 - $1) <= 3 })
+        #expect(zip(bottom, firstShown).allSatisfy { $0 > $1 })
     }
 
     /// A rendered point's colour, as 8-bit device RGB.
