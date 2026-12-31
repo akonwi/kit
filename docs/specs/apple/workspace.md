@@ -168,7 +168,9 @@ first.
   open file, the diff and the notes.
 - A warning toast pill above the composer counts down to the next try,
   "Reconnecting in 8 seconds", with Retry now, on every tab that has the
-  composer. While a try is under way it reads "Reconnecting…". It stays
+  composer. On Notes show it above the editor. On Shell show it below the
+  header on the list, terminal and task log. Use one session retry loop,
+  not a second terminal notice. While retrying it reads "Reconnecting…". It stays
   until the stream returns. The app retries on its own, waiting longer each
   time, up to 15 seconds between tries.
 - You can keep typing. Send, answers to questions and session actions wait

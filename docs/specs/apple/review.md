@@ -79,9 +79,10 @@ Keep the accent on the selected lines. Saved notes stay opaque.
 
 ### Sent with the message (Mac 3)
 
-- Send takes every waiting comment with the message, in the order they were
-  made, and clears the chips, notes and washes. Line comments clear on every
-  device.
+- Sending from the workspace composer includes its waiting comments in
+  creation order. Clear only accepted comments, across devices for shared
+  line comments. [Share to Kit](share.md) sends independently and leaves
+  the draft and waiting comments alone.
 - A message can carry up to 64 line comments and 16 text comments.
 - A prompt command such as `/review`, and a picked command, can't carry
   comments. The composer says so, and the comments stay.
@@ -96,10 +97,12 @@ Keep the accent on the selected lines. Saved notes stay opaque.
 
 ### The lines changed (Mac 4)
 
-- A line comment belongs to the lines it was written on. If they change
-  before the comment is sent, whether the agent or you change them, the
-  comment keeps its text but can't be sent. Changes elsewhere in the file
-  don't affect it.
+- Validate the original file revision and range with the server on both
+  platforms. If the revision is stale, keep the text and block Send. Say
+  “The file changed” if only the revision is known to have changed. Name
+  specific lines only when their content changed.
+- A failed lookup or incomplete [Diff](diff.md) is not proof of a change.
+  Preserve the chip and original comparison and offer **Retry**.
 - In Diff, a warning banner above the file's lines names the lines ("Lines
   29–30 changed after you commented"), with the comment, what the first line
   was, and **Delete** and **Choose new lines**.
@@ -109,8 +112,8 @@ Keep the accent on the selected lines. Saved notes stay opaque.
   composer, as in the Composer spec, says why it can't send ("The lines under a comment changed. Choose new lines or delete
   it to send."), and Send is disabled until each changed comment is moved or
   deleted. Typing goes on as normal.
-- If the comment's file is no longer in the diff, clicking its chip offers
-  only Delete.
+- Only after confirming the file left the original comparison does the
+  chip offer Delete alone.
 
 ## iPhone
 
@@ -143,7 +146,9 @@ on this iPhone until sent.
   After success or cancellation restore the message draft and attachments.
 - Keep an unfinished comment with its file and range across tab switches.
   Return to that selection to resume. Don't send the message or start a
-  second comment while one is unfinished.
+  second comment while one is unfinished. Tapping another chip returns to
+  the existing edit without changing its target. Finish or cancel it before
+  opening Find.
 
 ### Comments waiting (iPhone 2)
 
@@ -176,9 +181,10 @@ on this iPhone until sent.
 - Choose new lines asks for a line ("Tap a line for its new place.", with
   Cancel). Select the tapped line with its handles and load the comment
   into the composer. Keep the original anchor until Save.
-- If its lines are gone, the card leads the file. If its file has left the
-  diff, tapping its chip asks to delete it ("MicaTheme.swift:29–30 isn't in
-  these changes any more. Delete the comment to send without it.").
+- If its lines are gone, the card leads the file. Only when the server confirms
+  the file left that comparison does the chip ask to delete it:
+  "MicaTheme.swift:29–30 isn't in these changes any more. Delete the
+  comment to send without it."
 - The chip turns warning. The warning notice pill above the composer says
   why it can't send, and Send is disabled, as on the Mac.
 

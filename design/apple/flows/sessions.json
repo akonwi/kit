@@ -5691,7 +5691,8 @@
               "stands": "no",
               "title": "Vet the theme package",
               "where": "This Mac · ~/kit"
-             }
+             },
+             "style": {"hidden": true}
             },
             {
              "id": "nsn",
@@ -5699,7 +5700,7 @@
              "name": "R6",
              "props": {
               "age": "Yesterday",
-              "lane": "none",
+              "lane": "stale",
               "preview": "The replica now follows the live session within a…",
               "stands": "no",
               "title": "Session replica walkthrough",

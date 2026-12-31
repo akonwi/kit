@@ -8,19 +8,21 @@ does while a turn runs. The design is the Vellum page
 and draws on the accepted Mica-forward design
 ([ADR 0103](../../adrs/0103-draw-the-apple-apps-with-mica-components.md)),
 whose `Composer` and `PhoneComposer` components it uses. Each section names
-its board; the Mac boards show four or five Agent tabs side by side, and the
-iPhone boards five numbered phones.
+its board.
 
 The rules on both apps:
 
-- The draft belongs to the session. It survives switching sessions, closing
-  the app, and losing the server.
+- Keep the message text and attachments for this server and session across
+  switches, disconnects and relaunches. The server owns saved line comments.
+  Text, diagram and browser comments stay in this client until sent, removed
+  or the app closes. [Notes](notes.md) has its own draft and save rules.
 - A message can carry text, up to eight attachments, and comments on
-  changed lines, text and diagrams ([review.md](review.md)). Attachments-only
-  and comments-only messages are allowed; a video needs words with it.
+  [lines, text and diagrams](review.md) or [browser elements](browser.md).
+  Attachments-only and comments-only messages are allowed; a video needs
+  words with it.
 - A message is resolved when it's sent: its attachments are read and its
   comments captured then ([Follow-ups](../../features/follow-ups.md)).
-- **Send** while a turn runs queues the message. It starts its own turn when
+- **Send** during a turn normally queues the message. It starts its own turn when
   the running one ends, in the order sent. **Send now** steers the running
   turn with everything queued instead. **Edit** always brings back the
   whole queue as one draft. There’s no per-message edit action.
@@ -39,8 +41,10 @@ The rules on both apps:
   it takes no attachments, comments or command.
 - One field dictates at a time, across both apps' fields in a session.
 - While a request waits on you, the placeholder is "Or reply instead…", and
-  sending a message instead declines the displayed request. On iPhone,
-  [Diff and Files](interactions.md#outside-chat-iphone-3) show the same
+  sending a message instead declines only the displayed request. If it
+  belongs to the turn, the message steers it without touching the queue.
+  Empty Return never promotes queued messages while a request waits.
+  On iPhone, [Diff and Files](interactions.md#outside-chat-iphone-3) show the same
   waiting bar as Chat, even when a draft hides the placeholder.
 
 ## Mac
@@ -67,8 +71,8 @@ The rules on both apps:
   comments, images as thumbnails, and files as chips, each with ×. A
   row that overflows scrolls horizontally. Keep the focused chip in view
   rather than replacing chips with a count. An image still uploading shows
-  a spinner; one that failed turns red and offers to
-  try again. Send waits until every upload is done.
+  a spinner; one that failed turns red and offers to try again. Send waits
+  until every upload is done.
 - **↑** in an empty composer lists your earlier messages in this session,
   oldest at the top and newest at the bottom, nearest the composer, with the
   newest selected. ↑ moves to older messages, loading more past the top;
@@ -124,8 +128,8 @@ The rules on both apps:
   **Send now**, then the first three messages and "N more". Edit moves the
   queued messages back into the composer, joined, with their attachments.
   Clear removes them. Send now steers the running turn with them.
-- Return in an empty composer does what Send now does. ↑ in an empty
-  composer does what Edit does, before the history list.
+- With no pending request, Return in an empty composer does what Send
+  now does. ↑ in an empty composer does what Edit does before history.
 - If a queued message can't start, the queue is **held**: "2 held", and a
   red pill above it says "Couldn't start:" and the reason, as every other
   failed send does. Nothing new can be sent until the queue is edited or
@@ -267,7 +271,8 @@ The rules on both apps:
 - **Status pills, both apps.** The shipped Mac shows what the agent is
   doing, and the composer's problems, in a full-width bordered card above
   the composer; the iPhone shows them as plain lines above the capsule.
-  The design makes each a glass pill sized to its words.
+  The activity pill spans the composer. Error and warning pills fit their
+  contents.
 - **iPhone +.** The shipped composer has one button at the end of the
   capsule: a tap does the main action and a press and hold opens the rest,
   or, by a setting, a chevron beside it. The design puts + before the

@@ -1323,7 +1323,7 @@
        "id": "n470",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "While the agent works, the button is Stop, and ⌘. stops from anywhere in the session. Typing turns it into Send: a message sent now waits in the queue and starts its own turn when this one ends. The queue shows above the composer. Send now steers the running turn with everything queued; Return in an empty composer does the same, and ↑ moves the queue back into the composer to edit. A queued message that couldn't start holds the queue until you edit or clear it."
+       "text": "Typing turns Stop into Send. During a turn, messages queue unless you reply instead of answering a request. Edit restores the whole queue as one draft. Send now steers the turn with all queued messages. Empty Return does the same only when no request is pending. If a message can’t start, edit or clear the held queue."
       }
      ],
      "name": "Heading",

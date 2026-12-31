@@ -124,7 +124,8 @@ edge put a short status, the next action if needed, then **•••**.
   echo setting. Offer **Save in Keychain** only for reusable secrets, off by
   default. Clear rejected input, keep the reason by the field and store
   only after success. One sign-in at a time; never transfer a prompt to
-  another host. Provider sign-in belongs to [Interactions](interactions.md).
+  another host. For provider sign-in, use
+  [Settings → Providers](settings.md#mac-providers-08).
 
 ### Pair a Device and Pair Again (Mac 3)
 

@@ -3757,7 +3757,7 @@
        "id": "n2iz",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": 1000, "wrap": true},
-       "text": "Sending takes every waiting comment with the message, in the order they were made, and the chips and notes clear on every device. If a comment's lines have changed, nothing is sent and the composer says which (Mac 4). The comments belong to your message: they sit inside its bubble, under a count, after its text. Open, each card shows where it was written, the lines or words as they were when sent, and the comment. Clicking a card opens its file or Diff at those lines. A prompt command such as /review can't carry comments: the composer says so and keeps them."
+       "text": "The workspace composer sends waiting comments in creation order. Accepted line comments clear on every device. Text comments stay local until sent. Share to Kit leaves both alone. Open the count in the message to see each source, quote and comment. A line card opens its file or Diff. A prompt command such as /review can’t carry comments and leaves them in place."
       }
      ],
      "name": "Heading",
@@ -4696,7 +4696,7 @@
        "id": "n2mj",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": 1000, "wrap": true},
-       "text": "A comment belongs to the lines it was written on. If they change before it's sent, by the agent or by hand, the comment stays as written but can't be sent. A banner above the file's lines shows the comment and what the lines were; its chip turns warning; the composer says so at once and Send waits. Choose new lines reopens the comment's text on the lines you pick next, as a new comment; Delete drops it. Changes elsewhere in the file don't affect it. If the file leaves the diff, clicking the chip offers only Delete."
+       "text": "If the server rejects a stale revision, keep the comment and block Send. Name the lines only if they changed. Choose new lines keeps the comment text and replaces its anchor on Save. A failed lookup or partial diff offers Retry. Only a confirmed missing file leaves Delete as the sole action."
       }
      ],
      "name": "Heading",

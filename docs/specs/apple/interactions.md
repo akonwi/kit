@@ -27,9 +27,17 @@ request is one of:
 
 The rules on both apps:
 
-- A request is answered only by you. Closing it, Esc, or sending a message
-  instead **declines** it, and the agent is told so. Nothing is ever chosen
-  for you.
+- Only an explicit answer can approve a request. On Mac, × or Esc in
+  the request declines it. Folding the iPhone sheet, closing the sign-in
+  browser or switching tabs leaves the request pending.
+- Sending a composer message instead declines only the displayed request,
+  together with accepting the message. For a turn-owned request, steer that
+  turn without sending queued follow-ups. For a standalone request, admit
+  the message normally. Rejection leaves the draft and request intact.
+- Bind the send to the displayed request ID. If it changes before submission,
+  keep the draft for review. If it settles in flight, admit the message
+  normally without targeting another request. See
+  [ADR 0073](../../adrs/0073-make-droids-the-unit-applications-compose-and-share-conversation-ui.md).
 - Requests wait in the order they arrived. One shows at a time; "1 of 2"
   says more wait behind it, and the next takes its place once it's settled.
 - After you answer, the request stays in its sending state for a moment, so
@@ -58,16 +66,17 @@ The rules on both apps:
   and the composer.
 - A single choice answers at once: click an option, type its letter, or move
   with ↑↓ and press Return or Space. It has no footer.
-- Esc declines. While you're dictating into a typed answer, Esc stops the
-  dictation first.
+- Esc in the card declines. During dictation, Esc stops recording first.
+  Esc in the composer never declines a request.
 - The composer's placeholder becomes **Or reply instead…**. Sending a
-  message declines the request and steers the turn with what you wrote.
+  message declines the request and steers its turn, if it has one.
 
 ### Approve a tool (Mac 2)
 
 - A yes-or-no request has two buttons, each with its key: **Deny n** and
-  **Allow y**. The yes answer leads unless the request makes no the default;
-  then ←→ switch which one Return chooses.
+  **Allow y**. Put the primary action on the right. Allow is the default
+  unless the request specifies Deny. ←→ change the highlighted choice
+  without reordering the buttons. Return activates the highlighted choice.
 - A plugin's request names the plugin beside the title (`guard`).
 - The tool waiting on the answer shows in the transcript with "Needs
   approval" until it's settled.
@@ -106,8 +115,8 @@ The rules on both apps:
   selected, as other waiting tabs do ([workspace.md](workspace.md), Tab
   states). Hovering doesn’t reveal the request title. Selecting the tab
   shows the card, which takes focus.
-- The sidebar shows a warning **?** beside every session waiting on you, in
-  place of its unread dot.
+- The sidebar shows a warning **?** beside every session waiting on you.
+  Finished turns have no mark.
 - If Kit isn't the frontmost app, its Dock icon bounces once for a new
   request, at most every two seconds.
 
@@ -137,8 +146,9 @@ The rules on both apps:
 
 ### Approve a tool (iPhone 1, phone 3)
 
-- A yes-or-no request has two full-width buttons side by side, the leading
-  answer in black and the other in grey.
+- Give the two answers equal width. Put the primary action on the right
+  using the theme’s primary button style. Respect the same default as on
+  Mac. Tap an answer to submit it.
 
 ### Several questions (iPhone 1, phone 4)
 
@@ -173,8 +183,9 @@ The rules on both apps:
 - A chip is marked only while there's something to see: a spinner while
   the subagent runs, a dot while it waits on you. An idle or finished
   subagent shows its icon and name alone, as a finished tab does on the Mac.
-- In the Sessions list, a session waiting on you leads with a warning **?**.
-  Its preview says what it asks, in warning: "Question:", "Approve:" or
+- In [Sessions](sessions.md#the-list-iphone-1), waiting sessions appear
+  once under **Needs you**, longest wait first, each with a warning **?**.
+  Each preview says what it asks, in warning: "Question:", "Approve:" or
   "Sign in:", then the title. A session last seen from a server that can't be
   reached says "Was asking: …" in grey.
 
@@ -191,11 +202,8 @@ The rules on both apps:
 - Notes and Shell keep their own controls. Tap Chat to reach the waiting
   bar, then Answer. Switching tabs never answers or declines a request.
   While viewing a subagent in Chat, use the Agent chip's warning dot.
-- Only a message sent instead of the displayed request declines it. Bind
-  Send to that request's ID. If the request changes before submission,
-  keep the draft and show the current state for review rather than declining
-  an unseen request. Searching, saving a comment or using the terminal
-  doesn't decline anything.
+- Searching, saving a comment or using the terminal doesn’t decline a
+  request. Neither does sending from [Share to Kit](share.md).
 - When another client answers, dismiss the stale sheet and update the bar
   for the next request. Clear the bar and dot when none remain.
 

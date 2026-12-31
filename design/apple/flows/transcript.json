@@ -576,7 +576,7 @@
       {
        "id": "n36",
        "name": "Click the group to show its call",
-       "text": "Click the group to show its calls. Click one row to open the result beneath it, aligned with the verb. Show all reveals longer output in place. Copy takes the available output, not the preview. A failed command keeps its exit code even if the next command succeeds.",
+       "text": "Click the group, then a row to read its output. Show all expands it in place. Copy takes all available output. The failed test here has its own task log. Open in Shell targets that exact run. Offer Open in Diff only for a matching change. Keep the recorded output even if the destination disappears.",
        "style": {
         "size": 15,
         "color": "$color-text-muted",

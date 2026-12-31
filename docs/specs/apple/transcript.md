@@ -162,10 +162,10 @@ spacing and rendering of prose, code, tables, figures and Mermaid diagrams.
   text in place. **Copy** takes the full recorded output even from the
   preview. If the server cut it short, mark **Output truncated**. Neither
   action can recover missing lines.
-- **Open in Diff** goes to the matching change in the workspace. The
-  recorded hunk stays as it was. **Open in Shell** opens the corresponding
-  run where available. Neither action executes a command. Only offer a
-  destination that exists.
+- Offer **Open in Diff** only when the original comparison, file and hunk
+  resolve. **Open in Shell** requires the exact [task log](shell.md) by run
+  ID, not a command with the same name. If the destination disappears,
+  keep the recorded output readable. Neither action reruns a command.
 - Media presented by the group form a gallery below it, still visible
   when folded. Answered questions keep their answers or “Cancelled” in
   the row. Pending requests use the [interaction dock or sheet](interactions.md).

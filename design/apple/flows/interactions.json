@@ -1,7 +1,7 @@
 {
  "vellum": 2,
  "target": "web",
- "uses": ["../mica-forward.json", "shell.json"],
+ "uses": ["../mica-forward.json", "shell.json", "sessions.json"],
  "tokens": {},
  "themes": {},
  "components": {
@@ -572,7 +572,7 @@
        "id": "n2xl",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "When the agent needs a decision it asks in a card above the composer, and the turn waits. The transcript stays readable and the composer stays usable. A single choice answers on click, on its letter, or with ↑↓ and Return. Tab moves between the card and the composer. × or Esc cancels the request, and the agent is told you declined; sending a message instead declines it too, and steers the turn. Nothing is ever answered for you."
+       "text": "A request opens above the composer. Click a choice, type its letter or use ↑↓ and Return. Tab moves between the card and the composer. × or Esc in the card declines. Sending a message instead declines only this request. If it belongs to the turn, the message steers that turn without promoting queued messages."
       }
      ],
      "name": "Heading",
@@ -586,99 +586,52 @@
        "children": [
         {
          "id": "n2xo",
+         "name": "Sidebar",
          "children": [
           {
-           "id": "n2xp",
-           "name": "Sidebar actions",
-           "style": {"gap": 2, "layout": "row", "pin": {"right": 8, "top": 0}},
-           "children": [
-            {
-             "id": "n2xq",
-             "children": [
-              {
-               "id": "n2xr",
-               "component": "MacToolbarItem",
-               "name": "Sidebar",
-               "props": {"glyph": "sidebar-simple"},
-               "style": {"height": 32, "min_width": 36}
-              }
-             ],
-             "component": "MacToolbarGroup",
-             "name": "Toggle",
-             "style": {"height": 36}
-            }
-           ]
+           "id": "nuu",
+           "component": "ChromeButton",
+           "name": "Toggle",
+           "props": {"glyph": "sidebar-simple"},
+           "style": {"pin": {"left": 90, "top": 8}}
           },
+          {"id": "nuv", "component": "SidebarServer", "name": "Head This Mac", "props": {"name": "This Mac"}},
           {
-           "id": "n2xs",
-           "name": "Group kit",
-           "style": {"color": "$color-text-muted", "margin": [6, 10, 4, 10], "size": "$text-xs", "weight": 600},
-           "text": "kit"
-          },
-          {
-           "id": "n2xt",
-           "component": "MacRow",
+           "id": "nuw",
+           "component": "SidebarRow",
            "name": "S1",
-           "props": {"label": "Document the OKLCH helper", "state": "selected"},
-           "children": [
-            {
-             "id": "n395",
-             "component": "MacBadge",
-             "fills": "trailing",
-             "name": "Asks",
-             "props": {"label": "?", "variant": "warn"}
-            }
-           ]
+           "props": {"label": "Document the OKLCH helper", "mark": "asking", "state": "selected", "family": "open"}
           },
           {
-           "id": "n2xv",
-           "children": [
-            {
-             "id": "n2xw",
-             "component": "MacBadge",
-             "fills": "trailing",
-             "name": "Asks",
-             "props": {"label": "?", "variant": "warn"}
-            }
-           ],
-           "component": "MacRow",
+           "id": "nux",
+           "component": "SidebarRow",
+           "name": "C1",
+           "props": {"depth": "1", "label": "Try OKLab before OKLCH"}
+          },
+          {
+           "id": "nuy",
+           "component": "SidebarRow",
            "name": "S2",
-           "props": {"label": "Pick a refresh focus"}
+           "props": {"label": "Pick a refresh focus", "mark": "asking"}
           },
-          {"id": "n2xx", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+          {"id": "nuz", "component": "SidebarRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+          {"id": "nv0", "component": "SidebarRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
           {
-           "id": "n2xy",
-           "children": [
-            {
-             "id": "n2xz",
-             "fills": "trailing",
-             "name": "Unread",
-             "style": {"fill": "$color-accent", "height": 8, "radius": "$radius-full", "width": 8}
-            }
-           ],
-           "component": "MacRow",
-           "name": "S4",
-           "props": {"label": "Session replica walkthrough"}
+           "id": "nv1",
+           "component": "SidebarServer",
+           "name": "Head ranger",
+           "props": {"name": "ranger"},
+           "style": {"margin": [10, 0, 0, 0]}
           },
+          {"id": "nv2", "component": "SidebarRow", "name": "S5", "props": {"label": "Ranger overview"}},
           {
-           "id": "n2y0",
-           "name": "Group ranger",
-           "style": {"color": "$color-text-muted", "margin": [14, 10, 4, 10], "size": "$text-xs", "weight": 600},
-           "text": "ranger · ssh"
-          },
-          {"id": "n2y1", "component": "MacRow", "name": "S5", "props": {"label": "Ranger overview"}}
+           "id": "nv3",
+           "component": "PlacementToggle",
+           "name": "Placement",
+           "style": {"pin": {"bottom": 13, "right": 12}}
+          }
          ],
-         "name": "Sidebar",
-         "style": {
-          "align": "stretch",
-          "continuous": true,
-          "gap": 1,
-          "layout": "column",
-          "margin": 8,
-          "padding": [52, 8, 8, 8],
-          "radius": "$radius-lg",
-          "width": 248
-         }
+         "style": {"align": "stretch", "gap": 1, "layout": "column", "padding": [60, 8, 8, 8], "width": 264}
         },
         {
          "id": "n2y2",
@@ -2790,99 +2743,52 @@
        "children": [
         {
          "id": "n39j",
+         "name": "Sidebar",
          "children": [
           {
-           "id": "n39k",
-           "name": "Sidebar actions",
-           "style": {"gap": 2, "layout": "row", "pin": {"right": 8, "top": 0}},
-           "children": [
-            {
-             "id": "n39l",
-             "children": [
-              {
-               "id": "n39m",
-               "component": "MacToolbarItem",
-               "name": "Sidebar",
-               "props": {"glyph": "sidebar-simple"},
-               "style": {"height": 32, "min_width": 36}
-              }
-             ],
-             "component": "MacToolbarGroup",
-             "name": "Toggle",
-             "style": {"height": 36}
-            }
-           ]
+           "id": "nv4",
+           "component": "ChromeButton",
+           "name": "Toggle",
+           "props": {"glyph": "sidebar-simple"},
+           "style": {"pin": {"left": 90, "top": 8}}
           },
+          {"id": "nv5", "component": "SidebarServer", "name": "Head This Mac", "props": {"name": "This Mac"}},
           {
-           "id": "n39n",
-           "name": "Group kit",
-           "style": {"color": "$color-text-muted", "margin": [6, 10, 4, 10], "size": "$text-xs", "weight": 600},
-           "text": "kit"
-          },
-          {
-           "id": "n39o",
-           "component": "MacRow",
+           "id": "nv6",
+           "component": "SidebarRow",
            "name": "S1",
-           "props": {"label": "Document the OKLCH helper", "state": "selected"},
-           "children": [
-            {
-             "id": "n39p",
-             "component": "MacBadge",
-             "fills": "trailing",
-             "name": "Asks",
-             "props": {"label": "?", "variant": "warn"}
-            }
-           ]
+           "props": {"label": "Document the OKLCH helper", "mark": "asking", "state": "selected", "family": "open"}
           },
           {
-           "id": "n39q",
-           "children": [
-            {
-             "id": "n39r",
-             "component": "MacBadge",
-             "fills": "trailing",
-             "name": "Asks",
-             "props": {"label": "?", "variant": "warn"}
-            }
-           ],
-           "component": "MacRow",
+           "id": "nv7",
+           "component": "SidebarRow",
+           "name": "C1",
+           "props": {"depth": "1", "label": "Try OKLab before OKLCH"}
+          },
+          {
+           "id": "nv8",
+           "component": "SidebarRow",
            "name": "S2",
-           "props": {"label": "Pick a refresh focus"}
+           "props": {"label": "Pick a refresh focus", "mark": "asking"}
           },
-          {"id": "n39s", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+          {"id": "nv9", "component": "SidebarRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+          {"id": "nva", "component": "SidebarRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
           {
-           "id": "n39t",
-           "children": [
-            {
-             "id": "n39u",
-             "fills": "trailing",
-             "name": "Unread",
-             "style": {"fill": "$color-accent", "height": 8, "radius": "$radius-full", "width": 8}
-            }
-           ],
-           "component": "MacRow",
-           "name": "S4",
-           "props": {"label": "Session replica walkthrough"}
+           "id": "nvb",
+           "component": "SidebarServer",
+           "name": "Head ranger",
+           "props": {"name": "ranger"},
+           "style": {"margin": [10, 0, 0, 0]}
           },
+          {"id": "nvc", "component": "SidebarRow", "name": "S5", "props": {"label": "Ranger overview"}},
           {
-           "id": "n39v",
-           "name": "Group ranger",
-           "style": {"color": "$color-text-muted", "margin": [14, 10, 4, 10], "size": "$text-xs", "weight": 600},
-           "text": "ranger · ssh"
-          },
-          {"id": "n39w", "component": "MacRow", "name": "S5", "props": {"label": "Ranger overview"}}
+           "id": "nvd",
+           "component": "PlacementToggle",
+           "name": "Placement",
+           "style": {"pin": {"bottom": 13, "right": 12}}
+          }
          ],
-         "name": "Sidebar",
-         "style": {
-          "align": "stretch",
-          "continuous": true,
-          "gap": 1,
-          "layout": "column",
-          "margin": 8,
-          "padding": [52, 8, 8, 8],
-          "radius": "$radius-lg",
-          "width": 248
-         }
+         "style": {"align": "stretch", "gap": 1, "layout": "column", "padding": [60, 8, 8, 8], "width": 264}
         },
         {
          "id": "n39x",
@@ -4021,7 +3927,7 @@
        "id": "n3dj",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "A yes-or-no request has two buttons, with the yes answer leading unless the request makes no the default. Y and N answer from the keyboard. The plugin that asks is named in the header, and “1 of 2” says another request waits behind this one; it takes this one’s place once this is answered. Answered requests stay in the transcript as a row with the answer, so the history reads the same after reload."
+       "text": "Deny and Allow show their keyboard shortcuts. The primary action is on the right. Return takes the highlighted answer. The request sets the default. The header names the plugin; “1 of 2” means another request waits. Answers stay in the transcript after reload."
       }
      ],
      "name": "Heading",
@@ -4035,99 +3941,52 @@
        "children": [
         {
          "id": "n3dm",
+         "name": "Sidebar",
          "children": [
           {
-           "id": "n3dn",
-           "name": "Sidebar actions",
-           "style": {"gap": 2, "layout": "row", "pin": {"right": 8, "top": 0}},
-           "children": [
-            {
-             "id": "n3do",
-             "children": [
-              {
-               "id": "n3dp",
-               "component": "MacToolbarItem",
-               "name": "Sidebar",
-               "props": {"glyph": "sidebar-simple"},
-               "style": {"height": 32, "min_width": 36}
-              }
-             ],
-             "component": "MacToolbarGroup",
-             "name": "Toggle",
-             "style": {"height": 36}
-            }
-           ]
+           "id": "nve",
+           "component": "ChromeButton",
+           "name": "Toggle",
+           "props": {"glyph": "sidebar-simple"},
+           "style": {"pin": {"left": 90, "top": 8}}
           },
+          {"id": "nvf", "component": "SidebarServer", "name": "Head This Mac", "props": {"name": "This Mac"}},
           {
-           "id": "n3dq",
-           "name": "Group kit",
-           "style": {"color": "$color-text-muted", "margin": [6, 10, 4, 10], "size": "$text-xs", "weight": 600},
-           "text": "kit"
-          },
-          {
-           "id": "n3dr",
-           "component": "MacRow",
+           "id": "nvg",
+           "component": "SidebarRow",
            "name": "S1",
-           "props": {"label": "Document the OKLCH helper", "state": "selected"},
-           "children": [
-            {
-             "id": "n3ds",
-             "component": "MacBadge",
-             "fills": "trailing",
-             "name": "Asks",
-             "props": {"label": "?", "variant": "warn"}
-            }
-           ]
+           "props": {"label": "Document the OKLCH helper", "mark": "asking", "state": "selected", "family": "open"}
           },
           {
-           "id": "n3dt",
-           "children": [
-            {
-             "id": "n3du",
-             "component": "MacBadge",
-             "fills": "trailing",
-             "name": "Asks",
-             "props": {"label": "?", "variant": "warn"}
-            }
-           ],
-           "component": "MacRow",
+           "id": "nvh",
+           "component": "SidebarRow",
+           "name": "C1",
+           "props": {"depth": "1", "label": "Try OKLab before OKLCH"}
+          },
+          {
+           "id": "nvi",
+           "component": "SidebarRow",
            "name": "S2",
-           "props": {"label": "Pick a refresh focus"}
+           "props": {"label": "Pick a refresh focus", "mark": "asking"}
           },
-          {"id": "n3dv", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+          {"id": "nvj", "component": "SidebarRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+          {"id": "nvk", "component": "SidebarRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
           {
-           "id": "n3dw",
-           "children": [
-            {
-             "id": "n3dx",
-             "fills": "trailing",
-             "name": "Unread",
-             "style": {"fill": "$color-accent", "height": 8, "radius": "$radius-full", "width": 8}
-            }
-           ],
-           "component": "MacRow",
-           "name": "S4",
-           "props": {"label": "Session replica walkthrough"}
+           "id": "n11c",
+           "component": "SidebarServer",
+           "name": "Head ranger",
+           "props": {"name": "ranger"},
+           "style": {"margin": [10, 0, 0, 0]}
           },
+          {"id": "n11d", "component": "SidebarRow", "name": "S5", "props": {"label": "Ranger overview"}},
           {
-           "id": "n3dy",
-           "name": "Group ranger",
-           "style": {"color": "$color-text-muted", "margin": [14, 10, 4, 10], "size": "$text-xs", "weight": 600},
-           "text": "ranger · ssh"
-          },
-          {"id": "n3dz", "component": "MacRow", "name": "S5", "props": {"label": "Ranger overview"}}
+           "id": "n11e",
+           "component": "PlacementToggle",
+           "name": "Placement",
+           "style": {"pin": {"bottom": 13, "right": 12}}
+          }
          ],
-         "name": "Sidebar",
-         "style": {
-          "align": "stretch",
-          "continuous": true,
-          "gap": 1,
-          "layout": "column",
-          "margin": 8,
-          "padding": [52, 8, 8, 8],
-          "radius": "$radius-lg",
-          "width": 248
-         }
+         "style": {"align": "stretch", "gap": 1, "layout": "column", "padding": [60, 8, 8, 8], "width": 264}
         },
         {
          "id": "n3e0",
@@ -5279,99 +5138,52 @@
        "children": [
         {
          "id": "n3hp",
+         "name": "Sidebar",
          "children": [
           {
-           "id": "n3hq",
-           "name": "Sidebar actions",
-           "style": {"gap": 2, "layout": "row", "pin": {"right": 8, "top": 0}},
-           "children": [
-            {
-             "id": "n3hr",
-             "children": [
-              {
-               "id": "n3hs",
-               "component": "MacToolbarItem",
-               "name": "Sidebar",
-               "props": {"glyph": "sidebar-simple"},
-               "style": {"height": 32, "min_width": 36}
-              }
-             ],
-             "component": "MacToolbarGroup",
-             "name": "Toggle",
-             "style": {"height": 36}
-            }
-           ]
+           "id": "n11f",
+           "component": "ChromeButton",
+           "name": "Toggle",
+           "props": {"glyph": "sidebar-simple"},
+           "style": {"pin": {"left": 90, "top": 8}}
           },
+          {"id": "n13o", "component": "SidebarServer", "name": "Head This Mac", "props": {"name": "This Mac"}},
           {
-           "id": "n3ht",
-           "name": "Group kit",
-           "style": {"color": "$color-text-muted", "margin": [6, 10, 4, 10], "size": "$text-xs", "weight": 600},
-           "text": "kit"
-          },
-          {
-           "id": "n3hu",
-           "component": "MacRow",
+           "id": "n13q",
+           "component": "SidebarRow",
            "name": "S1",
-           "props": {"label": "Document the OKLCH helper", "state": "selected"},
-           "children": [
-            {
-             "id": "n3hv",
-             "component": "MacBadge",
-             "fills": "trailing",
-             "name": "Asks",
-             "props": {"label": "?", "variant": "warn"}
-            }
-           ]
+           "props": {"label": "Document the OKLCH helper", "mark": "asking", "state": "selected", "family": "open"}
           },
           {
-           "id": "n3hw",
-           "children": [
-            {
-             "id": "n3hx",
-             "component": "MacBadge",
-             "fills": "trailing",
-             "name": "Asks",
-             "props": {"label": "?", "variant": "warn"}
-            }
-           ],
-           "component": "MacRow",
+           "id": "n13r",
+           "component": "SidebarRow",
+           "name": "C1",
+           "props": {"depth": "1", "label": "Try OKLab before OKLCH"}
+          },
+          {
+           "id": "n13s",
+           "component": "SidebarRow",
            "name": "S2",
-           "props": {"label": "Pick a refresh focus"}
+           "props": {"label": "Pick a refresh focus", "mark": "asking"}
           },
-          {"id": "n3hy", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+          {"id": "n13t", "component": "SidebarRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+          {"id": "n1l1", "component": "SidebarRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
           {
-           "id": "n3hz",
-           "children": [
-            {
-             "id": "n3i0",
-             "fills": "trailing",
-             "name": "Unread",
-             "style": {"fill": "$color-accent", "height": 8, "radius": "$radius-full", "width": 8}
-            }
-           ],
-           "component": "MacRow",
-           "name": "S4",
-           "props": {"label": "Session replica walkthrough"}
+           "id": "n1lb",
+           "component": "SidebarServer",
+           "name": "Head ranger",
+           "props": {"name": "ranger"},
+           "style": {"margin": [10, 0, 0, 0]}
           },
+          {"id": "n1lc", "component": "SidebarRow", "name": "S5", "props": {"label": "Ranger overview"}},
           {
-           "id": "n3i1",
-           "name": "Group ranger",
-           "style": {"color": "$color-text-muted", "margin": [14, 10, 4, 10], "size": "$text-xs", "weight": 600},
-           "text": "ranger · ssh"
-          },
-          {"id": "n3i2", "component": "MacRow", "name": "S5", "props": {"label": "Ranger overview"}}
+           "id": "n1ld",
+           "component": "PlacementToggle",
+           "name": "Placement",
+           "style": {"pin": {"bottom": 13, "right": 12}}
+          }
          ],
-         "name": "Sidebar",
-         "style": {
-          "align": "stretch",
-          "continuous": true,
-          "gap": 1,
-          "layout": "column",
-          "margin": 8,
-          "padding": [52, 8, 8, 8],
-          "radius": "$radius-lg",
-          "width": 248
-         }
+         "style": {"align": "stretch", "gap": 1, "layout": "column", "padding": [60, 8, 8, 8], "width": 264}
         },
         {
          "id": "n3i3",
@@ -6543,99 +6355,52 @@
        "children": [
         {
          "id": "n3ls",
+         "name": "Sidebar",
          "children": [
           {
-           "id": "n3lt",
-           "name": "Sidebar actions",
-           "style": {"gap": 2, "layout": "row", "pin": {"right": 8, "top": 0}},
-           "children": [
-            {
-             "id": "n3lu",
-             "children": [
-              {
-               "id": "n3lv",
-               "component": "MacToolbarItem",
-               "name": "Sidebar",
-               "props": {"glyph": "sidebar-simple"},
-               "style": {"height": 32, "min_width": 36}
-              }
-             ],
-             "component": "MacToolbarGroup",
-             "name": "Toggle",
-             "style": {"height": 36}
-            }
-           ]
+           "id": "n1le",
+           "component": "ChromeButton",
+           "name": "Toggle",
+           "props": {"glyph": "sidebar-simple"},
+           "style": {"pin": {"left": 90, "top": 8}}
           },
+          {"id": "n1lf", "component": "SidebarServer", "name": "Head This Mac", "props": {"name": "This Mac"}},
           {
-           "id": "n3lw",
-           "name": "Group kit",
-           "style": {"color": "$color-text-muted", "margin": [6, 10, 4, 10], "size": "$text-xs", "weight": 600},
-           "text": "kit"
-          },
-          {
-           "id": "n3lx",
-           "component": "MacRow",
+           "id": "n1lg",
+           "component": "SidebarRow",
            "name": "S1",
-           "props": {"label": "Document the OKLCH helper", "state": "selected"},
-           "children": [
-            {
-             "id": "n3ly",
-             "component": "MacBadge",
-             "fills": "trailing",
-             "name": "Asks",
-             "props": {"label": "?", "variant": "warn"}
-            }
-           ]
+           "props": {"label": "Document the OKLCH helper", "mark": "asking", "state": "selected", "family": "open"}
           },
           {
-           "id": "n3lz",
-           "children": [
-            {
-             "id": "n3m0",
-             "component": "MacBadge",
-             "fills": "trailing",
-             "name": "Asks",
-             "props": {"label": "?", "variant": "warn"}
-            }
-           ],
-           "component": "MacRow",
+           "id": "n1lh",
+           "component": "SidebarRow",
+           "name": "C1",
+           "props": {"depth": "1", "label": "Try OKLab before OKLCH"}
+          },
+          {
+           "id": "n1li",
+           "component": "SidebarRow",
            "name": "S2",
-           "props": {"label": "Pick a refresh focus"}
+           "props": {"label": "Pick a refresh focus", "mark": "asking"}
           },
-          {"id": "n3m1", "component": "MacRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+          {"id": "n1lj", "component": "SidebarRow", "name": "S3", "props": {"label": "Vet the theme package"}},
+          {"id": "n1lk", "component": "SidebarRow", "name": "S4", "props": {"label": "Session replica walkthrough"}},
           {
-           "id": "n3m2",
-           "children": [
-            {
-             "id": "n3m3",
-             "fills": "trailing",
-             "name": "Unread",
-             "style": {"fill": "$color-accent", "height": 8, "radius": "$radius-full", "width": 8}
-            }
-           ],
-           "component": "MacRow",
-           "name": "S4",
-           "props": {"label": "Session replica walkthrough"}
+           "id": "n1ll",
+           "component": "SidebarServer",
+           "name": "Head ranger",
+           "props": {"name": "ranger"},
+           "style": {"margin": [10, 0, 0, 0]}
           },
+          {"id": "n1lm", "component": "SidebarRow", "name": "S5", "props": {"label": "Ranger overview"}},
           {
-           "id": "n3m4",
-           "name": "Group ranger",
-           "style": {"color": "$color-text-muted", "margin": [14, 10, 4, 10], "size": "$text-xs", "weight": 600},
-           "text": "ranger · ssh"
-          },
-          {"id": "n3m5", "component": "MacRow", "name": "S5", "props": {"label": "Ranger overview"}}
+           "id": "n1ln",
+           "component": "PlacementToggle",
+           "name": "Placement",
+           "style": {"pin": {"bottom": 13, "right": 12}}
+          }
          ],
-         "name": "Sidebar",
-         "style": {
-          "align": "stretch",
-          "continuous": true,
-          "gap": 1,
-          "layout": "column",
-          "margin": 8,
-          "padding": [52, 8, 8, 8],
-          "radius": "$radius-lg",
-          "width": 248
-         }
+         "style": {"align": "stretch", "gap": 1, "layout": "column", "padding": [60, 8, 8, 8], "width": 264}
         },
         {
          "id": "n3m6",
@@ -7645,7 +7410,7 @@
        "id": "n3vv",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "Continue opens the authorization page in a secure browser sheet. Kit receives the redirect and returns to Chat. Closing the browser leaves the request pending. A warning dot on Agent marks a waiting request while you read a subagent. Sessions puts requests in Needs you with a ? and a preview."
+       "text": "Continue opens the authorization page in a secure browser sheet. Kit captures the redirect and returns to the original tab. Closing the browser leaves the request pending. A warning dot on Agent marks a request while you read a subagent. Sessions lists requests in Needs you, longest wait first."
       }
      ],
      "name": "Heading",
@@ -8128,360 +7893,100 @@
         },
         {
          "id": "n3y4",
-         "component": "Phone",
          "name": "Phone",
-         "parts": {
-          "Overlay": {"fill": "#00000000", "justify": "end", "pin": {"bottom": 0, "left": 0, "right": 0}},
-          "Back": {"hidden": true},
-          "Content": {"gap": 0, "padding": [0, 0, 0, 0]},
-          "Header": {"hidden": true}
-         },
-         "props": {"subtitle": "", "title": "Sessions"},
          "children": [
           {
-           "id": "n423",
+           "id": "n1lo",
+           "name": "Filters",
+           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]},
            "children": [
-            {
-             "id": "n424",
-             "component": "IOSCircle",
-             "fills": "trailing",
-             "name": "More",
-             "parts": {"Glyph": {"size": 20}},
-             "props": {"glyph": "ellipsis", "kind": "glass"},
-             "style": {"height": 44, "width": 44}
-            }
-           ],
-           "component": "IOSHeader",
-           "name": "Header",
-           "props": {"mode": "large", "subtitled": "no", "title": "Sessions"}
+            {"id": "n1lp", "component": "FilterChip", "name": "All", "props": {"label": "All", "selected": "yes"}},
+            {"id": "n1lq", "component": "FilterChip", "name": "This Mac", "props": {"label": "This Mac"}},
+            {"id": "n1lr", "component": "FilterChip", "name": "ranger", "props": {"label": "ranger"}}
+           ]
           },
           {
-           "id": "n40t",
+           "id": "n1ls",
+           "name": "Rows",
+           "style": {"align": "stretch", "layout": "column", "padding": [12, 0, 0, 0]},
            "children": [
             {
-             "id": "n40u",
-             "children": [
-              {
-               "id": "n40v",
-               "children": [
-                {"id": "n40w", "name": "Q", "style": {"color": "#FFFFFF", "size": 12, "weight": 700}, "text": "?"}
-               ],
-               "name": "Mark",
-               "style": {
-                "align": "center",
-                "fill": "$color-warn",
-                "height": 18,
-                "justify": "center",
-                "layout": "row",
-                "radius": "$radius-full",
-                "width": 18
-               }
-              }
-             ],
-             "name": "Lane",
-             "style": {"align": "center", "height": 22, "justify": "center", "layout": "row", "width": 20}
+             "id": "n1lt",
+             "name": "Needs you",
+             "style": {"color": "$color-text", "margin": [3, 20, 2, 20], "size": 17, "weight": 600},
+             "text": "Needs you"
             },
             {
-             "id": "n40x",
-             "children": [
-              {
-               "id": "n40y",
-               "children": [
-                {
-                 "id": "n40z",
-                 "name": "Title",
-                 "style": {
-                  "color": "$color-text",
-                  "grow": 1,
-                  "shrink": 1,
-                  "size": 17,
-                  "truncate": "end",
-                  "weight": 600
-                 },
-                 "text": "Document the OKLCH helper"
-                },
-                {"id": "n410", "name": "Age", "style": {"color": "$color-text-muted", "size": 15}, "text": "now"}
-               ],
-               "name": "Top",
-               "style": {"align": "center", "gap": 8, "layout": "row", "width": "full"}
-              },
-              {
-               "id": "n411",
-               "name": "Preview",
-               "style": {"color": "$color-warn", "size": 15, "truncate": "end", "width": "full"},
-               "text": "Question: Where should I push this?"
-              },
-              {
-               "id": "n412",
-               "name": "Where",
-               "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 12},
-               "text": "kit · ~/kit"
-              }
-             ],
-             "name": "Text",
-             "style": {
-              "border_bottom": {"color": "$color-border", "width": 0.5},
-              "gap": 2,
-              "grow": 1,
-              "layout": "column",
-              "padding": [0, 0, 11, 0],
-              "shrink": 1
+             "id": "n1lu",
+             "component": "PhoneSessionRow",
+             "name": "Sign in",
+             "props": {
+              "age": "4m",
+              "lane": "asking",
+              "preview": "Sign in: Authorize the linear MCP server",
+              "title": "Pick a refresh focus",
+              "where": "This Mac · ~/kit"
              }
-            }
-           ],
-           "name": "Row 1",
-           "style": {"align": "start", "gap": 12, "layout": "row", "padding": [11, 20, 0, 20], "width": "full"}
-          },
-          {
-           "id": "n413",
-           "children": [
-            {
-             "id": "n414",
-             "children": [
-              {
-               "id": "n415",
-               "children": [
-                {"id": "n416", "name": "Q", "style": {"color": "#FFFFFF", "size": 12, "weight": 700}, "text": "?"}
-               ],
-               "name": "Mark",
-               "style": {
-                "align": "center",
-                "fill": "$color-warn",
-                "height": 18,
-                "justify": "center",
-                "layout": "row",
-                "radius": "$radius-full",
-                "width": 18
-               }
-              }
-             ],
-             "name": "Lane",
-             "style": {"align": "center", "height": 22, "justify": "center", "layout": "row", "width": 20}
             },
             {
-             "id": "n417",
-             "children": [
-              {
-               "id": "n418",
-               "children": [
-                {
-                 "id": "n419",
-                 "name": "Title",
-                 "style": {
-                  "color": "$color-text",
-                  "grow": 1,
-                  "shrink": 1,
-                  "size": 17,
-                  "truncate": "end",
-                  "weight": 600
-                 },
-                 "text": "Pick a refresh focus"
-                },
-                {"id": "n41a", "name": "Age", "style": {"color": "$color-text-muted", "size": 15}, "text": "4m"}
-               ],
-               "name": "Top",
-               "style": {"align": "center", "gap": 8, "layout": "row", "width": "full"}
-              },
-              {
-               "id": "n41b",
-               "name": "Preview",
-               "style": {"color": "$color-warn", "size": 15, "truncate": "end", "width": "full"},
-               "text": "Sign in: Authorize the linear MCP server"
-              },
-              {
-               "id": "n41c",
-               "name": "Where",
-               "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 12},
-               "text": "kit · ~/kit"
-              }
-             ],
-             "name": "Text",
-             "style": {
-              "border_bottom": {"color": "$color-border", "width": 0.5},
-              "gap": 2,
-              "grow": 1,
-              "layout": "column",
-              "padding": [0, 0, 11, 0],
-              "shrink": 1
+             "id": "n1lv",
+             "component": "PhoneSessionRow",
+             "name": "Question",
+             "props": {
+              "age": "now",
+              "lane": "asking",
+              "preview": "Question: Where should I push this?",
+              "title": "Document the OKLCH helper",
+              "where": "This Mac · ~/kit"
              }
-            }
-           ],
-           "name": "Row 2",
-           "style": {"align": "start", "gap": 12, "layout": "row", "padding": [11, 20, 0, 20], "width": "full"}
-          },
-          {
-           "id": "n41d",
-           "children": [
-            {
-             "id": "n41e",
-             "children": [
-              {"id": "n41f", "name": "Spin", "component": "MacSpinner", "props": {"size": "regular"}}
-             ],
-             "name": "Lane",
-             "style": {"align": "center", "height": 22, "justify": "center", "layout": "row", "width": 20}
             },
             {
-             "id": "n41g",
-             "children": [
-              {
-               "id": "n41h",
-               "children": [
-                {
-                 "id": "n41i",
-                 "name": "Title",
-                 "style": {
-                  "color": "$color-text",
-                  "grow": 1,
-                  "shrink": 1,
-                  "size": 17,
-                  "truncate": "end",
-                  "weight": 600
-                 },
-                 "text": "Vet the theme package"
-                },
-                {"id": "n41j", "name": "Age", "style": {"color": "$color-text-muted", "size": 15}, "text": "now"}
-               ],
-               "name": "Top",
-               "style": {"align": "center", "gap": 8, "layout": "row", "width": "full"}
-              },
-              {
-               "id": "n41k",
-               "name": "Preview",
-               "style": {"color": "$color-text-muted", "size": 15, "truncate": "end", "width": "full"},
-               "text": "Running go test ./internal/theme/..."
-              },
-              {
-               "id": "n41l",
-               "name": "Where",
-               "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 12},
-               "text": "kit · ~/kit"
-              }
-             ],
-             "name": "Text",
-             "style": {
-              "border_bottom": {"color": "$color-border", "width": 0.5},
-              "gap": 2,
-              "grow": 1,
-              "layout": "column",
-              "padding": [0, 0, 11, 0],
-              "shrink": 1
-             }
-            }
-           ],
-           "name": "Row 3",
-           "style": {"align": "start", "gap": 12, "layout": "row", "padding": [11, 20, 0, 20], "width": "full"}
-          },
-          {
-           "id": "n41m",
-           "children": [
-            {
-             "id": "n41n",
-             "children": [
-              {"id": "n41o", "icon": "check", "name": "Done", "style": {"color": "$color-success", "size": 13}}
-             ],
-             "name": "Lane",
-             "style": {"align": "center", "height": 22, "justify": "center", "layout": "row", "width": 20}
+             "id": "n1lw",
+             "name": "Other sessions",
+             "style": {"color": "$color-text", "margin": [16, 20, 2, 20], "size": 17, "weight": 600},
+             "text": "Other sessions"
             },
             {
-             "id": "n41p",
-             "children": [
-              {
-               "id": "n41q",
-               "children": [
-                {
-                 "id": "n41r",
-                 "name": "Title",
-                 "style": {
-                  "color": "$color-text",
-                  "grow": 1,
-                  "shrink": 1,
-                  "size": 17,
-                  "truncate": "end",
-                  "weight": 600
-                 },
-                 "text": "Session replica walkthrough"
-                },
-                {"id": "n41s", "name": "Age", "style": {"color": "$color-text-muted", "size": 15}, "text": "12m"}
-               ],
-               "name": "Top",
-               "style": {"align": "center", "gap": 8, "layout": "row", "width": "full"}
-              },
-              {
-               "id": "n41t",
-               "name": "Preview",
-               "style": {"color": "$color-text-muted", "size": 15, "truncate": "end", "width": "full"},
-               "text": "The replica now keeps answers across snapshots."
-              },
-              {
-               "id": "n41u",
-               "name": "Where",
-               "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 12},
-               "text": "kit · ~/kit"
-              }
-             ],
-             "name": "Text",
-             "style": {
-              "border_bottom": {"color": "$color-border", "width": 0.5},
-              "gap": 2,
-              "grow": 1,
-              "layout": "column",
-              "padding": [0, 0, 11, 0],
-              "shrink": 1
+             "id": "n1lx",
+             "component": "PhoneSessionRow",
+             "name": "Unseen reply",
+             "props": {
+              "age": "12m",
+              "lane": "finished",
+              "preview": "The replica now keeps answers across snapshots.",
+              "title": "Session replica walkthrough",
+              "where": "This Mac · ~/kit"
              }
-            }
-           ],
-           "name": "Row 4",
-           "style": {"align": "start", "gap": 12, "layout": "row", "padding": [11, 20, 0, 20], "width": "full"}
-          },
-          {
-           "id": "n41v",
-           "children": [
-            {"id": "n41w", "name": "Lane", "style": {"height": 22, "width": 20}},
+            },
             {
-             "id": "n41x",
-             "children": [
-              {
-               "id": "n41y",
-               "children": [
-                {
-                 "id": "n41z",
-                 "name": "Title",
-                 "style": {"color": "$color-text", "grow": 1, "shrink": 1, "size": 17, "truncate": "end"},
-                 "text": "Ranger overview"
-                },
-                {"id": "n420", "name": "Age", "style": {"color": "$color-text-muted", "size": 15}, "text": "Tue"}
-               ],
-               "name": "Top",
-               "style": {"align": "center", "gap": 8, "layout": "row", "width": "full"}
-              },
-              {
-               "id": "n421",
-               "name": "Preview",
-               "style": {"color": "$color-text-muted", "size": 15, "truncate": "end", "width": "full"},
-               "text": "Ranger runs three services behind one gateway."
-              },
-              {
-               "id": "n422",
-               "name": "Where",
-               "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 12},
-               "text": "ranger · ~/ranger"
-              }
-             ],
-             "name": "Text",
-             "style": {
-              "border_bottom": {"color": "$color-border", "width": 0.5},
-              "gap": 2,
-              "grow": 1,
-              "layout": "column",
-              "padding": [0, 0, 11, 0],
-              "shrink": 1
+             "id": "n1ly",
+             "component": "PhoneSessionRow",
+             "name": "Working",
+             "props": {
+              "age": "now",
+              "lane": "working",
+              "preview": "Running go test ./internal/theme/...",
+              "title": "Vet the theme package",
+              "where": "This Mac · ~/kit"
+             }
+            },
+            {
+             "id": "n1lz",
+             "component": "PhoneSessionRow",
+             "name": "Idle",
+             "props": {
+              "age": "Tue",
+              "lane": "none",
+              "stands": "no",
+              "title": "Ranger overview",
+              "preview": "Ranger runs three services behind one gateway.",
+              "where": "ranger · ~/ranger"
              }
             }
-           ],
-           "name": "Row 5",
-           "style": {"align": "start", "gap": 12, "layout": "row", "padding": [11, 20, 0, 20], "width": "full"}
+           ]
           }
-         ]
+         ],
+         "component": "PhoneList"
         }
        ],
        "name": "Chat",
