@@ -93,6 +93,7 @@ private struct SessionSidebarList: View {
         let connected = servers.filter(\.status.isConnected)
         let stale = Set(servers.filter { !$0.status.isConnected || $0.catalog.error != nil }.map(\.name))
         let tabs = model.tabs.filter { !$0.isLauncher }
+        let launchers = model.tabs.filter(\.isLauncher)
         let entries = model.sidebarEntries
         let order = model.sidebarKeys(entries)
         let all = SessionSidebarInventory.rows(entries, order: order, collapsed: model.collapsed)
@@ -108,22 +109,19 @@ private struct SessionSidebarList: View {
             if grouped {
                 let sections = SessionSidebarInventory.sections(all, id: \.id, servers: model.sidebarServers)
                 ForEach(Array(sections.enumerated()), id: \.element.server) { index, section in
-                    serverSection(section, first: index == 0, context: context)
+                    serverSection(section, first: index == 0, launchers: launchers.filter { $0.identity.server == section.server },
+                                  context: context)
                 }
             } else {
                 ForEach(servers.filter { stale.contains($0.name) && $0.status != .connecting }) { server in
                     serverNotice(server)
                 }
-                if rows.isEmpty {
+                ForEach(launchers) { launcher($0, numbers: numbers) }
+                if rows.isEmpty && launchers.isEmpty {
                     if servers.contains(where: Self.loading) { message("Loading sessions…") }
                     else if connected.contains(where: { $0.catalog.loaded && $0.catalog.error == nil }) { message("No sessions") }
                 }
                 ForEach(rows, id: \.id) { row in inventoryRow(row, context: context) }
-            }
-            ForEach(Array(model.tabs.filter(\.isLauncher).enumerated()), id: \.element.id) { index, tab in
-                launcher(tab, numbers: numbers)
-                    // Grouped, a launcher isn't any server's.
-                    .padding(.top, grouped && index == 0 ? Self.sectionGap : 0)
             }
         }
         // On the list rather than each row, so a drag outlives its
@@ -134,8 +132,7 @@ private struct SessionSidebarList: View {
         .onChange(of: order, initial: true) { _, keys in model.rememberSidebarOrder(keys) }
     }
 
-    /// The space before each server's section but the first, and before
-    /// the launchers that follow the sections.
+    /// The space before each server's section but the first.
     static let sectionGap: CGFloat = 10
 
     /// Whether a server is listing its sessions for the first time.
@@ -155,12 +152,13 @@ private struct SessionSidebarList: View {
     /// A server's header, then its rows unless it's folded.
     @ViewBuilder
     private func serverSection(_ section: SessionSidebarInventory.Section<SessionSidebarInventory.Tree.Row>,
-                               first: Bool, context: RowContext) -> some View {
+                               first: Bool, launchers: [SessionTab], context: RowContext) -> some View {
         let server = model.servers.connection(named: section.server)
         let folded = model.isServerFolded(section.server)
         header(section, server: server, folded: folded, context: context)
             .padding(.top, first ? 0 : Self.sectionGap)
         if !folded {
+            ForEach(launchers) { launcher($0, numbers: context.numbers) }
             if section.rows.isEmpty, let server, Self.loading(server) {
                 // At the title lane, under the header it belongs to.
                 Text("Loading sessions…").font(.kit(size: 12)).foregroundStyle(theme.muted)

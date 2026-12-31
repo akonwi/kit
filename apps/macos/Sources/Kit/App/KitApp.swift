@@ -200,13 +200,13 @@ private struct SessionCommands: Commands {
                 store?.ui.palette = true
             }.disabled(store?.selected == nil)
             Divider()
-            let navigable = window?.navigableTabs(placement).count ?? 0
+            let canStep = window?.canSelectAdjacent(in: placement) ?? false
             Button("Show Previous Tab") { window?.selectAdjacent(-1, in: placement) }
                 .keyboardShortcut("[", modifiers: [.command, .shift])
-                .disabled(navigable < 2)
+                .disabled(!canStep)
             Button("Show Next Tab") { window?.selectAdjacent(1, in: placement) }
                 .keyboardShortcut("]", modifiers: [.command, .shift])
-                .disabled(navigable < 2)
+                .disabled(!canStep)
             Divider()
             let numbered = window?.numberedRows(placement).count ?? 0
             ForEach(1...SessionWindowModel.numberedShortcuts, id: \.self) { number in

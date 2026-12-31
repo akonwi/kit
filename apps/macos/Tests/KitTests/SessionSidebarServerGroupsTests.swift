@@ -179,6 +179,50 @@ import Testing
         #expect(drag.resolve("A", y: 50, rows: rows) == .init(id: "B", after: true))
     }
 
+    @Test func launcherLeadsItsOwnServerAndFollowsThePicker() throws {
+        let model = try model(collapsed: ["devbox/", "studio/"])
+        model.newSession(on: "devbox")
+        let launcher = model.selectedTab
+        #expect(sessions(model.navigableTabs(.side)) == ["A", "B", "devbox/", "devbox/D"])
+        model.rememberSidebarOrder(model.sidebarKeys(model.sidebarEntries))
+        #expect(model.shortcutNumbers(.side).tabs[launcher.id] == 3)
+        let top = model.tabs.map(\.id)
+        model.point(launcher, at: "studio")
+        #expect(sessions(model.navigableTabs(.side)) == ["A", "B", "devbox/D", "studio/"])
+        #expect(model.shortcutNumbers(.side).tabs[launcher.id] == 4)
+        #expect(model.navigableTabs(.top).map(\.id) == top)
+        model.toggleServerFolded("studio")
+        #expect(sessions(model.navigableTabs(.side)) == ["A", "B", "devbox/D"])
+        model.selectAdjacent(1, in: .side)
+        #expect(model.selectedTab.identity == id("A"))
+        model.openLauncher()
+        #expect(model.selectedTab === launcher)
+        #expect(model.shortcutNumbers(.side).tabs[launcher.id] == 4)
+    }
+
+    @Test func foldingTheSelectedLauncherLeavesOneTabToStepTo() {
+        let model = SessionWindowModel(id: UUID(), servers: directory(), sessions: [id("A")])
+        model.newSession(on: "devbox")
+        model.toggleServerFolded("devbox")
+        #expect(model.canSelectAdjacent(in: .side))
+        model.selectAdjacent(-1, in: .side)
+        #expect(model.selectedTab.identity == id("A"))
+        #expect(!model.canSelectAdjacent(in: .side))
+        #expect(model.canSelectAdjacent(in: .top))
+    }
+
+    @Test func singleServerLauncherLeadsWithoutEnteringTheSavedOrder() {
+        let model = SessionWindowModel(id: UUID(), sessions: [id("A"), id("B")])
+        model.openLauncher()
+        #expect(sessions(model.navigableTabs(.side)) == ["", "A", "B"])
+        model.rememberSidebarOrder(model.sidebarKeys(model.sidebarEntries))
+        #expect(model.sidebarOrder == ["A", "B"])
+        #expect(sessions(model.familyOrder) == ["", "A", "B"])
+        model.moveSidebarFamily("B", beside: "A", after: false)
+        #expect(sessions(model.tabs) == ["", "B", "A"])
+        #expect(model.sidebarOrder == ["B", "A"])
+    }
+
     @Test func plusOnAServerOpensTheLauncherThere() throws {
         let model = try model()
         model.newSession(on: "devbox")
