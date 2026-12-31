@@ -32,14 +32,14 @@ switching the session in its workspace.
   For more than four files, use the fourth tile for the remaining count.
   VoiceOver reads full names and addresses even when truncated visually.
 - Grow the field from three to eight lines before scrolling. Pin equal-width
-  actions above the keyboard, **Send Now** on the left and **Add to Draft**
-  primary on the right. Stack them when the labels don’t fit, draft first.
+  actions above the keyboard, **Add to Draft** on the left and **Send**
+  primary on the right. Stack them when the labels don’t fit, Send first.
 - **Add to Draft** closes after saving the share locally. When Kit takes
   the share, append it once to that session’s open or saved [composer
   draft](composer.md). Keep existing text and attachments. Append the message
   then the URL as separate paragraphs, skipping empty parts. Convert a shell
   draft to a message first so the shared text can’t run as a command.
-- **Send Now** submits just the message and shared URL or attachments, not the
+- **Send** submits just the message and shared URL or attachments, not the
   existing draft or pending comments. It queues when busy and doesn’t answer
   or decline an unseen [request](interactions.md). Close once the server
   accepts the message.

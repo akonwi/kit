@@ -177,7 +177,7 @@ The rules on both apps:
   chips, each with ×. A row of more than four scrolls sideways. Photos are
   scaled to what models take.
 - [Share to Kit](share.md) can append a link, images or files to this
-  draft. **Send Now** in the share sheet sends them separately and leaves
+  draft. **Send** in the share sheet sends them separately and leaves
   this draft untouched.
 - **Commands** opens the command search over the composer: the field
   becomes its search, with the command mark before it and × after it. The

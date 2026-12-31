@@ -266,7 +266,7 @@
       {
        "id": "n32",
        "name": "List sessions across paired serv",
-       "text": "List sessions across paired servers by recent activity. Search the title, folder and server together. Add to Draft appends to the existing message. Send Now sends only this share and queues it if the session is busy.",
+       "text": "List sessions across paired servers by recent activity. Search the title, folder and server together. Add to Draft appends to the existing message. Send submits only this share. A busy session queues it.",
        "style": {
         "size": 15,
         "color": "$color-text-muted",
@@ -609,16 +609,16 @@
            "children": [
             {
              "id": "n4r",
-             "name": "Send Now",
+             "name": "Add to Draft",
              "component": "IOSPill",
-             "props": {"label": "Send Now", "variant": "default", "state": "rest", "size": "large"},
+             "props": {"label": "Add to Draft", "variant": "default", "state": "rest", "size": "large"},
              "style": {"grow": 1, "basis": 0}
             },
             {
              "id": "n4s",
-             "name": "Add to Draft",
+             "name": "Send",
              "component": "IOSPill",
-             "props": {"label": "Add to Draft", "variant": "primary", "state": "rest", "size": "large"},
+             "props": {"label": "Send", "variant": "primary", "state": "rest", "size": "large"},
              "style": {"grow": 1, "basis": 0}
             }
            ],
@@ -702,16 +702,16 @@
            "children": [
             {
              "id": "n53",
-             "name": "Send Now",
+             "name": "Add to Draft",
              "component": "IOSPill",
-             "props": {"label": "Send Now", "variant": "default", "state": "rest", "size": "large"},
+             "props": {"label": "Add to Draft", "variant": "default", "state": "rest", "size": "large"},
              "style": {"grow": 1, "basis": 0}
             },
             {
              "id": "n54",
-             "name": "Add to Draft",
+             "name": "Send",
              "component": "IOSPill",
-             "props": {"label": "Add to Draft", "variant": "primary", "state": "rest", "size": "large"},
+             "props": {"label": "Send", "variant": "primary", "state": "rest", "size": "large"},
              "style": {"grow": 1, "basis": 0}
             }
            ],
@@ -886,16 +886,16 @@
            "children": [
             {
              "id": "n5p",
-             "name": "Send Now",
+             "name": "Add to Draft",
              "component": "IOSPill",
-             "props": {"label": "Send Now", "variant": "default", "state": "disabled", "size": "large"},
+             "props": {"label": "Add to Draft", "variant": "default", "state": "disabled", "size": "large"},
              "style": {"grow": 1, "basis": 0}
             },
             {
              "id": "n5q",
-             "name": "Add to Draft",
+             "name": "Send",
              "component": "IOSPill",
-             "props": {"label": "Add to Draft", "variant": "primary", "state": "disabled", "size": "large"},
+             "props": {"label": "Send", "variant": "primary", "state": "disabled", "size": "large"},
              "style": {"grow": 1, "basis": 0}
             }
            ],
@@ -986,16 +986,16 @@
            "children": [
             {
              "id": "n62",
-             "name": "Send Now",
+             "name": "Add to Draft",
              "component": "IOSPill",
-             "props": {"label": "Send Now", "variant": "default", "state": "disabled", "size": "large"},
+             "props": {"label": "Add to Draft", "variant": "default", "state": "disabled", "size": "large"},
              "style": {"grow": 1, "basis": 0}
             },
             {
              "id": "n63",
-             "name": "Add to Draft",
+             "name": "Send",
              "component": "IOSPill",
-             "props": {"label": "Add to Draft", "variant": "primary", "state": "disabled", "size": "large"},
+             "props": {"label": "Send", "variant": "primary", "state": "disabled", "size": "large"},
              "style": {"grow": 1, "basis": 0}
             }
            ],
@@ -1116,16 +1116,16 @@
            "children": [
             {
              "id": "n6i",
-             "name": "Send Now",
+             "name": "Add to Draft",
              "component": "IOSPill",
-             "props": {"label": "Send Now", "variant": "default", "state": "rest", "size": "large"},
+             "props": {"label": "Add to Draft", "variant": "default", "state": "rest", "size": "large"},
              "style": {"grow": 1, "basis": 0}
             },
             {
              "id": "n6j",
-             "name": "Add to Draft",
+             "name": "Send",
              "component": "IOSPill",
-             "props": {"label": "Add to Draft", "variant": "primary", "state": "rest", "size": "large"},
+             "props": {"label": "Send", "variant": "primary", "state": "rest", "size": "large"},
              "style": {"grow": 1, "basis": 0}
             }
            ],
@@ -1209,16 +1209,16 @@
            "children": [
             {
              "id": "n6u",
-             "name": "Send Now",
+             "name": "Add to Draft",
              "component": "IOSPill",
-             "props": {"label": "Send Now", "variant": "default", "state": "disabled", "size": "large"},
+             "props": {"label": "Add to Draft", "variant": "default", "state": "disabled", "size": "large"},
              "style": {"grow": 1, "basis": 0}
             },
             {
              "id": "n6v",
-             "name": "Add to Draft",
+             "name": "Send",
              "component": "IOSPill",
-             "props": {"label": "Add to Draft", "variant": "primary", "state": "disabled", "size": "large"},
+             "props": {"label": "Send", "variant": "primary", "state": "disabled", "size": "large"},
              "style": {"grow": 1, "basis": 0}
             }
            ],
