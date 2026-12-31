@@ -839,6 +839,9 @@ func promptCacheRetention(paths apphome.Paths) func() droids.PromptCacheRetentio
 	}
 }
 
+// providerUserAgent identifies Kit to the OpenCode and SubQ gateways.
+const providerUserAgent = "kit/1.0"
+
 func providersFromEnvironment(ctx context.Context, paths apphome.Paths, reportProviderError droids.ProviderErrorReporter, reportListingFailure func(context.Context, string, error)) (droids.Providers, map[string]localdiscovery.CredentialSource, error) {
 	store := auth.NewStore(paths.Auth)
 	openAIKey, openAIKeySource, openAISource := providerAPIKey(store, auth.OpenAIProviderID, os.Getenv("OPENAI_API_KEY"))
@@ -857,7 +860,7 @@ func providersFromEnvironment(ctx context.Context, paths apphome.Paths, reportPr
 	configs := []droids.ProviderConfig{
 		droids.OpenAI{APIKey: openAIKey, APIKeySource: openAIKeySource, BaseURL: os.Getenv("OPENAI_BASE_URL"), PromptCacheRetention: promptCacheRetention(paths)},
 		anthropicConfig,
-		droids.OpenCodeGo{APIKey: openCodeGoKey, APIKeySource: openCodeGoKeySource, ErrorReporter: reportProviderError},
+		droids.OpenCodeGo{APIKey: openCodeGoKey, APIKeySource: openCodeGoKeySource, UserAgent: providerUserAgent, ErrorReporter: reportProviderError},
 	}
 	codexModelCache := droids.FileModelCatalogCache{Path: paths.OpenAICodexModelCache}
 	accessToken := os.Getenv("OPENAI_CODEX_ACCESS_TOKEN")
@@ -891,11 +894,11 @@ func providersFromEnvironment(ctx context.Context, paths apphome.Paths, reportPr
 	}
 	// Register Zen after the existing providers so adding it does not reroute
 	// ambiguous bare model selectors used by subagents.
-	configs = append(configs, droids.OpenCode{APIKey: openCodeKey, APIKeySource: openCodeKeySource, ErrorReporter: reportProviderError})
+	configs = append(configs, droids.OpenCode{APIKey: openCodeKey, APIKeySource: openCodeKeySource, UserAgent: providerUserAgent, ErrorReporter: reportProviderError})
 	googleKey, googleKeySource, googleSource := providerAPIKey(store, auth.GoogleProviderID, googleAPIKeyFromEnvironment())
 	configs = append(configs, droids.Google{APIKey: googleKey, APIKeySource: googleKeySource, ErrorReporter: reportProviderError})
 	subqKey, subqKeySource, subqSource := providerAPIKey(store, auth.SubQProviderID, os.Getenv("SUBQ_API_KEY"))
-	configs = append(configs, droids.SubQ{APIKey: subqKey, APIKeySource: subqKeySource, ErrorReporter: reportProviderError})
+	configs = append(configs, droids.SubQ{APIKey: subqKey, APIKeySource: subqKeySource, UserAgent: providerUserAgent, ErrorReporter: reportProviderError})
 	providers, err := droids.NewProvidersWithOptions(ctx, droids.RegistryOptions{
 		ModelCatalogCache:   droids.FileModelCatalogCache{Path: paths.ModelCatalogCache},
 		ModelListingFailure: reportListingFailure,

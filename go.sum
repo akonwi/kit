@@ -1,5 +1,5 @@
-github.com/akonwi/droids v0.5.0 h1:ijdNc3dPG3Mts0Y826njFwfQGA/H8SxgpZQimt4wRt0=
-github.com/akonwi/droids v0.5.0/go.mod h1:WjQnZYub7xojjIhV+S0NTDDZC0ImaREeJKbjWXm4JJs=
+github.com/akonwi/droids v0.5.1 h1:+SlgT6xNUkYEueYZ3en3f0tFZYU9CE8kcOCdZo3HYRo=
+github.com/akonwi/droids v0.5.1/go.mod h1:WjQnZYub7xojjIhV+S0NTDDZC0ImaREeJKbjWXm4JJs=
 github.com/akonwi/tree-sitter-ard v0.0.0-20261108005617-a3fd3a3dc116 h1:Q0x1FsDxKajDmZ9JvCf+GaNL/Z7We+yEOrTd3tvXGyA=
 github.com/akonwi/tree-sitter-ard v0.0.0-20261108005617-a3fd3a3dc116/go.mod h1:YFWIDqfmK2Rfc8CJNN+wuCuyDZdWGz8cyaXvVqFxz4M=
 github.com/anthropics/anthropic-sdk-go v1.61.0 h1:JRTnm1tPqn5xo1xd1zfrcFDlcoWXVMvV1K68YmhpZKw=
