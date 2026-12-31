@@ -3,7 +3,7 @@ module github.com/akonwi/kit
 go 1.27.0
 
 require (
-	github.com/akonwi/droids v0.5.0
+	github.com/akonwi/droids v0.5.1
 	github.com/akonwi/tree-sitter-ard v0.0.0-20261108005617-a3fd3a3dc116
 	github.com/coder/websocket v1.8.15
 	github.com/getkin/kin-openapi v0.134.0
