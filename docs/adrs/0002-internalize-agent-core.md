@@ -110,5 +110,5 @@ resolved the long-term ownership of droids.
 
 - [0001: Native Go application architecture](./0001-native-go-architecture.md)
 - [0043: Publish droids from the Kit module](./0043-publish-droids-from-the-kit-module.md)
-- [`../../droids/README.md`](../../droids/README.md)
+- [`../../droids/README.md`](https://github.com/akonwi/kit/blob/3427f9f3/droids/README.md)
 - External source commit `github.com/akonwi/droids@69dc707`

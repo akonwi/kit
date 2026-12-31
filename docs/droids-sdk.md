@@ -10,11 +10,12 @@ Kit's sessions run on [droids](https://github.com/akonwi/droids), an
 application-neutral Go runtime for autonomous model agents. This document
 describes how Kit depends on and hosts that runtime. The runtime's own API and
 behavioral contracts are specified in the droids repository's
-[`docs/spec.md`](https://github.com/akonwi/droids/blob/main/docs/spec.md);
-[ADR 0004](./adrs/0004-droids-agent-runtime-boundary.md) established its
-architecture and
-[ADR 0104](./adrs/0104-consume-droids-as-an-external-module.md) its module
-boundary.
+[`docs/spec.md`](https://github.com/akonwi/droids/blob/main/docs/spec.md),
+and its architecture decisions are in its
+[`docs/adrs`](https://github.com/akonwi/droids/tree/main/docs/adrs). Kit's
+ADRs that were moved there keep the parts that concern Kit as a host, and
+[ADR 0104](./adrs/0104-consume-droids-as-an-external-module.md) sets the
+module boundary.
 
 ## Dependency
 

@@ -71,4 +71,4 @@ Trade-offs:
 - [0002: Internalize the droids agent core during the rewrite](./0002-internalize-agent-core.md)
 - [0004: Model a droid as an autonomous agent runtime](./0004-droids-agent-runtime-boundary.md)
 - [`../droids-sdk.md`](../droids-sdk.md)
-- [`../../droids/README.md`](../../droids/README.md)
+- [`../../droids/README.md`](https://github.com/akonwi/kit/blob/3427f9f3/droids/README.md)
