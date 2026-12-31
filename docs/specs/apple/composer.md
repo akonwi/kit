@@ -38,7 +38,9 @@ The rules on both apps:
   it takes no attachments, comments or command.
 - One field dictates at a time, across both apps' fields in a session.
 - While a request waits on you, the placeholder is "Or reply instead…", and
-  sending declines the request ([interactions.md](interactions.md)).
+  sending a message instead declines the displayed request. On iPhone,
+  [Diff and Files](interactions.md#outside-chat-iphone-3) show the same
+  waiting bar as Chat, even when a draft hides the placeholder.
 
 ## Mac
 

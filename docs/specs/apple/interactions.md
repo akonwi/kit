@@ -6,8 +6,7 @@ plugin's approval, and an MCP server's sign-in. The design is the Vellum page
 [design/apple/flows/interactions.json](../../../design/apple/flows/interactions.json),
 and draws on the accepted Mica-forward design
 ([ADR 0103](../../adrs/0103-draw-the-apple-apps-with-mica-components.md)).
-Each section names its board; the iPhone's are the numbered phones on the
-boards "iPhone 1 · Answering" and "iPhone 2 · Sign in and waiting marks".
+Each section names its board and, on iPhone, the numbered phones.
 
 A request comes from the agent's ask tools, from a plugin, or from an MCP
 server through the agent
@@ -130,7 +129,8 @@ The rules on both apps:
 - Swiping the sheet down, or ⌄, folds it into a bar above the composer:
   **?**, "Waiting for you", the title, and **Answer**. Tapping the bar or
   Answer, or swiping it up, opens the sheet again.
-- A new request arrives open, even if the last one was folded.
+- A new request opens automatically only while viewing the Agent in Chat,
+  even if the last one was folded.
 - The composer's placeholder becomes **Or reply instead…**. Sending a
   message, typed or dictated, declines the request.
 
@@ -170,6 +170,27 @@ The rules on both apps:
   Its preview says what it asks, in warning: "Question:", "Approve:" or
   "Sign in:", then the title. A session last seen from a server that can't be
   reached says "Was asking: …" in grey.
+
+### Outside Chat (iPhone 3)
+
+- When a request arrives in Diff, Files, Notes or Shell, mark **Chat** with
+  a warning dot. Keep the current tab, scroll position, keyboard and focus.
+  VoiceOver announces “Chat, waiting for you” without moving focus. If the
+  tab bar is hidden, show the mark when it returns.
+- In Diff and Files, put the same `PendingRequest` bar as in Chat above
+  the shared composer. Keep the draft. **Answer** opens the sheet over
+  the current tab. Folding or answering returns to the same spot. Don't
+  replace Find, a comment editor or another active control with a sheet.
+- Notes and Shell keep their own controls. Tap Chat to reach the waiting
+  bar, then Answer. Switching tabs never answers or declines a request.
+  While viewing a subagent in Chat, use the Agent chip's warning dot.
+- Only a message sent instead of the displayed request declines it. Bind
+  Send to that request's ID. If the request changes before submission,
+  keep the draft and show the current state for review rather than declining
+  an unseen request. Searching, saving a comment or using the terminal
+  doesn't decline anything.
+- When another client answers, dismiss the stale sheet and update the bar
+  for the next request. Clear the bar and dot when none remain.
 
 ## Changes from the shipped apps
 

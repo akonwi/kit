@@ -132,6 +132,9 @@ first.
 - Chat, Diff and Files keep the composer above the tab bar, with one shared
   draft, so a follow-up can be sent from any of them. Notes and Shell hide
   the composer, and the draft waits in Chat.
+- While a [request waits outside Chat](interactions.md#outside-chat-iphone-3),
+  mark Chat with a warning dot and show the waiting bar above the composer
+  wherever it's visible. Keep the current tab and keyboard focus.
 - Web links open in the [system browser](browser.md). Mac browser tabs
   don’t appear on iPhone.
 - [Shell](shell.md) lists the session's interactive terminals and read-only
