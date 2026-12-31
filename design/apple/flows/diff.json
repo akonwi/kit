@@ -1,0 +1,3469 @@
+{
+ "vellum": 2,
+ "uses": ["review.json"],
+ "tokens": {},
+ "themes": {},
+ "components": {},
+ "boards": [
+  {
+   "id": "n18",
+   "name": "iPhone 1 · Comparisons",
+   "style": {
+    "layout": "column",
+    "width": 1808,
+    "gap": 24,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n19",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n1a",
+       "name": "DIFF · IPHONE 1 · COMPARISONS",
+       "text": "DIFF · IPHONE 1 · COMPARISONS",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "n1b",
+       "name": "Follow a comment back to its com",
+       "text": "Follow a comment back to its comparison",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n1c",
+       "name": "Selecting Branch dims the previo",
+       "text": "Selecting Branch dims the previous changes until the new comparison arrives. A comment can open a commit or another base. Name it below the segments and leave both unselected. Either segment returns to a live comparison.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1170}
+    },
+    {
+     "id": "n1d",
+     "name": "Examples",
+     "children": [
+      {
+       "id": "n1e",
+       "name": "Working tree",
+       "children": [
+        {
+         "id": "n1f",
+         "name": "1 · Working tree",
+         "text": "1 · Working tree",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n1g",
+         "component": "Phone",
+         "name": "Phone",
+         "props": {"subtitle": "2 files · +14 −3", "title": "Diff"},
+         "children": [
+          {
+           "id": "n1h",
+           "children": [
+            {
+             "id": "n1i",
+             "children": [
+              {
+               "id": "n1j",
+               "component": "IOSSegment",
+               "name": "Uncommitted",
+               "props": {"label": "Uncommitted", "selected": "yes"},
+               "style": {"grow": 1}
+              },
+              {
+               "id": "n1k",
+               "component": "IOSSegment",
+               "name": "Branch",
+               "props": {"label": "Branch"},
+               "style": {"grow": 1}
+              }
+             ],
+             "component": "IOSSegments",
+             "name": "Target",
+             "style": {"width": "full"}
+            }
+           ],
+           "fills": "sub",
+           "name": "Compare",
+           "style": {"layout": "column", "width": "full", "gap": 10}
+          },
+          {
+           "id": "n1l",
+           "children": [
+            {
+             "id": "n1m",
+             "children": [
+              {
+               "id": "n1n",
+               "icon": "chevron-down",
+               "name": "Fold",
+               "style": {"color": "$color-text-muted", "size": 12}
+              },
+              {
+               "id": "n1o",
+               "name": "Path",
+               "style": {"color": "$color-text", "font": "$font-mono", "grow": 1, "size": 12, "truncate": "start"},
+               "text": "apps/macos/Sources/Kit/Support/MicaTheme.swift"
+              },
+              {
+               "id": "n1p",
+               "name": "Stat",
+               "style": {"color": "$color-success", "font": "$font-mono", "size": 12},
+               "text": "+1"
+              }
+             ],
+             "name": "File 1",
+             "style": {
+              "align": "center",
+              "border_bottom": {"color": "$color-border", "width": 1},
+              "fill": "$color-surface-raised",
+              "gap": 8,
+              "height": 40,
+              "layout": "row",
+              "padding": [0, 16]
+             }
+            },
+            {
+             "id": "n1q",
+             "children": [
+              {
+               "id": "n1r",
+               "children": [
+                {
+                 "id": "n1s",
+                 "name": "N",
+                 "style": {
+                  "color": "$color-text-muted",
+                  "font": "$font-mono",
+                  "size": 12,
+                  "text_align": "right",
+                  "width": 24
+                 },
+                 "text": "27"
+                },
+                {
+                 "id": "n1t",
+                 "name": "C",
+                 "style": {"color": "$color-text", "font": "$font-mono", "size": 12, "truncate": "end"},
+                 "text": "    }"
+                }
+               ],
+               "name": "L27",
+               "style": {"align": "center", "gap": 12, "height": 22, "layout": "row", "padding": [0, 12]}
+              },
+              {
+               "id": "n1u",
+               "children": [
+                {
+                 "id": "n1v",
+                 "name": "N",
+                 "style": {
+                  "color": "$color-text-muted",
+                  "font": "$font-mono",
+                  "size": 12,
+                  "text_align": "right",
+                  "width": 24
+                 },
+                 "text": "28"
+                },
+                {
+                 "id": "n1w",
+                 "name": "C",
+                 "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 12, "truncate": "end"},
+                 "text": "    // MARK: OKLCH"
+                }
+               ],
+               "name": "L28",
+               "style": {"align": "center", "gap": 12, "height": 22, "layout": "row", "padding": [0, 12]}
+              },
+              {
+               "id": "n1x",
+               "children": [
+                {
+                 "id": "n1z",
+                 "name": "N",
+                 "style": {
+                  "color": "$color-success-text",
+                  "font": "$font-mono",
+                  "size": 12,
+                  "text_align": "right",
+                  "width": 24
+                 },
+                 "text": "29"
+                },
+                {
+                 "id": "n20",
+                 "name": "C",
+                 "style": {"color": "$color-text", "font": "$font-mono", "size": 12, "truncate": "end"},
+                 "text": "+   /// Converts OKLCH lightness, chroma and hue"
+                }
+               ],
+               "name": "L29",
+               "style": {
+                "align": "center",
+                "fill": "$color-success-surface",
+                "gap": 12,
+                "height": 22,
+                "layout": "row",
+                "padding": [0, 12]
+               }
+              },
+              {
+               "id": "n21",
+               "children": [
+                {
+                 "id": "n22",
+                 "name": "N",
+                 "style": {
+                  "color": "$color-text-muted",
+                  "font": "$font-mono",
+                  "size": 12,
+                  "text_align": "right",
+                  "width": 24
+                 },
+                 "text": "30"
+                },
+                {
+                 "id": "n23",
+                 "name": "C",
+                 "style": {"color": "$color-text", "font": "$font-mono", "size": 12, "truncate": "end"},
+                 "text": "    static func oklch(_ l: Double,"
+                }
+               ],
+               "name": "L30",
+               "style": {"align": "center", "gap": 12, "height": 22, "layout": "row", "padding": [0, 12]}
+              },
+              {
+               "id": "n24",
+               "children": [
+                {
+                 "id": "n25",
+                 "name": "N",
+                 "style": {
+                  "color": "$color-text-muted",
+                  "font": "$font-mono",
+                  "size": 12,
+                  "text_align": "right",
+                  "width": 24
+                 },
+                 "text": "31"
+                },
+                {
+                 "id": "n26",
+                 "name": "C",
+                 "style": {"color": "$color-text", "font": "$font-mono", "size": 12, "truncate": "end"},
+                 "text": "                      _ c: Double,"
+                }
+               ],
+               "name": "L31",
+               "style": {"align": "center", "gap": 12, "height": 22, "layout": "row", "padding": [0, 12]}
+              }
+             ],
+             "name": "Hunk",
+             "style": {"fill": "$color-surface", "layout": "column", "padding": [6, 0]}
+            },
+            {
+             "id": "n2d",
+             "children": [
+              {
+               "id": "n2s",
+               "icon": "chevron-right",
+               "name": "Fold",
+               "style": {"color": "$color-text-muted", "size": 12}
+              },
+              {
+               "id": "n2t",
+               "name": "Path",
+               "style": {"color": "$color-text", "font": "$font-mono", "grow": 1, "size": 12, "truncate": "start"},
+               "text": "apps/ios/Kit/Session/SessionScreen.swift"
+              },
+              {
+               "id": "n2u",
+               "name": "Add",
+               "style": {"color": "$color-success", "font": "$font-mono", "size": 12},
+               "text": "+13"
+              },
+              {
+               "id": "n2v",
+               "name": "Del",
+               "style": {"color": "$color-danger", "font": "$font-mono", "size": 12},
+               "text": "−3"
+              }
+             ],
+             "name": "File 2",
+             "style": {
+              "align": "center",
+              "border_bottom": {"color": "$color-border", "width": 1},
+              "border_top": {"color": "$color-border", "width": 1},
+              "fill": "$color-surface-raised",
+              "gap": 8,
+              "height": 40,
+              "layout": "row",
+              "padding": [0, 16]
+             }
+            }
+           ],
+           "name": "Diff",
+           "style": {"align": "stretch", "layout": "column", "margin": [0, -16]}
+          },
+          {"id": "n2w", "component": "PhoneComposer", "fills": "bottom", "name": "Composer"},
+          {
+           "id": "n2x",
+           "children": [
+            {
+             "id": "n2y",
+             "children": [
+              {
+               "id": "n2z",
+               "children": [
+                {"id": "n30", "icon": "chat-circle", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Chat",
+             "props": {"current": "no", "label": "Chat"}
+            },
+            {
+             "id": "n31",
+             "children": [
+              {
+               "id": "n32",
+               "children": [
+                {"id": "n33", "icon": "git-diff", "name": "I", "style": {"color": "$color-accent", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Diff",
+             "props": {"label": "Diff", "current": "yes"}
+            },
+            {
+             "id": "n34",
+             "children": [
+              {
+               "id": "n35",
+               "children": [
+                {"id": "n36", "icon": "files", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Files",
+             "props": {"label": "Files", "current": "no"}
+            },
+            {
+             "id": "n37",
+             "children": [
+              {
+               "id": "n38",
+               "children": [
+                {"id": "n39", "icon": "note", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Notes",
+             "props": {"label": "Notes"}
+            },
+            {
+             "id": "n3a",
+             "children": [
+              {
+               "id": "n3b",
+               "children": [
+                {"id": "n3c", "icon": "terminal-window", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Shell",
+             "props": {"label": "Shell"}
+            }
+           ],
+           "component": "IOSTabBar",
+           "fills": "bottom",
+           "name": "Tab bar",
+           "style": {"width": "full"}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      },
+      {
+       "id": "n3d",
+       "name": "Switching to Branch",
+       "children": [
+        {
+         "id": "n3e",
+         "name": "2 · Switching to Branch",
+         "text": "2 · Switching to Branch",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n3f",
+         "component": "Phone",
+         "name": "Phone",
+         "props": {"subtitle": "Loading branch changes…", "title": "Diff"},
+         "children": [
+          {
+           "id": "n3g",
+           "children": [
+            {
+             "id": "n3h",
+             "children": [
+              {
+               "id": "n3i",
+               "component": "IOSSegment",
+               "name": "Uncommitted",
+               "props": {"label": "Uncommitted", "selected": "no"},
+               "style": {"grow": 1}
+              },
+              {
+               "id": "n3j",
+               "component": "IOSSegment",
+               "name": "Branch",
+               "props": {"label": "Branch", "selected": "yes"},
+               "style": {"grow": 1}
+              }
+             ],
+             "component": "IOSSegments",
+             "name": "Target",
+             "style": {"width": "full"}
+            },
+            {
+             "id": "n3k",
+             "name": "theme-fix against main",
+             "text": "theme-fix against main",
+             "style": {"size": 13, "color": "$color-text-muted", "weight": 500, "width": "full", "wrap": true}
+            }
+           ],
+           "fills": "sub",
+           "name": "Compare",
+           "style": {"layout": "column", "width": "full", "gap": 10}
+          },
+          {
+           "id": "n47",
+           "children": [
+            {
+             "id": "n48",
+             "children": [
+              {
+               "id": "n49",
+               "icon": "chevron-down",
+               "name": "Fold",
+               "style": {"color": "$color-text-muted", "size": 12}
+              },
+              {
+               "id": "n4a",
+               "name": "Path",
+               "style": {"color": "$color-text", "font": "$font-mono", "grow": 1, "size": 12, "truncate": "start"},
+               "text": "apps/macos/Sources/Kit/Support/MicaTheme.swift"
+              },
+              {
+               "id": "n4b",
+               "name": "Stat",
+               "style": {"color": "$color-success", "font": "$font-mono", "size": 12},
+               "text": "+1"
+              }
+             ],
+             "name": "File 1",
+             "style": {
+              "align": "center",
+              "border_bottom": {"color": "$color-border", "width": 1},
+              "fill": "$color-surface-raised",
+              "gap": 8,
+              "height": 40,
+              "layout": "row",
+              "padding": [0, 16]
+             }
+            },
+            {
+             "id": "n4c",
+             "children": [
+              {
+               "id": "n4d",
+               "children": [
+                {
+                 "id": "n4e",
+                 "name": "N",
+                 "style": {
+                  "color": "$color-text-muted",
+                  "font": "$font-mono",
+                  "size": 12,
+                  "text_align": "right",
+                  "width": 24
+                 },
+                 "text": "27"
+                },
+                {
+                 "id": "n4f",
+                 "name": "C",
+                 "style": {"color": "$color-text", "font": "$font-mono", "size": 12, "truncate": "end"},
+                 "text": "    }"
+                }
+               ],
+               "name": "L27",
+               "style": {"align": "center", "gap": 12, "height": 22, "layout": "row", "padding": [0, 12]}
+              },
+              {
+               "id": "n4g",
+               "children": [
+                {
+                 "id": "n4h",
+                 "name": "N",
+                 "style": {
+                  "color": "$color-text-muted",
+                  "font": "$font-mono",
+                  "size": 12,
+                  "text_align": "right",
+                  "width": 24
+                 },
+                 "text": "28"
+                },
+                {
+                 "id": "n4i",
+                 "name": "C",
+                 "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 12, "truncate": "end"},
+                 "text": "    // MARK: OKLCH"
+                }
+               ],
+               "name": "L28",
+               "style": {"align": "center", "gap": 12, "height": 22, "layout": "row", "padding": [0, 12]}
+              },
+              {
+               "id": "n4j",
+               "children": [
+                {
+                 "id": "n4k",
+                 "name": "N",
+                 "style": {
+                  "color": "$color-success-text",
+                  "font": "$font-mono",
+                  "size": 12,
+                  "text_align": "right",
+                  "width": 24
+                 },
+                 "text": "29"
+                },
+                {
+                 "id": "n4l",
+                 "name": "C",
+                 "style": {"color": "$color-text", "font": "$font-mono", "size": 12, "truncate": "end"},
+                 "text": "+   /// Converts OKLCH lightness, chroma and hue"
+                }
+               ],
+               "name": "L29",
+               "style": {
+                "align": "center",
+                "fill": "$color-success-surface",
+                "gap": 12,
+                "height": 22,
+                "layout": "row",
+                "padding": [0, 12]
+               }
+              },
+              {
+               "id": "n4m",
+               "children": [
+                {
+                 "id": "n4n",
+                 "name": "N",
+                 "style": {
+                  "color": "$color-text-muted",
+                  "font": "$font-mono",
+                  "size": 12,
+                  "text_align": "right",
+                  "width": 24
+                 },
+                 "text": "30"
+                },
+                {
+                 "id": "n4o",
+                 "name": "C",
+                 "style": {"color": "$color-text", "font": "$font-mono", "size": 12, "truncate": "end"},
+                 "text": "    static func oklch(_ l: Double,"
+                }
+               ],
+               "name": "L30",
+               "style": {"align": "center", "gap": 12, "height": 22, "layout": "row", "padding": [0, 12]}
+              },
+              {
+               "id": "n4p",
+               "children": [
+                {
+                 "id": "n4q",
+                 "name": "N",
+                 "style": {
+                  "color": "$color-text-muted",
+                  "font": "$font-mono",
+                  "size": 12,
+                  "text_align": "right",
+                  "width": 24
+                 },
+                 "text": "31"
+                },
+                {
+                 "id": "n4r",
+                 "name": "C",
+                 "style": {"color": "$color-text", "font": "$font-mono", "size": 12, "truncate": "end"},
+                 "text": "                      _ c: Double,"
+                }
+               ],
+               "name": "L31",
+               "style": {"align": "center", "gap": 12, "height": 22, "layout": "row", "padding": [0, 12]}
+              }
+             ],
+             "name": "Hunk",
+             "style": {"fill": "$color-surface", "layout": "column", "padding": [6, 0]}
+            },
+            {
+             "id": "n4s",
+             "children": [
+              {
+               "id": "n4t",
+               "icon": "chevron-right",
+               "name": "Fold",
+               "style": {"color": "$color-text-muted", "size": 12}
+              },
+              {
+               "id": "n4u",
+               "name": "Path",
+               "style": {"color": "$color-text", "font": "$font-mono", "grow": 1, "size": 12, "truncate": "start"},
+               "text": "apps/ios/Kit/Session/SessionScreen.swift"
+              },
+              {
+               "id": "n4v",
+               "name": "Add",
+               "style": {"color": "$color-success", "font": "$font-mono", "size": 12},
+               "text": "+13"
+              },
+              {
+               "id": "n4w",
+               "name": "Del",
+               "style": {"color": "$color-danger", "font": "$font-mono", "size": 12},
+               "text": "−3"
+              }
+             ],
+             "name": "File 2",
+             "style": {
+              "align": "center",
+              "border_bottom": {"color": "$color-border", "width": 1},
+              "border_top": {"color": "$color-border", "width": 1},
+              "fill": "$color-surface-raised",
+              "gap": 8,
+              "height": 40,
+              "layout": "row",
+              "padding": [0, 16]
+             }
+            }
+           ],
+           "name": "Diff",
+           "style": {"align": "stretch", "layout": "column", "margin": [0, -16], "opacity": 0.45}
+          },
+          {"id": "n4x", "component": "PhoneComposer", "fills": "bottom", "name": "Composer"},
+          {
+           "id": "n4y",
+           "children": [
+            {
+             "id": "n4z",
+             "children": [
+              {
+               "id": "n50",
+               "children": [
+                {"id": "n51", "icon": "chat-circle", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Chat",
+             "props": {"current": "no", "label": "Chat"}
+            },
+            {
+             "id": "n52",
+             "children": [
+              {
+               "id": "n53",
+               "children": [
+                {"id": "n54", "icon": "git-diff", "name": "I", "style": {"color": "$color-accent", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Diff",
+             "props": {"label": "Diff", "current": "yes"}
+            },
+            {
+             "id": "n55",
+             "children": [
+              {
+               "id": "n56",
+               "children": [
+                {"id": "n57", "icon": "files", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Files",
+             "props": {"label": "Files", "current": "no"}
+            },
+            {
+             "id": "n58",
+             "children": [
+              {
+               "id": "n59",
+               "children": [
+                {"id": "n5a", "icon": "note", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Notes",
+             "props": {"label": "Notes"}
+            },
+            {
+             "id": "n5b",
+             "children": [
+              {
+               "id": "n5c",
+               "children": [
+                {"id": "n5d", "icon": "terminal-window", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Shell",
+             "props": {"label": "Shell"}
+            }
+           ],
+           "component": "IOSTabBar",
+           "fills": "bottom",
+           "name": "Tab bar",
+           "style": {"width": "full"}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      },
+      {
+       "id": "n5e",
+       "name": "Branch against its base",
+       "children": [
+        {
+         "id": "n5f",
+         "name": "3 · Branch against its base",
+         "text": "3 · Branch against its base",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n5g",
+         "component": "Phone",
+         "name": "Phone",
+         "props": {"subtitle": "2 files · +14 −3", "title": "Diff"},
+         "children": [
+          {
+           "id": "n5h",
+           "children": [
+            {
+             "id": "n5i",
+             "children": [
+              {
+               "id": "n5j",
+               "component": "IOSSegment",
+               "name": "Uncommitted",
+               "props": {"label": "Uncommitted", "selected": "no"},
+               "style": {"grow": 1}
+              },
+              {
+               "id": "n5k",
+               "component": "IOSSegment",
+               "name": "Branch",
+               "props": {"label": "Branch", "selected": "yes"},
+               "style": {"grow": 1}
+              }
+             ],
+             "component": "IOSSegments",
+             "name": "Target",
+             "style": {"width": "full"}
+            },
+            {
+             "id": "n5l",
+             "name": "theme-fix against main",
+             "text": "theme-fix against main",
+             "style": {"size": 13, "color": "$color-text-muted", "weight": 500, "width": "full", "wrap": true}
+            }
+           ],
+           "fills": "sub",
+           "name": "Compare",
+           "style": {"layout": "column", "width": "full", "gap": 10}
+          },
+          {
+           "id": "n5m",
+           "children": [
+            {
+             "id": "n5n",
+             "children": [
+              {
+               "id": "n5o",
+               "icon": "chevron-down",
+               "name": "Fold",
+               "style": {"color": "$color-text-muted", "size": 12}
+              },
+              {
+               "id": "n5p",
+               "name": "Path",
+               "style": {"color": "$color-text", "font": "$font-mono", "grow": 1, "size": 12, "truncate": "start"},
+               "text": "apps/macos/Sources/Kit/Support/MicaTheme.swift"
+              },
+              {
+               "id": "n5q",
+               "name": "Stat",
+               "style": {"color": "$color-success", "font": "$font-mono", "size": 12},
+               "text": "+1"
+              }
+             ],
+             "name": "File 1",
+             "style": {
+              "align": "center",
+              "border_bottom": {"color": "$color-border", "width": 1},
+              "fill": "$color-surface-raised",
+              "gap": 8,
+              "height": 40,
+              "layout": "row",
+              "padding": [0, 16]
+             }
+            },
+            {
+             "id": "n5r",
+             "children": [
+              {
+               "id": "n5s",
+               "children": [
+                {
+                 "id": "n5t",
+                 "name": "N",
+                 "style": {
+                  "color": "$color-text-muted",
+                  "font": "$font-mono",
+                  "size": 12,
+                  "text_align": "right",
+                  "width": 24
+                 },
+                 "text": "27"
+                },
+                {
+                 "id": "n5u",
+                 "name": "C",
+                 "style": {"color": "$color-text", "font": "$font-mono", "size": 12, "truncate": "end"},
+                 "text": "    }"
+                }
+               ],
+               "name": "L27",
+               "style": {"align": "center", "gap": 12, "height": 22, "layout": "row", "padding": [0, 12]}
+              },
+              {
+               "id": "n5v",
+               "children": [
+                {
+                 "id": "n5w",
+                 "name": "N",
+                 "style": {
+                  "color": "$color-text-muted",
+                  "font": "$font-mono",
+                  "size": 12,
+                  "text_align": "right",
+                  "width": 24
+                 },
+                 "text": "28"
+                },
+                {
+                 "id": "n5x",
+                 "name": "C",
+                 "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 12, "truncate": "end"},
+                 "text": "    // MARK: OKLCH"
+                }
+               ],
+               "name": "L28",
+               "style": {"align": "center", "gap": 12, "height": 22, "layout": "row", "padding": [0, 12]}
+              },
+              {
+               "id": "n5y",
+               "children": [
+                {
+                 "id": "n5z",
+                 "name": "N",
+                 "style": {
+                  "color": "$color-success-text",
+                  "font": "$font-mono",
+                  "size": 12,
+                  "text_align": "right",
+                  "width": 24
+                 },
+                 "text": "29"
+                },
+                {
+                 "id": "n60",
+                 "name": "C",
+                 "style": {"color": "$color-text", "font": "$font-mono", "size": 12, "truncate": "end"},
+                 "text": "+   /// Converts OKLCH lightness, chroma and hue"
+                }
+               ],
+               "name": "L29",
+               "style": {
+                "align": "center",
+                "fill": "$color-success-surface",
+                "gap": 12,
+                "height": 22,
+                "layout": "row",
+                "padding": [0, 12]
+               }
+              },
+              {
+               "id": "n61",
+               "children": [
+                {
+                 "id": "n62",
+                 "name": "N",
+                 "style": {
+                  "color": "$color-text-muted",
+                  "font": "$font-mono",
+                  "size": 12,
+                  "text_align": "right",
+                  "width": 24
+                 },
+                 "text": "30"
+                },
+                {
+                 "id": "n63",
+                 "name": "C",
+                 "style": {"color": "$color-text", "font": "$font-mono", "size": 12, "truncate": "end"},
+                 "text": "    static func oklch(_ l: Double,"
+                }
+               ],
+               "name": "L30",
+               "style": {"align": "center", "gap": 12, "height": 22, "layout": "row", "padding": [0, 12]}
+              },
+              {
+               "id": "n64",
+               "children": [
+                {
+                 "id": "n65",
+                 "name": "N",
+                 "style": {
+                  "color": "$color-text-muted",
+                  "font": "$font-mono",
+                  "size": 12,
+                  "text_align": "right",
+                  "width": 24
+                 },
+                 "text": "31"
+                },
+                {
+                 "id": "n66",
+                 "name": "C",
+                 "style": {"color": "$color-text", "font": "$font-mono", "size": 12, "truncate": "end"},
+                 "text": "                      _ c: Double,"
+                }
+               ],
+               "name": "L31",
+               "style": {"align": "center", "gap": 12, "height": 22, "layout": "row", "padding": [0, 12]}
+              }
+             ],
+             "name": "Hunk",
+             "style": {"fill": "$color-surface", "layout": "column", "padding": [6, 0]}
+            },
+            {
+             "id": "n67",
+             "children": [
+              {
+               "id": "n68",
+               "icon": "chevron-right",
+               "name": "Fold",
+               "style": {"color": "$color-text-muted", "size": 12}
+              },
+              {
+               "id": "n69",
+               "name": "Path",
+               "style": {"color": "$color-text", "font": "$font-mono", "grow": 1, "size": 12, "truncate": "start"},
+               "text": "apps/ios/Kit/Session/SessionScreen.swift"
+              },
+              {
+               "id": "n6a",
+               "name": "Add",
+               "style": {"color": "$color-success", "font": "$font-mono", "size": 12},
+               "text": "+13"
+              },
+              {
+               "id": "n6b",
+               "name": "Del",
+               "style": {"color": "$color-danger", "font": "$font-mono", "size": 12},
+               "text": "−3"
+              }
+             ],
+             "name": "File 2",
+             "style": {
+              "align": "center",
+              "border_bottom": {"color": "$color-border", "width": 1},
+              "border_top": {"color": "$color-border", "width": 1},
+              "fill": "$color-surface-raised",
+              "gap": 8,
+              "height": 40,
+              "layout": "row",
+              "padding": [0, 16]
+             }
+            }
+           ],
+           "name": "Diff",
+           "style": {"align": "stretch", "layout": "column", "margin": [0, -16]}
+          },
+          {"id": "n6c", "component": "PhoneComposer", "fills": "bottom", "name": "Composer"},
+          {
+           "id": "n6d",
+           "children": [
+            {
+             "id": "n6e",
+             "children": [
+              {
+               "id": "n6f",
+               "children": [
+                {"id": "n6g", "icon": "chat-circle", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Chat",
+             "props": {"current": "no", "label": "Chat"}
+            },
+            {
+             "id": "n6h",
+             "children": [
+              {
+               "id": "n6i",
+               "children": [
+                {"id": "n6j", "icon": "git-diff", "name": "I", "style": {"color": "$color-accent", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Diff",
+             "props": {"label": "Diff", "current": "yes"}
+            },
+            {
+             "id": "n6k",
+             "children": [
+              {
+               "id": "n6l",
+               "children": [
+                {"id": "n6m", "icon": "files", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Files",
+             "props": {"label": "Files", "current": "no"}
+            },
+            {
+             "id": "n6n",
+             "children": [
+              {
+               "id": "n6o",
+               "children": [
+                {"id": "n6p", "icon": "note", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Notes",
+             "props": {"label": "Notes"}
+            },
+            {
+             "id": "n6q",
+             "children": [
+              {
+               "id": "n6r",
+               "children": [
+                {"id": "n6s", "icon": "terminal-window", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Shell",
+             "props": {"label": "Shell"}
+            }
+           ],
+           "component": "IOSTabBar",
+           "fills": "bottom",
+           "name": "Tab bar",
+           "style": {"width": "full"}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      },
+      {
+       "id": "n6t",
+       "name": "Comment on a commit",
+       "children": [
+        {
+         "id": "n6u",
+         "name": "4 · Comment on a commit",
+         "text": "4 · Comment on a commit",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n6v",
+         "component": "Phone",
+         "name": "Phone",
+         "props": {"subtitle": "MicaTheme.swift · 29–30", "title": "Diff"},
+         "children": [
+          {
+           "id": "n6w",
+           "children": [
+            {
+             "id": "n6x",
+             "children": [
+              {
+               "id": "n6y",
+               "component": "IOSSegment",
+               "name": "Uncommitted",
+               "props": {"label": "Uncommitted", "selected": "no"},
+               "style": {"grow": 1}
+              },
+              {
+               "id": "n6z",
+               "component": "IOSSegment",
+               "name": "Branch",
+               "props": {"label": "Branch"},
+               "style": {"grow": 1}
+              }
+             ],
+             "component": "IOSSegments",
+             "name": "Target",
+             "style": {"width": "full"}
+            },
+            {
+             "id": "n70",
+             "name": "Commit 8b42f1a · Clamp channel v",
+             "text": "Commit 8b42f1a · Clamp channel values",
+             "style": {"size": 13, "color": "$color-text-muted", "weight": 500, "width": "full", "wrap": true}
+            }
+           ],
+           "fills": "sub",
+           "name": "Compare",
+           "style": {"layout": "column", "width": "full", "gap": 10}
+          },
+          {
+           "id": "n71",
+           "children": [
+            {
+             "id": "n72",
+             "children": [
+              {
+               "id": "n73",
+               "icon": "chevron-down",
+               "name": "Fold",
+               "style": {"color": "$color-text-muted", "size": 12}
+              },
+              {
+               "id": "n74",
+               "name": "Path",
+               "style": {
+                "color": "$color-text",
+                "font": "$font-mono",
+                "grow": 1,
+                "shrink": 1,
+                "size": 12,
+                "truncate": "start"
+               },
+               "text": "apps/macos/Sources/Kit/Support/MicaTheme.swift"
+              },
+              {
+               "id": "n75",
+               "name": "Stat",
+               "style": {"color": "$color-success", "font": "$font-mono", "size": 12},
+               "text": "+1"
+              }
+             ],
+             "name": "File head",
+             "style": {
+              "align": "center",
+              "border_bottom": {"color": "$color-border", "width": 1},
+              "fill": "$color-surface-raised",
+              "gap": 8,
+              "height": 40,
+              "layout": "row",
+              "padding": [0, 16]
+             }
+            },
+            {
+             "id": "n76",
+             "children": [
+              {"id": "n77", "component": "DiffLine", "name": "L27", "props": {"code": "    // MARK: OKLCH", "n": "27"}},
+              {"id": "n78", "component": "DiffLine", "name": "L28", "props": {"code": "", "n": "28"}},
+              {
+               "id": "n79",
+               "component": "DiffLine",
+               "name": "L29",
+               "props": {
+                "code": "    /// Converts OKLCH lightness, chroma and hue to sRGB.",
+                "kind": "added",
+                "n": "29"
+               }
+              },
+              {
+               "id": "n7a",
+               "component": "DiffLine",
+               "name": "L30",
+               "props": {"code": "    static func oklch(_ l: Double, _ c: Double, _ h: Double) -> Color {", "n": "30"}
+              },
+              {
+               "id": "n7b",
+               "name": "Note wrap",
+               "style": {"layout": "column", "padding": [6, 12, 8, 12], "width": "full"},
+               "children": [
+                {"id": "n7c", "component": "PhoneCommentCard", "name": "Card"}
+               ]
+              },
+              {
+               "id": "n7d",
+               "component": "DiffLine",
+               "name": "L31",
+               "props": {"code": "        let a = c * cos(h * .pi / 180), b = c * sin(h * .pi / 180)", "n": "31"}
+              },
+              {
+               "id": "n7e",
+               "component": "DiffLine",
+               "name": "L32",
+               "props": {"code": "        return Color(oklab: l, a, b).clamped()", "n": "32"}
+              },
+              {"id": "n7f", "component": "DiffLine", "name": "L33", "props": {"code": "    }", "n": "33"}}
+             ],
+             "name": "Rows",
+             "style": {"fill": "$color-surface", "layout": "column", "padding": [6, 0], "width": "full"}
+            },
+            {
+             "id": "n7g",
+             "children": [
+              {
+               "id": "n7h",
+               "icon": "chevron-right",
+               "name": "Fold",
+               "style": {"color": "$color-text-muted", "size": 12}
+              },
+              {
+               "id": "n7i",
+               "name": "Path",
+               "style": {
+                "color": "$color-text",
+                "font": "$font-mono",
+                "grow": 1,
+                "shrink": 1,
+                "size": 12,
+                "truncate": "start"
+               },
+               "text": "apps/ios/Kit/Session/SessionScreen.swift"
+              },
+              {
+               "id": "n7j",
+               "name": "Add",
+               "style": {"color": "$color-success", "font": "$font-mono", "size": 12},
+               "text": "+13"
+              },
+              {
+               "id": "n7k",
+               "name": "Del",
+               "style": {"color": "$color-danger", "font": "$font-mono", "size": 12},
+               "text": "−3"
+              }
+             ],
+             "name": "File 2",
+             "style": {
+              "align": "center",
+              "border_bottom": {"color": "$color-border", "width": 1},
+              "border_top": {"color": "$color-border", "width": 1},
+              "fill": "$color-surface-raised",
+              "gap": 8,
+              "height": 40,
+              "layout": "row",
+              "padding": [0, 16]
+             }
+            }
+           ],
+           "name": "Diff",
+           "style": {"align": "stretch", "layout": "column", "margin": [0, -16]}
+          },
+          {
+           "id": "n7l",
+           "children": [
+            {
+             "id": "n7m",
+             "component": "CommentChip",
+             "name": "C1",
+             "props": {"label": "MicaTheme.swift:29–30"},
+             "style": {"height": 32}
+            }
+           ],
+           "fills": "bottom",
+           "name": "Chips",
+           "style": {"clip": true, "fade": {"right": 24}, "gap": 8, "layout": "row", "width": "full"}
+          },
+          {"id": "n7n", "component": "PhoneComposer", "fills": "bottom", "name": "Composer"},
+          {
+           "id": "n7o",
+           "children": [
+            {
+             "id": "n7p",
+             "children": [
+              {
+               "id": "n7q",
+               "children": [
+                {"id": "n7r", "icon": "chat-circle", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Chat",
+             "props": {"current": "no", "label": "Chat"}
+            },
+            {
+             "id": "n7s",
+             "children": [
+              {
+               "id": "n7v",
+               "children": [
+                {"id": "n7w", "icon": "git-diff", "name": "I", "style": {"color": "$color-accent", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Diff",
+             "props": {"label": "Diff", "current": "yes"}
+            },
+            {
+             "id": "n7x",
+             "children": [
+              {
+               "id": "n7y",
+               "children": [
+                {"id": "n7z", "icon": "files", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Files",
+             "props": {"label": "Files", "current": "no"}
+            },
+            {
+             "id": "n80",
+             "children": [
+              {
+               "id": "n81",
+               "children": [
+                {"id": "n82", "icon": "note", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Notes",
+             "props": {"label": "Notes"}
+            },
+            {
+             "id": "n85",
+             "children": [
+              {
+               "id": "n86",
+               "children": [
+                {"id": "n87", "icon": "terminal-window", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Shell",
+             "props": {"label": "Shell"}
+            }
+           ],
+           "component": "IOSTabBar",
+           "fills": "bottom",
+           "name": "Tab bar",
+           "style": {"width": "full"}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 40}
+    }
+   ],
+   "at": [0, 0],
+   "theme": "ios"
+  },
+  {
+   "id": "n88",
+   "name": "iPhone 2 · Recovery",
+   "style": {
+    "layout": "column",
+    "width": 1808,
+    "gap": 24,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "n89",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "n8a",
+       "name": "DIFF · IPHONE 2 · RECOVERY",
+       "text": "DIFF · IPHONE 2 · RECOVERY",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "n8f",
+       "name": "Distinguish no changes from a fa",
+       "text": "Distinguish no changes from a failed load",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "n9w",
+       "name": "Keep the last readable diff on a",
+       "text": "Keep the last readable diff on a refresh failure. Retry the exact comparison. A failed comment lookup keeps its chip and draft, even when the comparison no longer appears in the list.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1170}
+    },
+    {
+     "id": "n9y",
+     "name": "Examples",
+     "children": [
+      {
+       "id": "n9z",
+       "name": "Clean · no branch base",
+       "children": [
+        {
+         "id": "na0",
+         "name": "1 · Clean · no branch base",
+         "text": "1 · Clean · no branch base",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "na1",
+         "component": "Phone",
+         "name": "Phone",
+         "props": {"subtitle": "", "title": "Diff", "subtitled": "no"},
+         "children": [
+          {
+           "id": "na2",
+           "children": [
+            {
+             "id": "na3",
+             "children": [
+              {
+               "id": "na4",
+               "component": "IOSSegment",
+               "name": "Uncommitted",
+               "props": {"label": "Uncommitted", "selected": "yes"},
+               "style": {"grow": 1}
+              },
+              {
+               "id": "nac",
+               "component": "IOSSegment",
+               "name": "Branch",
+               "props": {"label": "Branch"},
+               "style": {"grow": 1, "opacity": 0.4}
+              }
+             ],
+             "component": "IOSSegments",
+             "name": "Target",
+             "style": {"width": "full"}
+            },
+            {
+             "id": "nad",
+             "name": "No base branch available.",
+             "text": "No base branch available.",
+             "style": {"size": 13, "color": "$color-text-muted", "weight": 500, "width": "full", "wrap": true}
+            }
+           ],
+           "fills": "sub",
+           "name": "Compare",
+           "style": {"layout": "column", "width": "full", "gap": 10}
+          },
+          {
+           "id": "nae",
+           "name": "Working tree is clean",
+           "text": "Working tree is clean",
+           "style": {
+            "size": 16,
+            "color": "$color-text-muted",
+            "weight": 400,
+            "margin": [26, 0, 0, 0],
+            "align_self": "center"
+           }
+          },
+          {"id": "naf", "component": "PhoneComposer", "fills": "bottom", "name": "Composer"},
+          {
+           "id": "nag",
+           "children": [
+            {
+             "id": "nah",
+             "children": [
+              {
+               "id": "nai",
+               "children": [
+                {"id": "naj", "icon": "chat-circle", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Chat",
+             "props": {"current": "no", "label": "Chat"}
+            },
+            {
+             "id": "nak",
+             "children": [
+              {
+               "id": "nal",
+               "children": [
+                {"id": "nam", "icon": "git-diff", "name": "I", "style": {"color": "$color-accent", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Diff",
+             "props": {"label": "Diff", "current": "yes"}
+            },
+            {
+             "id": "nan",
+             "children": [
+              {
+               "id": "nao",
+               "children": [
+                {"id": "nap", "icon": "files", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Files",
+             "props": {"label": "Files", "current": "no"}
+            },
+            {
+             "id": "naq",
+             "children": [
+              {
+               "id": "nar",
+               "children": [
+                {"id": "nas", "icon": "note", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Notes",
+             "props": {"label": "Notes"}
+            },
+            {
+             "id": "nat",
+             "children": [
+              {
+               "id": "nau",
+               "children": [
+                {"id": "nav", "icon": "terminal-window", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Shell",
+             "props": {"label": "Shell"}
+            }
+           ],
+           "component": "IOSTabBar",
+           "fills": "bottom",
+           "name": "Tab bar",
+           "style": {"width": "full"}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      },
+      {
+       "id": "naw",
+       "name": "Initial load failed",
+       "children": [
+        {
+         "id": "nax",
+         "name": "2 · Initial load failed",
+         "text": "2 · Initial load failed",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "nay",
+         "component": "Phone",
+         "name": "Phone",
+         "props": {"subtitle": "", "title": "Diff", "subtitled": "no"},
+         "children": [
+          {
+           "id": "naz",
+           "children": [
+            {
+             "id": "nb0",
+             "children": [
+              {
+               "id": "nb1",
+               "component": "IOSSegment",
+               "name": "Uncommitted",
+               "props": {"label": "Uncommitted", "selected": "yes"},
+               "style": {"grow": 1}
+              },
+              {
+               "id": "nb2",
+               "component": "IOSSegment",
+               "name": "Branch",
+               "props": {"label": "Branch"},
+               "style": {"grow": 1}
+              }
+             ],
+             "component": "IOSSegments",
+             "name": "Target",
+             "style": {"width": "full"}
+            }
+           ],
+           "fills": "sub",
+           "name": "Compare",
+           "style": {"layout": "column", "width": "full", "gap": 10}
+          },
+          {
+           "id": "nb3",
+           "name": "Recovery",
+           "children": [
+            {
+             "id": "nb4",
+             "name": "warning-circle",
+             "icon": "warning-circle",
+             "style": {"size": 17, "color": "$color-warn-text"}
+            },
+            {
+             "id": "nb5",
+             "name": "Couldn’t load uncommitted change",
+             "text": "Couldn’t load uncommitted changes.",
+             "style": {"size": 15, "color": "$color-text", "weight": 400, "wrap": true, "grow": 1, "shrink": 1}
+            },
+            {"id": "nb6", "name": "Retry", "component": "IOSPill", "props": {"label": "Retry", "size": "small"}}
+           ],
+           "style": {
+            "layout": "row",
+            "align": "center",
+            "width": "full",
+            "padding": 12,
+            "gap": 10,
+            "fill": "$color-warn/9",
+            "radius": 14
+           }
+          },
+          {"id": "nb7", "component": "PhoneComposer", "fills": "bottom", "name": "Composer"},
+          {
+           "id": "njf",
+           "children": [
+            {
+             "id": "njg",
+             "children": [
+              {
+               "id": "njh",
+               "children": [
+                {"id": "nji", "icon": "chat-circle", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Chat",
+             "props": {"current": "no", "label": "Chat"}
+            },
+            {
+             "id": "njw",
+             "children": [
+              {
+               "id": "njx",
+               "children": [
+                {"id": "njz", "icon": "git-diff", "name": "I", "style": {"color": "$color-accent", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Diff",
+             "props": {"label": "Diff", "current": "yes"}
+            },
+            {
+             "id": "nmf",
+             "children": [
+              {
+               "id": "nmg",
+               "children": [
+                {"id": "nmh", "icon": "files", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Files",
+             "props": {"label": "Files", "current": "no"}
+            },
+            {
+             "id": "nmi",
+             "children": [
+              {
+               "id": "nmj",
+               "children": [
+                {"id": "nmk", "icon": "note", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Notes",
+             "props": {"label": "Notes"}
+            },
+            {
+             "id": "nml",
+             "children": [
+              {
+               "id": "nmm",
+               "children": [
+                {"id": "nmn", "icon": "terminal-window", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Shell",
+             "props": {"label": "Shell"}
+            }
+           ],
+           "component": "IOSTabBar",
+           "fills": "bottom",
+           "name": "Tab bar",
+           "style": {"width": "full"}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      },
+      {
+       "id": "nmo",
+       "name": "Refresh failed",
+       "children": [
+        {
+         "id": "nmp",
+         "name": "3 · Refresh failed",
+         "text": "3 · Refresh failed",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "nmq",
+         "component": "Phone",
+         "name": "Phone",
+         "props": {"subtitle": "2 files · +14 −3", "title": "Diff"},
+         "children": [
+          {
+           "id": "nmr",
+           "children": [
+            {
+             "id": "nms",
+             "children": [
+              {
+               "id": "nmt",
+               "component": "IOSSegment",
+               "name": "Uncommitted",
+               "props": {"label": "Uncommitted", "selected": "yes"},
+               "style": {"grow": 1}
+              },
+              {
+               "id": "nmu",
+               "component": "IOSSegment",
+               "name": "Branch",
+               "props": {"label": "Branch"},
+               "style": {"grow": 1}
+              }
+             ],
+             "component": "IOSSegments",
+             "name": "Target",
+             "style": {"width": "full"}
+            }
+           ],
+           "fills": "sub",
+           "name": "Compare",
+           "style": {"layout": "column", "width": "full", "gap": 10}
+          },
+          {
+           "id": "nmv",
+           "name": "Recovery",
+           "children": [
+            {
+             "id": "nmw",
+             "name": "warning-circle",
+             "icon": "warning-circle",
+             "style": {"size": 17, "color": "$color-warn-text"}
+            },
+            {
+             "id": "nmx",
+             "name": "Couldn’t refresh. Showing earlie",
+             "text": "Couldn’t refresh. Showing earlier changes.",
+             "style": {"size": 15, "color": "$color-text", "weight": 400, "wrap": true, "grow": 1, "shrink": 1}
+            },
+            {"id": "nmy", "name": "Retry", "component": "IOSPill", "props": {"label": "Retry", "size": "small"}}
+           ],
+           "style": {
+            "layout": "row",
+            "align": "center",
+            "width": "full",
+            "padding": 12,
+            "gap": 10,
+            "fill": "$color-warn/9",
+            "radius": 14
+           }
+          },
+          {
+           "id": "nmz",
+           "children": [
+            {
+             "id": "nn0",
+             "children": [
+              {
+               "id": "nn1",
+               "icon": "chevron-down",
+               "name": "Fold",
+               "style": {"color": "$color-text-muted", "size": 12}
+              },
+              {
+               "id": "nn2",
+               "name": "Path",
+               "style": {"color": "$color-text", "font": "$font-mono", "grow": 1, "size": 12, "truncate": "start"},
+               "text": "apps/macos/Sources/Kit/Support/MicaTheme.swift"
+              },
+              {
+               "id": "nn3",
+               "name": "Stat",
+               "style": {"color": "$color-success", "font": "$font-mono", "size": 12},
+               "text": "+1"
+              }
+             ],
+             "name": "File 1",
+             "style": {
+              "align": "center",
+              "border_bottom": {"color": "$color-border", "width": 1},
+              "fill": "$color-surface-raised",
+              "gap": 8,
+              "height": 40,
+              "layout": "row",
+              "padding": [0, 16]
+             }
+            },
+            {
+             "id": "nn4",
+             "children": [
+              {
+               "id": "nn5",
+               "children": [
+                {
+                 "id": "nn6",
+                 "name": "N",
+                 "style": {
+                  "color": "$color-text-muted",
+                  "font": "$font-mono",
+                  "size": 12,
+                  "text_align": "right",
+                  "width": 24
+                 },
+                 "text": "27"
+                },
+                {
+                 "id": "nn7",
+                 "name": "C",
+                 "style": {"color": "$color-text", "font": "$font-mono", "size": 12, "truncate": "end"},
+                 "text": "    }"
+                }
+               ],
+               "name": "L27",
+               "style": {"align": "center", "gap": 12, "height": 22, "layout": "row", "padding": [0, 12]}
+              },
+              {
+               "id": "nn8",
+               "children": [
+                {
+                 "id": "nn9",
+                 "name": "N",
+                 "style": {
+                  "color": "$color-text-muted",
+                  "font": "$font-mono",
+                  "size": 12,
+                  "text_align": "right",
+                  "width": 24
+                 },
+                 "text": "28"
+                },
+                {
+                 "id": "nna",
+                 "name": "C",
+                 "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 12, "truncate": "end"},
+                 "text": "    // MARK: OKLCH"
+                }
+               ],
+               "name": "L28",
+               "style": {"align": "center", "gap": 12, "height": 22, "layout": "row", "padding": [0, 12]}
+              },
+              {
+               "id": "nnb",
+               "children": [
+                {
+                 "id": "nnc",
+                 "name": "N",
+                 "style": {
+                  "color": "$color-success-text",
+                  "font": "$font-mono",
+                  "size": 12,
+                  "text_align": "right",
+                  "width": 24
+                 },
+                 "text": "29"
+                },
+                {
+                 "id": "nnd",
+                 "name": "C",
+                 "style": {"color": "$color-text", "font": "$font-mono", "size": 12, "truncate": "end"},
+                 "text": "+   /// Converts OKLCH lightness, chroma and hue"
+                }
+               ],
+               "name": "L29",
+               "style": {
+                "align": "center",
+                "fill": "$color-success-surface",
+                "gap": 12,
+                "height": 22,
+                "layout": "row",
+                "padding": [0, 12]
+               }
+              },
+              {
+               "id": "nne",
+               "children": [
+                {
+                 "id": "nnf",
+                 "name": "N",
+                 "style": {
+                  "color": "$color-text-muted",
+                  "font": "$font-mono",
+                  "size": 12,
+                  "text_align": "right",
+                  "width": 24
+                 },
+                 "text": "30"
+                },
+                {
+                 "id": "nng",
+                 "name": "C",
+                 "style": {"color": "$color-text", "font": "$font-mono", "size": 12, "truncate": "end"},
+                 "text": "    static func oklch(_ l: Double,"
+                }
+               ],
+               "name": "L30",
+               "style": {"align": "center", "gap": 12, "height": 22, "layout": "row", "padding": [0, 12]}
+              },
+              {
+               "id": "nnh",
+               "children": [
+                {
+                 "id": "nni",
+                 "name": "N",
+                 "style": {
+                  "color": "$color-text-muted",
+                  "font": "$font-mono",
+                  "size": 12,
+                  "text_align": "right",
+                  "width": 24
+                 },
+                 "text": "31"
+                },
+                {
+                 "id": "nnj",
+                 "name": "C",
+                 "style": {"color": "$color-text", "font": "$font-mono", "size": 12, "truncate": "end"},
+                 "text": "                      _ c: Double,"
+                }
+               ],
+               "name": "L31",
+               "style": {"align": "center", "gap": 12, "height": 22, "layout": "row", "padding": [0, 12]}
+              }
+             ],
+             "name": "Hunk",
+             "style": {"fill": "$color-surface", "layout": "column", "padding": [6, 0]}
+            },
+            {
+             "id": "nnk",
+             "children": [
+              {
+               "id": "nnl",
+               "icon": "chevron-right",
+               "name": "Fold",
+               "style": {"color": "$color-text-muted", "size": 12}
+              },
+              {
+               "id": "nnm",
+               "name": "Path",
+               "style": {"color": "$color-text", "font": "$font-mono", "grow": 1, "size": 12, "truncate": "start"},
+               "text": "apps/ios/Kit/Session/SessionScreen.swift"
+              },
+              {
+               "id": "nnn",
+               "name": "Add",
+               "style": {"color": "$color-success", "font": "$font-mono", "size": 12},
+               "text": "+13"
+              },
+              {
+               "id": "nno",
+               "name": "Del",
+               "style": {"color": "$color-danger", "font": "$font-mono", "size": 12},
+               "text": "−3"
+              }
+             ],
+             "name": "File 2",
+             "style": {
+              "align": "center",
+              "border_bottom": {"color": "$color-border", "width": 1},
+              "border_top": {"color": "$color-border", "width": 1},
+              "fill": "$color-surface-raised",
+              "gap": 8,
+              "height": 40,
+              "layout": "row",
+              "padding": [0, 16]
+             }
+            }
+           ],
+           "name": "Diff",
+           "style": {"align": "stretch", "layout": "column", "margin": [0, -16]}
+          },
+          {"id": "nnp", "component": "PhoneComposer", "fills": "bottom", "name": "Composer"},
+          {
+           "id": "nnq",
+           "children": [
+            {
+             "id": "nnr",
+             "children": [
+              {
+               "id": "nns",
+               "children": [
+                {"id": "nnt", "icon": "chat-circle", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Chat",
+             "props": {"current": "no", "label": "Chat"}
+            },
+            {
+             "id": "nnu",
+             "children": [
+              {
+               "id": "nnv",
+               "children": [
+                {"id": "nnw", "icon": "git-diff", "name": "I", "style": {"color": "$color-accent", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Diff",
+             "props": {"label": "Diff", "current": "yes"}
+            },
+            {
+             "id": "nnx",
+             "children": [
+              {
+               "id": "nny",
+               "children": [
+                {"id": "nnz", "icon": "files", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Files",
+             "props": {"label": "Files", "current": "no"}
+            },
+            {
+             "id": "no0",
+             "children": [
+              {
+               "id": "no1",
+               "children": [
+                {"id": "no2", "icon": "note", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Notes",
+             "props": {"label": "Notes"}
+            },
+            {
+             "id": "no3",
+             "children": [
+              {
+               "id": "no4",
+               "children": [
+                {"id": "no5", "icon": "terminal-window", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Shell",
+             "props": {"label": "Shell"}
+            }
+           ],
+           "component": "IOSTabBar",
+           "fills": "bottom",
+           "name": "Tab bar",
+           "style": {"width": "full"}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      },
+      {
+       "id": "no6",
+       "name": "Comment comparison unavailable",
+       "children": [
+        {
+         "id": "no7",
+         "name": "4 · Comment comparison unavailab",
+         "text": "4 · Comment comparison unavailable",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "no8",
+         "component": "Phone",
+         "name": "Phone",
+         "props": {"subtitle": "", "title": "Diff", "subtitled": "no"},
+         "children": [
+          {
+           "id": "no9",
+           "children": [
+            {
+             "id": "noa",
+             "children": [
+              {
+               "id": "nob",
+               "component": "IOSSegment",
+               "name": "Uncommitted",
+               "props": {"label": "Uncommitted", "selected": "no"},
+               "style": {"grow": 1}
+              },
+              {
+               "id": "noc",
+               "component": "IOSSegment",
+               "name": "Branch",
+               "props": {"label": "Branch"},
+               "style": {"grow": 1}
+              }
+             ],
+             "component": "IOSSegments",
+             "name": "Target",
+             "style": {"width": "full"}
+            },
+            {
+             "id": "nod",
+             "name": "Commit 8b42f1a · Clamp channel v",
+             "text": "Commit 8b42f1a · Clamp channel values",
+             "style": {"size": 13, "color": "$color-text-muted", "weight": 500, "width": "full", "wrap": true}
+            }
+           ],
+           "fills": "sub",
+           "name": "Compare",
+           "style": {"layout": "column", "width": "full", "gap": 10}
+          },
+          {
+           "id": "noe",
+           "name": "Recovery",
+           "children": [
+            {
+             "id": "nof",
+             "name": "warning-circle",
+             "icon": "warning-circle",
+             "style": {"size": 17, "color": "$color-warn-text"}
+            },
+            {
+             "id": "nog",
+             "name": "Couldn’t load the comparison for",
+             "text": "Couldn’t load the comparison for this comment.",
+             "style": {"size": 15, "color": "$color-text", "weight": 400, "wrap": true, "grow": 1, "shrink": 1}
+            },
+            {"id": "noh", "name": "Retry", "component": "IOSPill", "props": {"label": "Retry", "size": "small"}}
+           ],
+           "style": {
+            "layout": "row",
+            "align": "center",
+            "width": "full",
+            "padding": 12,
+            "gap": 10,
+            "fill": "$color-warn/9",
+            "radius": 14
+           }
+          },
+          {
+           "id": "noi",
+           "children": [
+            {
+             "id": "noj",
+             "component": "CommentChip",
+             "name": "C1",
+             "props": {"label": "MicaTheme.swift:29–30"},
+             "style": {"height": 32}
+            }
+           ],
+           "fills": "bottom",
+           "name": "Chips",
+           "style": {"clip": true, "fade": {"right": 24}, "gap": 8, "layout": "row", "width": "full"}
+          },
+          {"id": "nok", "component": "PhoneComposer", "fills": "bottom", "name": "Composer"},
+          {
+           "id": "nol",
+           "children": [
+            {
+             "id": "nom",
+             "children": [
+              {
+               "id": "non",
+               "children": [
+                {"id": "noo", "icon": "chat-circle", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Chat",
+             "props": {"current": "no", "label": "Chat"}
+            },
+            {
+             "id": "nop",
+             "children": [
+              {
+               "id": "noq",
+               "children": [
+                {"id": "nor", "icon": "git-diff", "name": "I", "style": {"color": "$color-accent", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Diff",
+             "props": {"label": "Diff", "current": "yes"}
+            },
+            {
+             "id": "nos",
+             "children": [
+              {
+               "id": "not",
+               "children": [
+                {"id": "nou", "icon": "files", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Files",
+             "props": {"label": "Files", "current": "no"}
+            },
+            {
+             "id": "nov",
+             "children": [
+              {
+               "id": "now",
+               "children": [
+                {"id": "nox", "icon": "note", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Notes",
+             "props": {"label": "Notes"}
+            },
+            {
+             "id": "noy",
+             "children": [
+              {
+               "id": "noz",
+               "children": [
+                {"id": "np0", "icon": "terminal-window", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Shell",
+             "props": {"label": "Shell"}
+            }
+           ],
+           "component": "IOSTabBar",
+           "fills": "bottom",
+           "name": "Tab bar",
+           "style": {"width": "full"}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 40}
+    }
+   ],
+   "at": [1870, 0],
+   "theme": "ios"
+  },
+  {
+   "id": "np1",
+   "name": "Mac 1 · Comparisons and recovery",
+   "style": {
+    "layout": "column",
+    "width": 1656,
+    "gap": 24,
+    "padding": [40, 40, 48, 40],
+    "fill": "$color-surface-raised"
+   },
+   "children": [
+    {
+     "id": "np2",
+     "name": "Heading",
+     "children": [
+      {
+       "id": "np3",
+       "name": "DIFF · MAC 1 · COMPARISONS AND R",
+       "text": "DIFF · MAC 1 · COMPARISONS AND RECOVERY",
+       "style": {"size": 11, "color": "$color-text-muted", "weight": 500, "font": "$font-mono"}
+      },
+      {
+       "id": "np4",
+       "name": "Keep the comparison visible whil",
+       "text": "Keep the comparison visible while reviewing",
+       "style": {"size": 28, "color": "$color-text", "weight": 700}
+      },
+      {
+       "id": "np5",
+       "name": "A comment opens its original com",
+       "text": "A comment opens its original comparison, even when it is absent from the current list. If one file fails, retry it in place. Keep other files, their fold state and the reading position.",
+       "style": {
+        "size": 15,
+        "color": "$color-text-muted",
+        "weight": 400,
+        "width": "full",
+        "wrap": true,
+        "line_height": 20
+       }
+      }
+     ],
+     "style": {"layout": "column", "align": "stretch", "gap": 8, "width": 1170}
+    },
+    {
+     "id": "np6",
+     "name": "Examples",
+     "children": [
+      {
+       "id": "np7",
+       "name": "Comment on a commit",
+       "children": [
+        {
+         "id": "np8",
+         "name": "1 · Comment on a commit",
+         "text": "1 · Comment on a commit",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "np9",
+         "name": "Diff panes",
+         "children": [
+          {
+           "id": "npa",
+           "children": [
+            {
+             "id": "npb",
+             "name": "Tabs",
+             "style": {"align": "center", "gap": 2, "height": 40, "layout": "row", "padding": [0, 10, 0, 12]},
+             "children": [
+              {
+               "id": "npc",
+               "component": "PaneTab",
+               "name": "Diff",
+               "props": {"glyph": "git-diff", "label": "Diff", "state": "focused"}
+              },
+              {
+               "id": "npd",
+               "component": "PaneTab",
+               "name": "File",
+               "props": {"glyph": "file", "label": "MicaTheme.swift"}
+              },
+              {
+               "id": "npe",
+               "children": [
+                {"id": "npf", "icon": "plus", "name": "G", "style": {"color": "$color-text-muted", "size": 13}}
+               ],
+               "name": "Add",
+               "style": {
+                "align": "center",
+                "height": 28,
+                "justify": "center",
+                "layout": "row",
+                "width": 28,
+                "fill": "$color-text/8",
+                "radius": "$radius-full"
+               }
+              },
+              {"id": "npg", "name": "Spacer", "style": {"grow": 1, "height": 1}},
+              {
+               "id": "nph",
+               "children": [
+                {
+                 "id": "npi",
+                 "children": [
+                  {
+                   "id": "npj",
+                   "icon": "square-split-horizontal",
+                   "name": "G",
+                   "style": {"color": "$color-text-muted", "size": 15}
+                  }
+                 ],
+                 "name": "Split right",
+                 "style": {
+                  "align": "center",
+                  "height": 28,
+                  "justify": "center",
+                  "layout": "row",
+                  "radius": "$radius-full",
+                  "width": 28
+                 }
+                },
+                {
+                 "id": "npk",
+                 "children": [
+                  {
+                   "id": "npl",
+                   "icon": "square-split-vertical",
+                   "name": "G",
+                   "style": {"color": "$color-text-muted", "size": 15}
+                  }
+                 ],
+                 "name": "Split down",
+                 "style": {
+                  "align": "center",
+                  "height": 28,
+                  "justify": "center",
+                  "layout": "row",
+                  "radius": "$radius-full",
+                  "width": 28
+                 }
+                },
+                {
+                 "id": "npm",
+                 "children": [
+                  {
+                   "id": "npn",
+                   "icon": "corners-out",
+                   "name": "G",
+                   "style": {"color": "$color-text-muted", "size": 15}
+                  }
+                 ],
+                 "name": "Zoom",
+                 "style": {
+                  "align": "center",
+                  "height": 28,
+                  "justify": "center",
+                  "layout": "row",
+                  "radius": "$radius-full",
+                  "width": 28
+                 }
+                }
+               ],
+               "name": "Controls",
+               "style": {"gap": 2, "layout": "row"}
+              }
+             ]
+            },
+            {
+             "id": "npo",
+             "children": [
+              {
+               "id": "npp",
+               "children": [
+                {
+                 "id": "nrj",
+                 "children": [
+                  {
+                   "id": "nrk",
+                   "component": "MacSegment",
+                   "name": "Uncommitted",
+                   "parts": {"Label": {"size": "$text-sm"}},
+                   "props": {"label": "Uncommitted", "selected": "no"}
+                  },
+                  {
+                   "id": "nrl",
+                   "component": "MacSegment",
+                   "name": "Branch",
+                   "parts": {"Label": {"size": "$text-sm"}},
+                   "props": {"label": "Branch"}
+                  }
+                 ],
+                 "component": "MacSegments",
+                 "name": "Scope",
+                 "style": {"height": 28}
+                },
+                {
+                 "id": "nrm",
+                 "name": "Commit 8b42f1a · Clamp channel v",
+                 "text": "Commit 8b42f1a · Clamp channel values",
+                 "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+                }
+               ],
+               "name": "Diff bar",
+               "style": {"align": "center", "gap": 10, "layout": "row"}
+              },
+              {
+               "id": "nrn",
+               "name": "File card",
+               "style": {
+                "align": "stretch",
+                "border": {"color": "$color-text/8", "width": 0.5},
+                "clip": true,
+                "continuous": true,
+                "layout": "column",
+                "radius": "$radius-lg"
+               },
+               "children": [
+                {
+                 "id": "nro",
+                 "children": [
+                  {
+                   "id": "nrp",
+                   "icon": "chevron-down",
+                   "name": "C",
+                   "style": {"color": "$color-text-muted", "size": 11}
+                  },
+                  {
+                   "id": "nrq",
+                   "name": "Path",
+                   "style": {
+                    "color": "$color-text",
+                    "font": "$font-mono",
+                    "grow": 1,
+                    "shrink": 1,
+                    "size": "$text-xs",
+                    "truncate": "start"
+                   },
+                   "text": "apps/macos/Sources/Kit/Support/MicaTheme.swift"
+                  },
+                  {
+                   "id": "nrr",
+                   "name": "Delta",
+                   "style": {"color": "$color-success-text", "size": "$text-xs", "tabular": true},
+                   "text": "+1"
+                  }
+                 ],
+                 "name": "File head",
+                 "style": {
+                  "align": "center",
+                  "fill": "$color-text/4",
+                  "gap": 8,
+                  "height": 32,
+                  "layout": "row",
+                  "padding": [0, 12]
+                 }
+                },
+                {"id": "nrs", "component": "DiffLine", "name": "L26", "props": {"code": "", "n": "26"}},
+                {
+                 "id": "nrt",
+                 "component": "DiffLine",
+                 "name": "L27",
+                 "props": {"code": "    // MARK: OKLCH", "n": "27"}
+                },
+                {"id": "nru", "component": "DiffLine", "name": "L28", "props": {"code": "", "n": "28"}},
+                {
+                 "id": "nrv",
+                 "component": "DiffLine",
+                 "name": "L29",
+                 "props": {
+                  "code": "    /// Converts OKLCH lightness, chroma and hue to sRGB.",
+                  "kind": "added",
+                  "n": "29",
+                  "selected": "no"
+                 }
+                },
+                {
+                 "id": "nrw",
+                 "component": "DiffLine",
+                 "name": "L30",
+                 "props": {
+                  "code": "    static func oklch(_ l: Double, _ c: Double, _ h: Double) -> Color {",
+                  "n": "30",
+                  "selected": "no"
+                 }
+                },
+                {
+                 "id": "nrx",
+                 "children": [
+                  {
+                   "id": "nry",
+                   "component": "CommentNote",
+                   "name": "Note",
+                   "props": {
+                    "body": "Say it clamps out-of-gamut values per channel, so callers know why a colour shifts.",
+                    "hover": "yes",
+                    "lines": "Lines 29–30"
+                   }
+                  }
+                 ],
+                 "name": "Note wrap",
+                 "style": {"layout": "column", "padding": [6, 12, 8, 46], "width": "full"}
+                },
+                {
+                 "id": "nrz",
+                 "component": "DiffLine",
+                 "name": "L31",
+                 "props": {"code": "        let a = c * cos(h * .pi / 180), b = c * sin(h * .pi / 180)", "n": "31"}
+                },
+                {
+                 "id": "ns0",
+                 "component": "DiffLine",
+                 "name": "L32",
+                 "props": {"code": "        return Color(oklab: l, a, b).clamped()", "n": "32"}
+                },
+                {
+                 "id": "ns1",
+                 "component": "DiffLine",
+                 "name": "L33",
+                 "props": {"code": "    }", "n": "33"},
+                 "style": {"padding": [0, 12, 4, 12]}
+                }
+               ]
+              }
+             ],
+             "name": "Diff body",
+             "style": {"align": "stretch", "gap": 10, "layout": "column", "padding": [6, 16, 16, 16]}
+            }
+           ],
+           "name": "Diff tile",
+           "style": {
+            "align": "stretch",
+            "layout": "column",
+            "border": {"color": "$color-accent", "width": 1},
+            "clip": true,
+            "continuous": true,
+            "fill": "$color-surface",
+            "radius": "$radius-lg",
+            "width": 768,
+            "height": 510
+           }
+          },
+          {
+           "id": "ns2",
+           "name": "3 · Branch with no changes",
+           "text": "3 · Branch with no changes",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+          },
+          {
+           "id": "ns3",
+           "children": [
+            {
+             "id": "ns4",
+             "name": "Tabs",
+             "style": {"align": "center", "gap": 2, "height": 40, "layout": "row", "padding": [0, 10, 0, 12]},
+             "children": [
+              {
+               "id": "ns5",
+               "component": "PaneTab",
+               "name": "Diff",
+               "props": {"glyph": "git-diff", "label": "Diff", "state": "focused"}
+              },
+              {
+               "id": "ns6",
+               "component": "PaneTab",
+               "name": "File",
+               "props": {"glyph": "file", "label": "MicaTheme.swift"}
+              },
+              {
+               "id": "ns7",
+               "children": [
+                {"id": "ns8", "icon": "plus", "name": "G", "style": {"color": "$color-text-muted", "size": 13}}
+               ],
+               "name": "Add",
+               "style": {
+                "align": "center",
+                "height": 28,
+                "justify": "center",
+                "layout": "row",
+                "width": 28,
+                "fill": "$color-text/8",
+                "radius": "$radius-full"
+               }
+              },
+              {"id": "ns9", "name": "Spacer", "style": {"grow": 1, "height": 1}},
+              {
+               "id": "nsa",
+               "children": [
+                {
+                 "id": "nsb",
+                 "children": [
+                  {
+                   "id": "nsc",
+                   "icon": "square-split-horizontal",
+                   "name": "G",
+                   "style": {"color": "$color-text-muted", "size": 15}
+                  }
+                 ],
+                 "name": "Split right",
+                 "style": {
+                  "align": "center",
+                  "height": 28,
+                  "justify": "center",
+                  "layout": "row",
+                  "radius": "$radius-full",
+                  "width": 28
+                 }
+                },
+                {
+                 "id": "nsd",
+                 "children": [
+                  {
+                   "id": "nse",
+                   "icon": "square-split-vertical",
+                   "name": "G",
+                   "style": {"color": "$color-text-muted", "size": 15}
+                  }
+                 ],
+                 "name": "Split down",
+                 "style": {
+                  "align": "center",
+                  "height": 28,
+                  "justify": "center",
+                  "layout": "row",
+                  "radius": "$radius-full",
+                  "width": 28
+                 }
+                },
+                {
+                 "id": "nsf",
+                 "children": [
+                  {
+                   "id": "nsg",
+                   "icon": "corners-out",
+                   "name": "G",
+                   "style": {"color": "$color-text-muted", "size": 15}
+                  }
+                 ],
+                 "name": "Zoom",
+                 "style": {
+                  "align": "center",
+                  "height": 28,
+                  "justify": "center",
+                  "layout": "row",
+                  "radius": "$radius-full",
+                  "width": 28
+                 }
+                }
+               ],
+               "name": "Controls",
+               "style": {"gap": 2, "layout": "row"}
+              }
+             ]
+            },
+            {
+             "id": "nsh",
+             "children": [
+              {
+               "id": "nsi",
+               "children": [
+                {
+                 "id": "nsj",
+                 "children": [
+                  {
+                   "id": "nsk",
+                   "component": "MacSegment",
+                   "name": "Uncommitted",
+                   "parts": {"Label": {"size": "$text-sm"}},
+                   "props": {"label": "Uncommitted", "selected": "no"}
+                  },
+                  {
+                   "id": "nsl",
+                   "component": "MacSegment",
+                   "name": "Branch",
+                   "parts": {"Label": {"size": "$text-sm"}},
+                   "props": {"label": "Branch", "selected": "yes"}
+                  }
+                 ],
+                 "component": "MacSegments",
+                 "name": "Scope",
+                 "style": {"height": 28}
+                },
+                {
+                 "id": "nsm",
+                 "name": "theme-fix against main",
+                 "text": "theme-fix against main",
+                 "style": {"size": 13, "color": "$color-text-muted", "weight": 400}
+                }
+               ],
+               "name": "Diff bar",
+               "style": {"align": "center", "gap": 10, "layout": "row"}
+              },
+              {
+               "id": "nsn",
+               "name": "No changes",
+               "text": "No changes",
+               "style": {
+                "size": 14,
+                "color": "$color-text-muted",
+                "weight": 400,
+                "align_self": "center",
+                "margin": [30, 0, 0, 0]
+               }
+              }
+             ],
+             "name": "Diff body",
+             "style": {"align": "stretch", "gap": 10, "layout": "column", "padding": [6, 16, 16, 16]}
+            }
+           ],
+           "name": "Diff tile",
+           "style": {
+            "align": "stretch",
+            "layout": "column",
+            "border": {"color": "$color-accent", "width": 1},
+            "clip": true,
+            "continuous": true,
+            "fill": "$color-surface",
+            "radius": "$radius-lg",
+            "width": 768,
+            "height": 510
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12, "width": 768}
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      },
+      {
+       "id": "nso",
+       "name": "File failed to load",
+       "children": [
+        {
+         "id": "nsp",
+         "name": "2 · File failed to load",
+         "text": "2 · File failed to load",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "nsq",
+         "name": "Diff panes",
+         "children": [
+          {
+           "id": "nsr",
+           "children": [
+            {
+             "id": "nss",
+             "name": "Tabs",
+             "style": {"align": "center", "gap": 2, "height": 40, "layout": "row", "padding": [0, 10, 0, 12]},
+             "children": [
+              {
+               "id": "nst",
+               "component": "PaneTab",
+               "name": "Diff",
+               "props": {"glyph": "git-diff", "label": "Diff", "state": "focused"}
+              },
+              {
+               "id": "nsu",
+               "component": "PaneTab",
+               "name": "File",
+               "props": {"glyph": "file", "label": "MicaTheme.swift"}
+              },
+              {
+               "id": "nsv",
+               "children": [
+                {"id": "nsw", "icon": "plus", "name": "G", "style": {"color": "$color-text-muted", "size": 13}}
+               ],
+               "name": "Add",
+               "style": {
+                "align": "center",
+                "height": 28,
+                "justify": "center",
+                "layout": "row",
+                "width": 28,
+                "fill": "$color-text/8",
+                "radius": "$radius-full"
+               }
+              },
+              {"id": "nsx", "name": "Spacer", "style": {"grow": 1, "height": 1}},
+              {
+               "id": "nsy",
+               "children": [
+                {
+                 "id": "nsz",
+                 "children": [
+                  {
+                   "id": "nt0",
+                   "icon": "square-split-horizontal",
+                   "name": "G",
+                   "style": {"color": "$color-text-muted", "size": 15}
+                  }
+                 ],
+                 "name": "Split right",
+                 "style": {
+                  "align": "center",
+                  "height": 28,
+                  "justify": "center",
+                  "layout": "row",
+                  "radius": "$radius-full",
+                  "width": 28
+                 }
+                },
+                {
+                 "id": "nt1",
+                 "children": [
+                  {
+                   "id": "nt2",
+                   "icon": "square-split-vertical",
+                   "name": "G",
+                   "style": {"color": "$color-text-muted", "size": 15}
+                  }
+                 ],
+                 "name": "Split down",
+                 "style": {
+                  "align": "center",
+                  "height": 28,
+                  "justify": "center",
+                  "layout": "row",
+                  "radius": "$radius-full",
+                  "width": 28
+                 }
+                },
+                {
+                 "id": "nt3",
+                 "children": [
+                  {
+                   "id": "nt4",
+                   "icon": "corners-out",
+                   "name": "G",
+                   "style": {"color": "$color-text-muted", "size": 15}
+                  }
+                 ],
+                 "name": "Zoom",
+                 "style": {
+                  "align": "center",
+                  "height": 28,
+                  "justify": "center",
+                  "layout": "row",
+                  "radius": "$radius-full",
+                  "width": 28
+                 }
+                }
+               ],
+               "name": "Controls",
+               "style": {"gap": 2, "layout": "row"}
+              }
+             ]
+            },
+            {
+             "id": "nt5",
+             "children": [
+              {
+               "id": "nt6",
+               "children": [
+                {
+                 "id": "nt7",
+                 "children": [
+                  {
+                   "id": "nt8",
+                   "component": "MacSegment",
+                   "name": "Uncommitted",
+                   "parts": {"Label": {"size": "$text-sm"}},
+                   "props": {"label": "Uncommitted", "selected": "yes"}
+                  },
+                  {
+                   "id": "nt9",
+                   "component": "MacSegment",
+                   "name": "Branch",
+                   "parts": {"Label": {"size": "$text-sm"}},
+                   "props": {"label": "Branch"}
+                  }
+                 ],
+                 "component": "MacSegments",
+                 "name": "Scope",
+                 "style": {"height": 28}
+                },
+                {
+                 "id": "nta",
+                 "name": "Stat",
+                 "style": {"color": "$color-text-muted", "size": "$text-xs", "tabular": true},
+                 "text": "2 files  +14 −3"
+                }
+               ],
+               "name": "Diff bar",
+               "style": {"align": "center", "gap": 10, "layout": "row"}
+              },
+              {
+               "id": "ntb",
+               "name": "File card",
+               "style": {
+                "align": "stretch",
+                "border": {"color": "$color-text/8", "width": 0.5},
+                "clip": true,
+                "continuous": true,
+                "layout": "column",
+                "radius": "$radius-lg"
+               },
+               "children": [
+                {
+                 "id": "ntc",
+                 "children": [
+                  {
+                   "id": "ntd",
+                   "icon": "chevron-down",
+                   "name": "C",
+                   "style": {"color": "$color-text-muted", "size": 11}
+                  },
+                  {
+                   "id": "nte",
+                   "name": "Path",
+                   "style": {
+                    "color": "$color-text",
+                    "font": "$font-mono",
+                    "grow": 1,
+                    "shrink": 1,
+                    "size": "$text-xs",
+                    "truncate": "start"
+                   },
+                   "text": "apps/macos/Sources/Kit/Support/MicaTheme.swift"
+                  },
+                  {
+                   "id": "ntf",
+                   "name": "Delta",
+                   "style": {"color": "$color-success-text", "size": "$text-xs", "tabular": true},
+                   "text": "+1"
+                  }
+                 ],
+                 "name": "File head",
+                 "style": {
+                  "align": "center",
+                  "fill": "$color-text/4",
+                  "gap": 8,
+                  "height": 32,
+                  "layout": "row",
+                  "padding": [0, 12]
+                 }
+                },
+                {"id": "ntg", "component": "DiffLine", "name": "L26", "props": {"code": "", "n": "26"}},
+                {
+                 "id": "nth",
+                 "component": "DiffLine",
+                 "name": "L27",
+                 "props": {"code": "    // MARK: OKLCH", "n": "27"}
+                },
+                {"id": "nti", "component": "DiffLine", "name": "L28", "props": {"code": "", "n": "28"}},
+                {
+                 "id": "ntj",
+                 "component": "DiffLine",
+                 "name": "L29",
+                 "props": {
+                  "code": "    /// Converts OKLCH lightness, chroma and hue to sRGB.",
+                  "kind": "added",
+                  "n": "29",
+                  "selected": "no"
+                 }
+                },
+                {
+                 "id": "ntk",
+                 "component": "DiffLine",
+                 "name": "L30",
+                 "props": {
+                  "code": "    static func oklch(_ l: Double, _ c: Double, _ h: Double) -> Color {",
+                  "n": "30",
+                  "selected": "no"
+                 }
+                },
+                {
+                 "id": "ntl",
+                 "children": [
+                  {
+                   "id": "ntm",
+                   "component": "CommentNote",
+                   "name": "Note",
+                   "props": {
+                    "body": "Say it clamps out-of-gamut values per channel, so callers know why a colour shifts.",
+                    "hover": "yes",
+                    "lines": "Lines 29–30"
+                   }
+                  }
+                 ],
+                 "name": "Note wrap",
+                 "style": {"layout": "column", "padding": [6, 12, 8, 46], "width": "full"}
+                },
+                {
+                 "id": "ntn",
+                 "component": "DiffLine",
+                 "name": "L31",
+                 "props": {"code": "        let a = c * cos(h * .pi / 180), b = c * sin(h * .pi / 180)", "n": "31"}
+                },
+                {
+                 "id": "nto",
+                 "component": "DiffLine",
+                 "name": "L32",
+                 "props": {"code": "        return Color(oklab: l, a, b).clamped()", "n": "32"}
+                },
+                {
+                 "id": "ntp",
+                 "component": "DiffLine",
+                 "name": "L33",
+                 "props": {"code": "    }", "n": "33"},
+                 "style": {"padding": [0, 12, 4, 12]}
+                }
+               ]
+              },
+              {
+               "id": "ntq",
+               "name": "Recovery",
+               "children": [
+                {
+                 "id": "ntr",
+                 "name": "warning-circle",
+                 "icon": "warning-circle",
+                 "style": {"size": 17, "color": "$color-warn-text"}
+                },
+                {
+                 "id": "nts",
+                 "name": "Couldn’t load SessionScreen.swif",
+                 "text": "Couldn’t load SessionScreen.swift.",
+                 "style": {"size": 13, "color": "$color-text", "weight": 400, "wrap": true, "grow": 1, "shrink": 1}
+                },
+                {
+                 "id": "ntt",
+                 "name": "Retry",
+                 "component": "MacButton",
+                 "props": {"label": "Retry", "variant": "default", "size": "small"}
+                }
+               ],
+               "style": {
+                "layout": "row",
+                "align": "center",
+                "width": "full",
+                "padding": 12,
+                "gap": 10,
+                "fill": "$color-warn/9",
+                "radius": 14
+               }
+              }
+             ],
+             "name": "Diff body",
+             "style": {"align": "stretch", "gap": 10, "layout": "column", "padding": [6, 16, 16, 16]}
+            }
+           ],
+           "name": "Diff tile",
+           "style": {
+            "align": "stretch",
+            "layout": "column",
+            "border": {"color": "$color-accent", "width": 1},
+            "clip": true,
+            "continuous": true,
+            "fill": "$color-surface",
+            "radius": "$radius-lg",
+            "width": 768,
+            "height": 510
+           }
+          },
+          {
+           "id": "ntu",
+           "name": "4 · Outside a Git repository",
+           "text": "4 · Outside a Git repository",
+           "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+          },
+          {
+           "id": "ntv",
+           "children": [
+            {
+             "id": "ntw",
+             "name": "Tabs",
+             "style": {"align": "center", "gap": 2, "height": 40, "layout": "row", "padding": [0, 10, 0, 12]},
+             "children": [
+              {
+               "id": "ntx",
+               "component": "PaneTab",
+               "name": "Diff",
+               "props": {"glyph": "git-diff", "label": "Diff", "state": "focused"}
+              },
+              {
+               "id": "nty",
+               "component": "PaneTab",
+               "name": "File",
+               "props": {"glyph": "file", "label": "MicaTheme.swift"}
+              },
+              {
+               "id": "ntz",
+               "children": [
+                {"id": "nu0", "icon": "plus", "name": "G", "style": {"color": "$color-text-muted", "size": 13}}
+               ],
+               "name": "Add",
+               "style": {
+                "align": "center",
+                "height": 28,
+                "justify": "center",
+                "layout": "row",
+                "width": 28,
+                "fill": "$color-text/8",
+                "radius": "$radius-full"
+               }
+              },
+              {"id": "nu1", "name": "Spacer", "style": {"grow": 1, "height": 1}},
+              {
+               "id": "nu2",
+               "children": [
+                {
+                 "id": "nu3",
+                 "children": [
+                  {
+                   "id": "nu4",
+                   "icon": "square-split-horizontal",
+                   "name": "G",
+                   "style": {"color": "$color-text-muted", "size": 15}
+                  }
+                 ],
+                 "name": "Split right",
+                 "style": {
+                  "align": "center",
+                  "height": 28,
+                  "justify": "center",
+                  "layout": "row",
+                  "radius": "$radius-full",
+                  "width": 28
+                 }
+                },
+                {
+                 "id": "nu5",
+                 "children": [
+                  {
+                   "id": "nu6",
+                   "icon": "square-split-vertical",
+                   "name": "G",
+                   "style": {"color": "$color-text-muted", "size": 15}
+                  }
+                 ],
+                 "name": "Split down",
+                 "style": {
+                  "align": "center",
+                  "height": 28,
+                  "justify": "center",
+                  "layout": "row",
+                  "radius": "$radius-full",
+                  "width": 28
+                 }
+                },
+                {
+                 "id": "nu7",
+                 "children": [
+                  {
+                   "id": "nu8",
+                   "icon": "corners-out",
+                   "name": "G",
+                   "style": {"color": "$color-text-muted", "size": 15}
+                  }
+                 ],
+                 "name": "Zoom",
+                 "style": {
+                  "align": "center",
+                  "height": 28,
+                  "justify": "center",
+                  "layout": "row",
+                  "radius": "$radius-full",
+                  "width": 28
+                 }
+                }
+               ],
+               "name": "Controls",
+               "style": {"gap": 2, "layout": "row"}
+              }
+             ]
+            },
+            {
+             "id": "nu9",
+             "children": [
+              {
+               "id": "nua",
+               "name": "This folder isn’t a Git reposito",
+               "text": "This folder isn’t a Git repository.",
+               "style": {
+                "size": 14,
+                "color": "$color-text-muted",
+                "weight": 400,
+                "align_self": "center",
+                "margin": [34, 0, 0, 0]
+               }
+              }
+             ],
+             "name": "Diff body",
+             "style": {"align": "stretch", "gap": 10, "layout": "column", "padding": [6, 16, 16, 16]}
+            }
+           ],
+           "name": "Diff tile",
+           "style": {
+            "align": "stretch",
+            "layout": "column",
+            "border": {"color": "$color-accent", "width": 1},
+            "clip": true,
+            "continuous": true,
+            "fill": "$color-surface",
+            "radius": "$radius-lg",
+            "width": 768,
+            "height": 510
+           }
+          }
+         ],
+         "style": {"layout": "column", "align": "stretch", "gap": 12, "width": 768}
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 40}
+    }
+   ],
+   "at": [3740, 0],
+   "theme": "light"
+  }
+ ]
+}

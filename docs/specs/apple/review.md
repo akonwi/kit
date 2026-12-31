@@ -23,6 +23,10 @@ There are two kinds of comment
 Both kinds are drafts. They wait for the next message and go with it,
 whether or not anything is typed. Nothing reaches the agent until you send.
 
+Follow [Diff](diff.md#opening-a-comment-iphone-1-mac-1) to reopen a
+comment’s original comparison. A failed lookup keeps the comment and
+offers Retry. It does not mean the file or lines are gone.
+
 Files and Diff use the same glass editor as the [composer](composer.md).
 On Mac the `CommentBox` sits under the selected lines. On iPhone the
 bottom composer changes mode so the keyboard doesn't cover the selection.

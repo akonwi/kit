@@ -184,15 +184,10 @@ first.
   This design makes them tabs with their own state, and adds Shell as a tab.
 - **iPhone Diff target.** The shipped app picks Uncommitted or Branch from a
   pill menu, which also names a commit shown from elsewhere. Segments match
-  the Mac. A commit shown from elsewhere still needs a place; see Open
-  questions.
+  the Mac. [Diff](diff.md) names a commit or alternate base below the
+  segments and leaves both unselected.
 - **Mac.** The boards restyle the shipped workspace in Mica-forward, and the
   behaviour above is the shipped app's with one addition: the overflow menu
   names each hidden tab's state ("Running"), where the shipped menu shows
   only titles and icons. Tabs are drawn with the PaneTab component, as pills
   in place of the shipped underline.
-
-## Open questions
-
-- Where the iPhone's Diff names a target other than Uncommitted or Branch,
-  such as a commit a comment was written on.

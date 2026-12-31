@@ -38,6 +38,7 @@ as the target. Copying an image or file is a separate action.
 |---|---|
 | Mac first run: provider sign-in, skipping setup and entering the workspace | [first-run.md](first-run.md) |
 | Workspace: tiles, tabs, panes, losing the server | [workspace.md](workspace.md) |
+| Diff: comparisons, opening comments, empty states and recovery | [diff.md](diff.md) |
 | Review: commenting on lines and text, sending comments, changed lines | [review.md](review.md) |
 | Interactions: questions, approvals and sign-ins that wait on you | [interactions.md](interactions.md) |
 | Composer: writing, attachments, model, commands, shell, queue, dictation | [composer.md](composer.md) |
