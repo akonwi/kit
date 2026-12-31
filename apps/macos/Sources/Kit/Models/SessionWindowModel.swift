@@ -64,14 +64,9 @@ final class SessionTab: Identifiable {
     }
     var title: String { session?.title ?? savedTitle ?? (isLauncher ? "New session" : identity.session) }
     var status: SessionTabStatus { store?.tabStatus ?? .idle }
-    /// A turn finished while the user was elsewhere; cleared when the tab is
-    /// next shown in a focused window.
-    fileprivate(set) var finished = false
-    /// The last status the window recorded, to detect a finished turn.
-    fileprivate var recordedStatus: SessionTabStatus = .idle
     /// Whether the tab's marker calls for attention; idle tabs recede.
-    var needsAttention: Bool { status != .idle || finished || serverIssue != nil }
-    var statusLabel: String? { serverIssue ?? status.label ?? (finished ? "Finished" : nil) }
+    var needsAttention: Bool { status != .idle || serverIssue != nil }
+    var statusLabel: String? { serverIssue ?? status.label }
     /// The session's working directory, which names its project on a top tab.
     var directory: String { session?.cwd ?? session?.workspace ?? "" }
     /// The session whose model created this one, until its server describes it.
@@ -620,25 +615,7 @@ final class SessionWindowModel: Identifiable {
             return
         }
         selectedTabID = tab.id
-        if isFocused { tab.finished = false }
         onChange(self)
-    }
-
-    /// Whether the window is key, so its selected tab is in front of the user.
-    @ObservationIgnored var isFocused = true {
-        didSet { if isFocused { selectedTab.finished = false } }
-    }
-
-    /// Records a tab's status. A turn that ends while the tab is not in front
-    /// of the user marks it finished.
-    func record(_ status: SessionTabStatus, for tab: SessionTab) {
-        let previous = tab.recordedStatus
-        tab.recordedStatus = status
-        if status != .idle {
-            tab.finished = false
-        } else if previous != .idle, !(isFocused && tab.id == selectedTabID) {
-            tab.finished = true
-        }
     }
 
     /// Selects the tab at a numbered position. A closed parent there isn't
@@ -855,7 +832,6 @@ final class SessionWindowModel: Identifiable {
         if let arrangement = tab.savedArrangement { store.ui.workspace.restore(arrangement) }
         tab.savedArrangement = nil
         tab.store = store
-        tab.recordedStatus = store.tabStatus
         // A session that is gone before it was ever shown, as one a tab
         // restored from last time names, closes its tab and leaves the
         // saved windows. A shown session keeps its transcript instead.
@@ -868,7 +844,6 @@ final class SessionWindowModel: Identifiable {
             self.openCreated(created, by: tab)
         }
         store.attach()
-        observeStatus(of: tab, store: store)
         observeLayout(of: tab, store: store)
         return store
     }
@@ -922,18 +897,6 @@ final class SessionWindowModel: Identifiable {
         backgroundAttach = Task { @MainActor [weak self, sleeper] in
             do { try await sleeper(Self.backgroundAttachLimit) } catch { return }
             self?.attachesBackgroundTabs = true
-        }
-    }
-
-    private func observeStatus(of tab: SessionTab, store: SessionStore) {
-        withObservationTracking {
-            _ = store.tabStatus
-        } onChange: { [weak self, weak tab, weak store] in
-            Task { @MainActor in
-                guard let self, let tab, let store, tab.store === store else { return }
-                self.record(store.tabStatus, for: tab)
-                self.observeStatus(of: tab, store: store)
-            }
         }
     }
 
@@ -1033,7 +996,5 @@ final class SessionWindowModel: Identifiable {
         tab.store?.detach()
         tab.store?.stop()
         tab.store = nil
-        tab.finished = false
-        tab.recordedStatus = .idle
     }
 }

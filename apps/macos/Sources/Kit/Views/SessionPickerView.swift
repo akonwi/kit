@@ -345,7 +345,8 @@ struct SessionPickerRowView: View {
                 .help(WorkspaceLocation.homeRelative(path))
                 .contextMenu { SessionCatalogMenu(session: session, rename: rename, delete: delete) }
                 .accessibilityLabel("\(session.title), \(path)")
-                .accessibilityValue(row.status.label ?? "")
+                .accessibilityValue(SessionSidebarMarker.accessibilityValue(openState: nil, status: row.status,
+                                                                            secondary: nil, hidden: row.hidden))
                 .accessibilityAddTraits(highlighted ? .isSelected : [])
                 .modifier(DisclosureAction(row: row, toggle: toggle))
         }
@@ -361,7 +362,7 @@ struct SessionPickerRowView: View {
 
     private var label: some View {
         HStack(spacing: 10) {
-            SessionTabStatusMarker(status: row.status, finished: false).frame(width: 14)
+            SessionTabStatusMarker(status: row.status).frame(width: 14)
             HStack(spacing: 8) {
                 Text(session.title).lineLimit(1).truncationMode(.tail)
                     .foregroundStyle(row.context ? theme.muted : theme.text)
@@ -396,7 +397,7 @@ struct SessionPickerRowView: View {
         if let children = row.children, children > 0 {
             HStack(spacing: 4) {
                 if let hidden = row.hidden {
-                    SessionTabStatusMarker(status: hidden, finished: false).frame(width: 12)
+                    SessionTabStatusMarker(status: hidden).frame(width: 12)
                         .padding(.trailing, 2)
                 }
                 Button(action: toggle) {

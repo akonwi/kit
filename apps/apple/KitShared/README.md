@@ -158,3 +158,16 @@ glass, app font preferences or sheet layout. Mac rows render without the
 native scroll view; the Mac app tests cover scrolling. Field fixtures put a
 SwiftUI label on the actual surface rather than rendering a native editor.
 The iPhone authorization sheet has no paste field in the design.
+
+For the `session-*` attachments use `Kit/apple/flows/sessions`. The marks
+are parts of a row. Compare the lane at the following pixel rectangles
+within Vellum row screenshots (x, y, width, height), without resizing:
+
+- Mac at 2×: `n1l` waiting, `n1o` working, `n1k` idle, `(440, 10, 36, 36)`.
+  The idle row uses this space for its title if needed.
+- iPhone at 3×: `nni` waiting, `noj` working, `nry` stale,
+  `(60, 33, 60, 66)`. For `nok` (finished), compare `session-idle` at
+  `(126, 33, 60, 66)` because this child row is indented 22 pt.
+
+These renders check the shared mark at rest, not spinner motion or the
+position of a row within the app.

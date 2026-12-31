@@ -40,7 +40,7 @@ struct SessionPicker {
             return tree(ordered, collapsed: collapsed).map { row in
                 Row(session: row.session, depth: row.depth, children: row.children, collapsed: row.collapsed,
                     status: activity[row.id] ?? .idle,
-                    hidden: row.collapsed ? SessionTreeRollUp(row.hidden.map { (activity[$0.id] ?? .idle, false) }).marker?.status : nil,
+                    hidden: row.collapsed ? SessionTabStatus.mostUrgent(row.hidden.compactMap { activity[$0.id] }) : nil,
                     context: false)
             }
         }
@@ -150,5 +150,13 @@ struct SessionPicker {
             next = parents[parent]
         }
         return result
+    }
+}
+
+/// A folded family or server has room for one mark. Waiting outranks work.
+extension SessionTabStatus {
+    static func mostUrgent(_ statuses: [Self]) -> Self? {
+        if statuses.contains(.awaitingResponse) { return .awaitingResponse }
+        return statuses.contains(.running) ? .running : nil
     }
 }

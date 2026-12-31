@@ -1,5 +1,6 @@
 import Foundation
 import KitClient
+import KitConversationUI
 import Testing
 @testable import Kit
 
@@ -127,6 +128,27 @@ struct SessionsStoreTests {
         await store.refresh([vps])
         #expect(store.rows.map(\.session.id) == ["asked", "working", "idle"])
         #expect(network.activityRequests == ["vps"])
+    }
+
+    @Test func staleMarksReplaceLiveActivityAndUnseenChangesOnlyEmphasizeIdleTitles() async {
+        let network = FakeSessionsNetwork()
+        network.set(vps, sessions: [SessionTesting.session("idle", at: 100)])
+        let store = SessionTesting.store(network)
+        await store.refresh([vps])
+        #expect(store.rows.map(\.mark) == [.idle])
+        #expect(store.rows.map(\.stands) == [false])
+        network.set(vps, sessions: [SessionTesting.session("idle", at: 200), SessionTesting.session("ask"),
+                                    SessionTesting.session("run")], activity: ["ask": .awaitingResponse, "run": .running])
+        await store.refresh([vps])
+        #expect(store.rows.map(\.session.id) == ["ask", "idle", "run"])
+        #expect(store.rows.map(\.mark) == [.waiting, .idle, .working])
+        #expect(store.rows.map(\.stands) == [true, true, true])
+        #expect(store.rows.map(\.statusDescription) == ["Needs you", "Unseen changes", "Working"])
+        network.set(studio, sessions: [SessionTesting.session("live")], activity: ["live": .running])
+        network.fail(vps, with: URLError(.cannotConnectToHost))
+        await store.refresh([vps, studio])
+        #expect(store.rows.map(\.mark) == [.working, .stale, .stale, .stale])
+        #expect(store.rows.first { $0.session.id == "idle" }?.statusDescription == "Offline, Unseen changes")
     }
 
     /// An unreachable server's statuses are only as last seen, so its
@@ -294,6 +316,7 @@ struct SessionsStoreTests {
         let again = SessionsStore(network: network, seen: SeenSessions(defaults: defaults), drafts: SessionDrafts(defaults: defaults))
         await again.refresh([studio])
         #expect(again.rows.map(\.unseen) == [true])
+        #expect(again.rows.map(\.statusDescription) == ["Finished"])
     }
 
     /// A finished reply probably wants a look, so it comes after sessions

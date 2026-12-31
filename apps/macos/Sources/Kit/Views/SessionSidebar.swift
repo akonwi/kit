@@ -111,7 +111,7 @@ private struct SessionSidebarList: View {
                 ForEach(rows, id: \.id) { row in inventoryRow(row, context: context) }
             }
             ForEach(Array(model.tabs.filter(\.isLauncher).enumerated()), id: \.element.id) { index, tab in
-                launcher(tab, number: numbers.tabs[tab.id])
+                launcher(tab, numbers: numbers)
                     // Grouped, a launcher isn't any server's.
                     .padding(.top, grouped && index == 0 ? Self.sectionGap : 0)
             }
@@ -178,6 +178,7 @@ private struct SessionSidebarList: View {
         return SessionSidebarServerHeader(
             title: server?.isLocal == true ? Self.localTitle : section.server,
             issue: issue, retry: retry, newSession: newSession, folded: folded,
+            showingNumbers: context.numbers != .none,
             marker: folded && !stale ? rollUp(section.rows, context: context) : nil,
             toggle: { [model] in model.toggleServerFolded(section.server) })
     }
@@ -198,19 +199,9 @@ private struct SessionSidebarList: View {
 
     /// The most urgent marker among a folded server's rows and the tabs
     /// their folded families hide.
-    private func rollUp(_ rows: [SessionSidebarInventory.Tree.Row], context: RowContext) -> SessionSidebarMarker? {
+    private func rollUp(_ rows: [SessionSidebarInventory.Tree.Row], context: RowContext) -> SessionTabStatus? {
         let keys = rows.flatMap { [$0.id] + $0.hiddenTabs.map(\.id) }
-        return SessionTreeRollUp(keys.map { key in
-            let tab = model.tab(for: SessionWindowModel.identity(treeKey: key))
-            return (status(of: key, tab: tab, activity: context.activity), tab?.finished == true)
-        }).marker.map { SessionSidebarMarker(status: $0.status, finished: $0.finished) }
-    }
-
-    /// A live row's activity: its tab's once the tab has opened, else its
-    /// server's report.
-    private func status(of key: String, tab: SessionTab?, activity: [String: SessionTabStatus]) -> SessionTabStatus {
-        let reported = activity[key] ?? .idle
-        return tab?.opening == false ? tab?.status ?? reported : reported
+        return SessionTabStatus.mostUrgent(keys.compactMap { context.activity[$0] })
     }
 
     /// Dragging a row moves its family among its siblings. Holding the
@@ -263,8 +254,7 @@ private struct SessionSidebarList: View {
         let tab = model.tab(for: identity)
         if let session = row.tab {
             inventoryRow(row, session: session, activity: context.activity, identity: identity, tab: tab,
-                         number: tab.flatMap { context.numbers.tabs[$0.id] }, stale: context.stale.contains(identity.server),
-                         connected: context.connected.contains(identity.server))
+                         numbers: context.numbers, connected: context.connected.contains(identity.server))
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SessionTreeDrag.space)) } action: {
                     drag.frames[row.id] = $0
                 }
@@ -273,16 +263,11 @@ private struct SessionSidebarList: View {
         }
     }
 
-    private func inventoryRow(_ row: SessionSidebarInventory.Tree.Row, session: SessionExcerpt, activity: [String: SessionTabStatus], identity: SessionIdentity, tab: SessionTab?, number: Int?, stale: Bool, connected: Bool) -> some View {
-        // A collapsed family shows its most urgent hidden child, counting
-        // children whose tabs finished while you were elsewhere.
-        let hidden = SessionTreeRollUp(row.hiddenTabs.map { child in
-            let childTab = model.tab(for: SessionWindowModel.identity(treeKey: child.id))
-            return (stale ? .idle : activity[child.id] ?? .idle, !stale && childTab?.finished == true)
-        }).marker.map { SessionSidebarMarker(status: $0.status, finished: $0.finished) }
+    private func inventoryRow(_ row: SessionSidebarInventory.Tree.Row, session: SessionExcerpt, activity: [String: SessionTabStatus], identity: SessionIdentity, tab: SessionTab?, numbers: TabShortcutNumbers, connected: Bool) -> some View {
+        let hidden = SessionTabStatus.mostUrgent(row.hiddenTabs.compactMap { activity[$0.id] })
         let current = tab?.id == model.selectedTabID
         let elsewhere = tab == nil && model.showsElsewhere(identity)
-        let status = stale ? SessionTabStatus.idle : self.status(of: row.id, tab: tab, activity: activity)
+        let status = activity[row.id] ?? .idle
         let openState: String? = current ? "Current" : tab != nil ? "Open" : elsewhere ? "Other window" : nil
         let open = {
             model.sidebarPeek.close()
@@ -292,8 +277,8 @@ private struct SessionSidebarList: View {
         let menu = tab.map { model.menuItems(for: $0) } ?? model.menuItems(closedParent: row.id)
         return SessionSidebarInventoryRow(title: session.title, depth: row.depth,
             server: row.depth == 0 ? identity.serverLabel : nil,
-            selected: current, openState: openState, number: number,
-            status: status, hidden: hidden, finished: !stale && tab?.finished == true,
+            selected: current, openState: openState, number: tab.flatMap { numbers.tabs[$0.id] }, showingNumbers: numbers != .none,
+            status: status, hidden: hidden,
             collapsed: row.collapsed, toggle: row.hasChildren ? { model.toggleCollapsed(row.id) } : nil,
             enabled: enabled, open: open)
             .help([session.title, identity.serverLabel, session.cwd ?? session.workspace, status.label].compactMap { $0 }.joined(separator: " · "))
@@ -303,36 +288,44 @@ private struct SessionSidebarList: View {
                             delete: { model.requestCatalogAction(.delete, for: identity) })
     }
 
-    private func launcher(_ tab: SessionTab, number: Int?) -> some View {
+    private func launcher(_ tab: SessionTab, numbers: TabShortcutNumbers) -> some View {
         let current = tab.id == model.selectedTabID
         return SessionSidebarInventoryRow(title: tab.title, depth: 0, server: nil,
-            selected: current, openState: current ? "Current" : "Open", number: number,
-            status: .idle, hidden: nil, finished: false, collapsed: false, toggle: nil, enabled: true,
+            selected: current, openState: current ? "Current" : "Open", number: numbers.tabs[tab.id], showingNumbers: numbers != .none,
+            status: .idle, hidden: nil, collapsed: false, toggle: nil, enabled: true,
             open: { model.sidebarPeek.close(); model.select(tab) })
             .sessionTabMenu(model.menuItems(for: tab), rename: {}, close: { model.requestClose(tab, from: .side) }, delete: {})
     }
 
 }
 
-/// What a sidebar row's marker shows and VoiceOver reads: the session's
-/// own activity, else its unseen finish, else the most urgent child a
-/// collapsed family hides.
-struct SessionSidebarMarker: Equatable {
-    var status: SessionTabStatus
-    var finished: Bool
-
-    static func shown(status: SessionTabStatus, finished: Bool, hidden: SessionSidebarMarker?) -> SessionSidebarMarker? {
-        if status != .idle { return SessionSidebarMarker(status: status, finished: false) }
-        if finished { return SessionSidebarMarker(status: .idle, finished: true) }
-        return hidden
+/// One mark for the whole family; VoiceOver distinguishes a hidden child
+/// from the parent even if both are active.
+enum SessionSidebarMarker {
+    static func shown(status: SessionTabStatus, hidden: SessionTabStatus?) -> SessionTabStatus {
+        if hidden == .awaitingResponse { return .awaitingResponse }
+        return status == .idle ? hidden ?? .idle : status
     }
 
-    var label: String? { status == .idle && finished ? "Finished" : status.label }
+    static func accessibilityValue(openState: String?, status: SessionTabStatus,
+                                   secondary: String?, hidden: SessionTabStatus?) -> String {
+        [openState, status.label, secondary, hidden?.label.map { "Child session: \($0)" }].compactMap { $0 }.joined(separator: ", ")
+    }
+}
 
-    static func accessibilityValue(openState: String?, status: SessionTabStatus, finished: Bool,
-                                   secondary: String?, hidden: SessionSidebarMarker?) -> String {
-        let own = SessionSidebarMarker(status: status, finished: finished).label
-        return [openState, own, secondary, hidden?.label.map { "Child session: \($0)" }].compactMap { $0 }.joined(separator: ", ")
+/// While ⌘ is held even unnumbered rows and server headers reserve the
+/// number slot, so the status column stays aligned.
+private struct SessionSidebarTrailing: View {
+    let status: SessionTabStatus
+    let showingNumbers: Bool
+    let number: Int?
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if status != .idle { SessionTabStatusMarker(status: status) }
+            if let number { TabNumberHint(number: number) }
+            else if showingNumbers { Color.clear.frame(width: TabNumberHint.size, height: TabNumberHint.size) }
+        }
     }
 }
 
@@ -345,9 +338,9 @@ private struct SessionSidebarInventoryRow: View {
     let selected: Bool
     let openState: String?
     let number: Int?
+    let showingNumbers: Bool
     let status: SessionTabStatus
-    let hidden: SessionSidebarMarker?
-    let finished: Bool
+    let hidden: SessionTabStatus?
     let collapsed: Bool
     let toggle: (() -> Void)?
     let enabled: Bool
@@ -367,18 +360,15 @@ private struct SessionSidebarInventoryRow: View {
                     Text(title).font(.kit(size: 13)).lineLimit(1).truncationMode(.tail)
                         .foregroundStyle(!enabled ? theme.muted : theme.text)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if let marker = SessionSidebarMarker.shown(status: status, finished: finished, hidden: hidden) {
-                        SessionTabStatusMarker(status: marker.status, finished: marker.finished)
-                            .frame(width: 12).accessibilityHidden(true)
-                    }
-                    if let number { TabNumberHint(number: number) }
+                    SessionSidebarTrailing(status: SessionSidebarMarker.shown(status: status, hidden: hidden),
+                                           showingNumbers: showingNumbers, number: number)
                 }
                 .frame(height: 30).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(!enabled)
             .accessibilityLabel(title)
-            .accessibilityValue(SessionSidebarMarker.accessibilityValue(openState: openState, status: status, finished: finished,
+            .accessibilityValue(SessionSidebarMarker.accessibilityValue(openState: openState, status: status,
                                                                        secondary: server, hidden: hidden))
             .accessibilityAddTraits(selected ? .isSelected : [])
         }
@@ -401,7 +391,8 @@ private struct SessionSidebarServerHeader: View {
     let retry: (() -> Void)?
     let newSession: (() -> Void)?
     let folded: Bool
-    let marker: SessionSidebarMarker?
+    let showingNumbers: Bool
+    let marker: SessionTabStatus?
     let toggle: () -> Void
     @State private var hovering = false
 
@@ -444,13 +435,10 @@ private struct SessionSidebarServerHeader: View {
                     .buttonStyle(.plain).font(.kit(size: 11)).foregroundStyle(theme.accent)
                     .accessibilityLabel("Retry \(title)")
             }
-            if let marker {
-                SessionTabStatusMarker(status: marker.status, finished: marker.finished)
-                    .frame(width: 12).accessibilityHidden(true)
-            }
             if let newSession {
                 ChromeIconButton(icon: .plus, size: 11, frame: 18, help: "New session on \(title)", action: newSession)
             }
+            SessionSidebarTrailing(status: marker ?? .idle, showingNumbers: showingNumbers, number: nil)
         }
         .padding(.trailing, 8)
         .frame(height: Self.height)

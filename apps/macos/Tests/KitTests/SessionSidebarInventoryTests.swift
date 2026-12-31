@@ -122,20 +122,14 @@ import Testing
         #expect(model.collapsed == ["NotListedYet"])
     }
 
-    @Test func finishedSessionsAreShownAndReadOnTheirRowAndTheirFoldedParent() {
-        let finished = SessionSidebarMarker(status: .idle, finished: true)
-        // A finished session shows the check and reads Finished.
-        #expect(SessionSidebarMarker.shown(status: .idle, finished: true, hidden: nil) == finished)
-        #expect(SessionSidebarMarker.accessibilityValue(openState: "Open", status: .idle, finished: true,
-                                                        secondary: nil, hidden: nil) == "Open, Finished")
-        // A folded parent shows and reads the finished child it hides.
-        #expect(SessionSidebarMarker.shown(status: .idle, finished: false, hidden: finished) == finished)
-        #expect(SessionSidebarMarker.accessibilityValue(openState: nil, status: .idle, finished: false,
-                                                        secondary: "devbox", hidden: finished) == "devbox, Child session: Finished")
-        // The session's own activity comes first.
-        #expect(SessionSidebarMarker.shown(status: .running, finished: false, hidden: finished)
-                == SessionSidebarMarker(status: .running, finished: false))
-        #expect(SessionSidebarMarker.shown(status: .idle, finished: false, hidden: nil) == nil)
+    @Test func waitingChildrenTakePriorityOverWorkWithoutMislabelingTheParent() {
+        #expect(SessionSidebarMarker.shown(status: .running, hidden: .awaitingResponse) == .awaitingResponse)
+        #expect(SessionSidebarMarker.shown(status: .awaitingResponse, hidden: .running) == .awaitingResponse)
+        #expect(SessionSidebarMarker.shown(status: .idle, hidden: .running) == .running)
+        #expect(SessionSidebarMarker.shown(status: .idle, hidden: nil) == .idle)
+        #expect(SessionSidebarMarker.accessibilityValue(openState: "Open", status: .running, secondary: "devbox",
+                                                        hidden: .awaitingResponse)
+                == "Open, Working, devbox, Child session: Awaiting response")
     }
 
     @Test func aDragTargetsOnlyTheDraggedRowsSiblingFamilies() {

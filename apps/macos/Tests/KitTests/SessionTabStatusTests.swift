@@ -8,49 +8,11 @@ import Testing
         return SessionWindowModel(id: UUID(), sessions: ids, selected: ids[0])
     }
 
-    @Test func turnEndingInABackgroundTabMarksItFinishedUntilShown() {
-        let model = model()
-        let background = model.tabs[1]
-        model.record(.running, for: background)
-        #expect(background.statusLabel == nil)
-        model.record(.idle, for: background)
-        #expect(background.finished)
-        #expect(background.needsAttention)
-        #expect(background.statusLabel == "Finished")
-        model.select(background)
-        #expect(!background.finished)
-        #expect(!background.needsAttention)
-    }
-
-    @Test func turnEndingInFrontOfTheUserIsNotMarked() {
-        let model = model()
-        let selected = model.selectedTab
-        model.record(.awaitingResponse, for: selected)
-        model.record(.idle, for: selected)
-        #expect(!selected.finished)
-    }
-
-    @Test func turnEndingWhileTheWindowIsInactiveIsMarkedUntilFocused() {
-        let model = model()
-        let selected = model.selectedTab
-        model.isFocused = false
-        model.record(.running, for: selected)
-        model.record(.idle, for: selected)
-        #expect(selected.finished)
-        model.isFocused = true
-        #expect(!selected.finished)
-    }
-
-    @Test func newActivityReplacesTheFinishedMarker() {
-        let model = model()
-        let background = model.tabs[1]
-        model.record(.running, for: background)
-        model.record(.idle, for: background)
-        model.record(.running, for: background)
-        #expect(!background.finished)
-        model.record(.idle, for: background)
-        model.record(.idle, for: background)
-        #expect(background.finished)
+    @Test func foldedGroupsOnlyMarkLiveActivity() {
+        #expect(SessionTabStatus.mostUrgent([]) == nil)
+        #expect(SessionTabStatus.mostUrgent([.idle, .idle]) == nil)
+        #expect(SessionTabStatus.mostUrgent([.idle, .running]) == .running)
+        #expect(SessionTabStatus.mostUrgent([.running, .awaitingResponse, .idle]) == .awaitingResponse)
     }
 
     @Test func idleTabsRecedeUnlessSelected() {

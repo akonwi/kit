@@ -406,16 +406,12 @@ struct SessionRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            // The lane keeps its width when it has no mark, so every title
-            // starts at the same edge.
-            Color.clear
-                .frame(width: 20, height: 22)
-                .overlay { SessionLane(row: row) }
+            MicaSessionMark(row.mark)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(row.session.title)
                         .font(.system(size: 17, weight: row.stands ? .semibold : .regular))
-                        .foregroundStyle(row.stale && row.status != .idle ? Theme.muted : Theme.text)
+                        .foregroundStyle(row.stale ? Theme.muted : Theme.text)
                         .lineLimit(1)
                     Spacer(minLength: 0)
                     if let changed = row.changed {
@@ -454,52 +450,32 @@ struct SessionRow: View {
 
     private var accessibilityLabel: String {
         var parts = [row.session.title]
-        if let status = statusDescription { parts.append(status) }
+        if let status = row.statusDescription { parts.append(status) }
         if let preview = row.preview { parts.append(preview.text(stale: row.stale)) }
         parts.append(row.server)
         return parts.joined(separator: ", ")
     }
-
-    private var statusDescription: String? {
-        if row.stale && row.status != .idle { return "Last seen " + (row.status == .running ? "working" : "waiting") }
-        switch row.status {
-        case .awaitingResponse: return "Needs you"
-        case .running: return "Working"
-        case .idle: return row.unseen ? "Finished" : nil
-        }
-    }
 }
 
-/// The mark before a session's title: a question, work in progress, a
-/// finished change you haven't seen, or a stale state from an unreachable server.
-struct SessionLane: View {
-    let row: SessionsStore.Row
-
-    var body: some View {
-        Group {
-            if row.stale && row.status != .idle {
-                Circle().strokeBorder(Theme.strongBorder, lineWidth: 1.5)
-                    .frame(width: 10, height: 10)
-            } else {
-                switch row.status {
-                case .awaitingResponse:
-                    Text("?")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(Theme.surface)
-                        .frame(width: 18, height: 18)
-                        .background(Theme.warning, in: Circle())
-                case .running:
-                    KitSpinner().foregroundStyle(Theme.accent)
-                case .idle:
-                    if row.unseen {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(Theme.success)
-                    }
-                }
-            }
+extension SessionsStore.Row {
+    var statusDescription: String? {
+        switch status {
+        case .awaitingResponse: return stale ? "Last seen waiting" : "Needs you"
+        case .running: return stale ? "Last seen working" : "Working"
+        case .idle:
+            let change = finishedAt != nil ? "Finished" : unseen ? "Unseen changes" : nil
+            return stale ? ["Offline", change].compactMap { $0 }.joined(separator: ", ") : change
         }
-        .accessibilityHidden(true)
+    }
+
+    /// Unseen changes affect title weight and sorting, not the mark.
+    var mark: MicaSessionMark.Kind {
+        if stale { return .stale }
+        switch status {
+        case .awaitingResponse: return .waiting
+        case .running: return .working
+        case .idle: return .idle
+        }
     }
 }
 

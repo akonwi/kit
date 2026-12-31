@@ -226,7 +226,7 @@ final class SessionsStore {
         var finishedAt: Date? = nil
 
         var id: SessionIdentity { SessionIdentity(server: server, session: session.id) }
-        /// Whether the row shows a lane mark and a semibold title.
+        /// Whether the row keeps a semibold title and qualifies for a preview.
         var stands: Bool { status != .idle || unseen }
     }
 
@@ -382,7 +382,8 @@ final class SessionsStore {
     }
 
     static func group(_ row: Row) -> Group {
-        switch row.stale ? .idle : row.status {
+        if row.stale { return .idle }
+        return switch row.status {
         case .awaitingResponse: .waiting
         case .running: .working
         case .idle: row.unseen ? .unseen : .idle

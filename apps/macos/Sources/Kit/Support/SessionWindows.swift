@@ -181,10 +181,8 @@ final class SessionWindowRegistry: NSObject {
         window.tabbingMode = .disallowed
         NotificationCenter.default.addObserver(self, selector: #selector(windowWillClose(_:)),
                                                name: NSWindow.willCloseNotification, object: window)
-        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
-            NotificationCenter.default.addObserver(self, selector: #selector(windowKeyChanged(_:)), name: name, object: window)
-        }
-        model.isFocused = window.isKeyWindow
+        NotificationCenter.default.addObserver(self, selector: #selector(windowResignedKey(_:)),
+                                               name: NSWindow.didResignKeyNotification, object: window)
         model.tabHints.attach(to: window)
         capture(model)
     }
@@ -197,11 +195,10 @@ final class SessionWindowRegistry: NSObject {
         }
     }
 
-    @objc private func windowKeyChanged(_ notification: Notification) {
+    @objc private func windowResignedKey(_ notification: Notification) {
         guard let window = notification.object as? NSWindow,
               let model = liveModels.first(where: { $0.window === window }) else { return }
-        model.isFocused = window.isKeyWindow
-        if !window.isKeyWindow { model.tabHints.windowResignedKey() }
+        model.tabHints.windowResignedKey()
     }
 
     @objc private func windowWillClose(_ notification: Notification) {

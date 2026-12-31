@@ -15,6 +15,27 @@ struct MicaActionTests {
     #endif
 
     @Test(arguments: [false, true])
+    func sessionMarks(dark: Bool) throws {
+        var theme = fixtureTheme(dark: dark)
+        theme.strongBorder = Color(.sRGB, white: (dark ? 88.0 : 171.0) / 255)
+        let frame = Color(.sRGB, white: (dark ? 15.0 : 246.0) / 255)
+        #if os(macOS)
+        let kinds: [MicaSessionMark.Kind] = [.idle, .waiting, .working]
+        #else
+        let kinds: [MicaSessionMark.Kind] = [.idle, .waiting, .working, .stale]
+        #endif
+        for kind in kinds {
+            let lane = MicaSessionMark(kind).background(frame)
+            let image = try render(lane, name: "session-\(kind.rawValue)", width: nil, theme: theme)
+            #if os(macOS)
+            #expect(image.width == 36 && image.height == 36)
+            #else
+            #expect(image.width == 60 && image.height == 66)
+            #endif
+        }
+    }
+
+    @Test(arguments: [false, true])
     func guidedDots(dark: Bool) throws {
         let image = try render(MicaPageDots(page: 1, count: 3), name: "dots", width: nil, theme: fixtureTheme(dark: dark))
         #if os(macOS)
