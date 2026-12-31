@@ -22,7 +22,8 @@ The rules on both apps:
   comments captured then ([Follow-ups](../../features/follow-ups.md)).
 - **Send** while a turn runs queues the message. It starts its own turn when
   the running one ends, in the order sent. **Send now** steers the running
-  turn with everything queued instead.
+  turn with everything queued instead. **Edit** always brings back the
+  whole queue as one draft. There’s no per-message edit action.
 - While a send is unanswered, the draft is locked and the button is a
   spinner. Once the server has it, the draft clears. If the server refuses
   it, the draft comes back exactly as it was, with the reason above the
@@ -63,8 +64,10 @@ The rules on both apps:
   `#` does the same for the server's other sessions, with what each is
   doing, and inserts a link to the session.
 - Everything going with the message sits in one row above the text:
-  comments, images as thumbnails, and files as chips, each with ×. An image
-  still uploading shows a spinner; one that failed turns red and offers to
+  comments, images as thumbnails, and files as chips, each with ×. A
+  row that overflows scrolls horizontally. Keep the focused chip in view
+  rather than replacing chips with a count. An image still uploading shows
+  a spinner; one that failed turns red and offers to
   try again. Send waits until every upload is done.
 - **↑** in an empty composer lists your earlier messages in this session,
   oldest at the top and newest at the bottom, nearest the composer, with the
@@ -171,8 +174,16 @@ The rules on both apps:
 - The mic sits in the field while it has no words. Once there are words,
   Send is the only button. With nothing to send or stop, Send is dimmed.
 - **+** opens a menu: **Photo Library**, **Take Photo** and **Choose File**,
-  then **Commands** and **Shell Command**. Picking a file attaches it and
-  starts its upload.
+  then **Message History**, **Commands** and **Shell Command**. Picking
+  a file attaches it and starts its upload.
+- **Message History** shows your earlier messages in this session in the
+  same search panel as Commands. Start at the newest message at the
+  bottom. Scroll up to load older messages. Typing filters the list, not
+  the draft. Show “No messages yet” or “No matches” as appropriate.
+- Tap a result to insert its text at the selection, without sending or
+  reattaching files or comments. Keep existing attachments and chips.
+  × restores the draft and selection. With a hardware keyboard, ↑ in an
+  empty field follows the Mac rules, including queue precedence.
 - Attachments wait above the capsule: images as tiles, other files as glass
   chips, each with ×. A row of more than four scrolls sideways. Photos are
   scaled to what models take.
@@ -199,6 +210,9 @@ The rules on both apps:
   attachments and chips. Replace + and Send with the range, Cancel and
   Comment (Save for edits) above the field. The mic inserts dictated text;
   neither dictation nor Return sends a message. Return adds a line break.
+- In Chat, **Select Text → Comment** uses the same controls with the
+  selected words in place of the line range. The quoted chip reopens the
+  edit in Chat. See [Review](review.md#comment-on-selected-words-in-chat-iphone-57).
 - Restore the message on save or cancellation. A saved note joins the chips
   for the next message. See [Review](review.md) for selection and recovery.
 
@@ -266,9 +280,3 @@ The rules on both apps:
   picked command's chip, in the field before the text. The design moves
   them into the card above, leaves the field to the text, and gives the
   field 24-point corners so it stays tidy when it grows.
-
-## Open questions
-
-- Whether a queued message should be editable one at a time, rather than
-  only all together through Edit.
-- Whether the iPhone should offer ↑-style message history, as the Mac does.

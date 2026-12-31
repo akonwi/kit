@@ -1417,7 +1417,7 @@
        "id": "n2b2",
        "name": "Title",
        "style": {"color": "$color-text", "size": 28, "weight": 700},
-       "text": "Commenting on the phone"
+       "text": "Comment on lines in Diff or Files"
       },
       {
        "id": "n2b3",
@@ -2804,7 +2804,7 @@
        "id": "n2fc",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": 1000, "wrap": true},
-       "text": "A saved comment sits under its lines; hovering it shows Edit and Delete. Each also waits in the composer as a chip in one row above the field: a line comment names its file and lines, a comment on selected text quotes its words. Clicking a chip brings its lines into view, opening Diff or the file; × deletes the comment. Chips that don't fit the row sit behind a count, which opens a menu of them. Line comments are kept by the session, so the iPhone and other Macs show the same ones. Send sends them with whatever is typed, or on their own."
+       "text": "Hover over a saved line comment to edit or delete it. Above the field, line chips name their file and lines; text chips quote the selected words. Scroll the row sideways to reach every chip, including attachments. A fading edge shows where more follow. Click a chip to reveal its source or × to remove it. Line comments sync across devices. Text comments wait on this Mac until you send."
       }
      ],
      "name": "Heading",
@@ -3330,44 +3330,35 @@
                "children": [
                 {
                  "id": "n2h8",
-                 "component": "Composer",
                  "name": "Composer",
+                 "component": "Composer",
                  "props": {"placeholder": "Ask Kit…"},
                  "children": [
                   {
-                   "id": "n2ir",
-                   "component": "CommentChip",
+                   "id": "n18",
+                   "name": "Horizontal scroll",
                    "fills": "chips",
-                   "name": "C1",
-                   "props": {"label": "MicaTheme.swift:29–30"}
-                  },
-                  {
-                   "id": "n2is",
-                   "component": "CommentChip",
-                   "fills": "chips",
-                   "name": "C2",
-                   "props": {"label": "SessionScreen.swift:212"}
-                  },
-                  {
-                   "id": "n2it",
+                   "style": {"layout": "row", "clip": true, "width": "full", "fade": {"right": 24}, "gap": 6},
                    "children": [
                     {
-                     "id": "n2iu",
-                     "name": "T",
-                     "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 500},
-                     "text": "2 more"
+                     "id": "n19",
+                     "component": "CommentChip",
+                     "name": "C1",
+                     "props": {"label": "MicaTheme.swift:29–30"}
+                    },
+                    {
+                     "id": "n1a",
+                     "component": "CommentChip",
+                     "name": "C2",
+                     "props": {"label": "SessionScreen.swift:212"}
+                    },
+                    {
+                     "id": "n1b",
+                     "component": "CommentChip",
+                     "name": "Quoted reply",
+                     "props": {"label": "“The reviewer subagent is reading the change now.”", "glyph": "quotes"}
                     }
-                   ],
-                   "fills": "chips",
-                   "name": "More",
-                   "style": {
-                    "align": "center",
-                    "fill": "$color-text/6",
-                    "height": 24,
-                    "layout": "row",
-                    "padding": [0, 10],
-                    "radius": "$radius-full"
-                   }
+                   ]
                   }
                  ]
                 }
@@ -5244,44 +5235,35 @@
                 },
                 {
                  "id": "n2of",
-                 "component": "Composer",
                  "name": "Composer",
+                 "component": "Composer",
                  "props": {"placeholder": "Ask Kit…"},
                  "children": [
                   {
-                   "id": "n2og",
-                   "component": "CommentChip",
+                   "id": "n1c",
+                   "name": "Horizontal scroll",
                    "fills": "chips",
-                   "name": "C1",
-                   "props": {"label": "MicaTheme.swift:29–30", "stale": "yes"}
-                  },
-                  {
-                   "id": "n2oh",
-                   "component": "CommentChip",
-                   "fills": "chips",
-                   "name": "C2",
-                   "props": {"label": "SessionScreen.swift:212"}
-                  },
-                  {
-                   "id": "n2oi",
+                   "style": {"layout": "row", "clip": true, "width": "full", "fade": {"right": 24}, "gap": 6},
                    "children": [
                     {
-                     "id": "n2oj",
-                     "name": "T",
-                     "style": {"color": "$color-text-muted", "size": "$text-xs", "weight": 500},
-                     "text": "2 more"
+                     "id": "n1d",
+                     "component": "CommentChip",
+                     "name": "C1",
+                     "props": {"label": "MicaTheme.swift:29–30", "stale": "yes"}
+                    },
+                    {
+                     "id": "n1e",
+                     "component": "CommentChip",
+                     "name": "C2",
+                     "props": {"label": "SessionScreen.swift:212"}
+                    },
+                    {
+                     "id": "n1f",
+                     "component": "CommentChip",
+                     "name": "Quoted reply",
+                     "props": {"label": "“The reviewer subagent is reading the change now.”", "glyph": "quotes"}
                     }
-                   ],
-                   "fills": "chips",
-                   "name": "More",
-                   "style": {
-                    "align": "center",
-                    "fill": "$color-text/6",
-                    "height": 24,
-                    "layout": "row",
-                    "padding": [0, 10],
-                    "radius": "$radius-full"
-                   }
+                   ]
                   }
                  ],
                  "parts": {"Send": {"fill": "$color-fill-strong"}}
@@ -5712,6 +5694,1024 @@
      "style": {"height": 860, "width": 1360, "fill": "$mac-window"}
     }
    ]
+  },
+  {
+   "id": "n1g",
+   "name": "iPhone · Chat text",
+   "style": {
+    "layout": "column",
+    "width": 1366,
+    "fill": "$color-surface-raised",
+    "gap": 24,
+    "padding": [40, 40, 48, 40]
+   },
+   "children": [
+    {
+     "id": "n1h",
+     "children": [
+      {
+       "id": "n1i",
+       "name": "Eyebrow",
+       "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 11, "tracking": 0.08, "weight": 500},
+       "text": "REVIEW · IPHONE · CHAT"
+      },
+      {
+       "id": "n1j",
+       "name": "Title",
+       "style": {"color": "$color-text", "size": 28, "weight": 700},
+       "text": "Comment on selected words"
+      },
+      {
+       "id": "n1k",
+       "name": "Body",
+       "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
+       "text": "Long-press a reply or your own message and choose Select Text. Select the words, then choose Comment beside Copy. Write or dictate without changing your message. Comment restores your draft with a quoted chip; Cancel restores it without a chip. Tap the chip to find the words and edit your comment. × removes it. Only this phone sees the comment until you send."
+      }
+     ],
+     "name": "Heading",
+     "style": {"gap": 8, "layout": "column", "width": 1160}
+    },
+    {
+     "id": "n1l",
+     "name": "Chat comments",
+     "style": {"gap": 40, "layout": "row"},
+     "children": [
+      {
+       "id": "n1m",
+       "name": "5 · Select Text · choose Comment",
+       "children": [
+        {
+         "id": "n1n",
+         "name": "Cap",
+         "text": "5 · Select Text · choose Comment",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n1o",
+         "name": "Prevent duplicate sends",
+         "component": "Phone",
+         "props": {"title": "Prevent duplicate sends", "subtitle": "~/kit · fix/send*"},
+         "children": [
+          {
+           "id": "n1p",
+           "name": "User turn",
+           "children": [
+            {
+             "id": "n1q",
+             "name": "Show me how you tested it.",
+             "text": "Show me how you tested it.",
+             "style": {
+              "size": 16,
+              "color": "$color-text",
+              "weight": 400,
+              "width": "full",
+              "wrap": true,
+              "line_height": 22
+             }
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "gap": 8,
+            "padding": [11, 14],
+            "fill": "$kit-user-turn",
+            "radius": 18,
+            "continuous": true
+           }
+          },
+          {
+           "id": "n1r",
+           "name": "Regression test",
+           "text": "Regression test",
+           "style": {"size": 20, "color": "$color-text", "weight": 650}
+          },
+          {
+           "id": "n1s",
+           "name": "I held the first request open, t",
+           "text": "I held the first request open, then pressed Return again before letting it finish.",
+           "style": {
+            "size": 16,
+            "color": "$color-text",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 23
+           }
+          },
+          {
+           "id": "n1t",
+           "name": "Swift",
+           "children": [
+            {
+             "id": "n1u",
+             "name": "Language",
+             "children": [
+              {
+               "id": "n1v",
+               "name": "Swift",
+               "text": "Swift",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 500}
+              },
+              {
+               "id": "n1w",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 4}
+            },
+            {
+             "id": "n1x",
+             "name": "Output",
+             "children": [
+              {
+               "id": "n1z",
+               "name": "func testSecondReturn() async {",
+               "text": "func testSecondReturn() async {",
+               "style": {
+                "size": 12,
+                "color": "$color-accent",
+                "weight": 400,
+                "font": "$font-mono",
+                "wrap": true,
+                "width": "full",
+                "line_height": 18
+               }
+              },
+              {
+               "id": "n20",
+               "name": "    await pressReturnTwice()",
+               "text": "    await pressReturnTwice()",
+               "style": {
+                "size": 12,
+                "color": "$color-text",
+                "weight": 400,
+                "font": "$font-mono",
+                "wrap": true,
+                "width": "full",
+                "line_height": 18
+               }
+              },
+              {
+               "id": "n21",
+               "name": "    XCTAssertEqual(requests.coun",
+               "text": "    XCTAssertEqual(requests.count, 1)",
+               "style": {
+                "size": 12,
+                "color": "$color-text",
+                "weight": 400,
+                "font": "$font-mono",
+                "wrap": true,
+                "width": "full",
+                "line_height": 18
+               }
+              },
+              {
+               "id": "n22",
+               "name": "}",
+               "text": "}",
+               "style": {
+                "size": 12,
+                "color": "$color-accent",
+                "weight": 400,
+                "font": "$font-mono",
+                "wrap": true,
+                "width": "full",
+                "line_height": 18
+               }
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "padding": 12}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "padding": [6, 8], "fill": "$color-text/4", "radius": 12}
+          },
+          {
+           "id": "n23",
+           "name": "The test failed before the fix. ",
+           "text": "The test failed before the fix. It now sees one request instead of two.",
+           "style": {
+            "size": 16,
+            "color": "$color-text",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 23
+           }
+          },
+          {
+           "id": "n24",
+           "name": "PhoneComposer",
+           "component": "PhoneComposer",
+           "props": {"action": "send", "lead": "plus", "state": "typing", "text": "Please run the full suite."},
+           "fills": "bottom"
+          },
+          {
+           "id": "n25",
+           "children": [
+            {
+             "id": "n26",
+             "children": [
+              {
+               "id": "n2d",
+               "children": [
+                {"id": "n2s", "icon": "chat-circle", "name": "I", "style": {"color": "$color-accent", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Chat",
+             "props": {"current": "yes", "label": "Chat"}
+            },
+            {
+             "id": "n2t",
+             "children": [
+              {
+               "id": "n2u",
+               "children": [
+                {"id": "n2v", "icon": "git-diff", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Diff",
+             "props": {"label": "Diff"}
+            },
+            {
+             "id": "n2w",
+             "children": [
+              {
+               "id": "n2x",
+               "children": [
+                {"id": "n2y", "icon": "files", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Files",
+             "props": {"label": "Files"}
+            },
+            {
+             "id": "n2z",
+             "children": [
+              {
+               "id": "n30",
+               "children": [
+                {"id": "n31", "icon": "note", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Notes",
+             "props": {"label": "Notes"}
+            },
+            {
+             "id": "n32",
+             "children": [
+              {
+               "id": "n33",
+               "children": [
+                {"id": "n34", "icon": "terminal-window", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Shell",
+             "props": {"label": "Shell"}
+            }
+           ],
+           "component": "IOSTabBar",
+           "fills": "bottom",
+           "name": "Tab bar",
+           "style": {"width": "full"}
+          },
+          {
+           "id": "n35",
+           "name": "Dim",
+           "children": [],
+           "style": {"layout": "row", "align": "center", "fill": "#00000047", "height": 245, "width": "full"},
+           "fills": "overlay"
+          },
+          {
+           "id": "n36",
+           "name": "Select Text",
+           "component": "IOSSheet",
+           "props": {"title": "Select Text"},
+           "children": [
+            {
+             "id": "n37",
+             "name": "Done",
+             "component": "IOSPill",
+             "props": {"label": "Done", "variant": "primary"},
+             "fills": "trailing"
+            },
+            {
+             "id": "n38",
+             "name": "Selectable text",
+             "children": [
+              {
+               "id": "n39",
+               "name": "Regression test",
+               "text": "Regression test",
+               "style": {"size": 20, "color": "$color-text", "weight": 650}
+              },
+              {
+               "id": "n3a",
+               "name": "I held the first request open, t",
+               "text": "I held the first request open, then pressed Return again before letting it finish.",
+               "style": {
+                "size": 16,
+                "color": "$color-text",
+                "weight": 400,
+                "width": "full",
+                "wrap": true,
+                "line_height": 23
+               }
+              },
+              {
+               "id": "n3b",
+               "name": "Output",
+               "children": [
+                {
+                 "id": "n3c",
+                 "name": "func testSecondReturn() async {",
+                 "text": "func testSecondReturn() async {",
+                 "style": {
+                  "size": 12,
+                  "color": "$color-accent",
+                  "weight": 400,
+                  "font": "$font-mono",
+                  "wrap": true,
+                  "width": "full",
+                  "line_height": 18
+                 }
+                },
+                {
+                 "id": "n3d",
+                 "name": "    await pressReturnTwice()",
+                 "text": "    await pressReturnTwice()",
+                 "style": {
+                  "size": 12,
+                  "color": "$color-text",
+                  "weight": 400,
+                  "font": "$font-mono",
+                  "wrap": true,
+                  "width": "full",
+                  "line_height": 18
+                 }
+                },
+                {
+                 "id": "n3e",
+                 "name": "    XCTAssertEqual(requests.coun",
+                 "text": "    XCTAssertEqual(requests.count, 1)",
+                 "style": {
+                  "size": 12,
+                  "color": "$color-text",
+                  "weight": 400,
+                  "font": "$font-mono",
+                  "wrap": true,
+                  "width": "full",
+                  "line_height": 18
+                 }
+                },
+                {
+                 "id": "n3f",
+                 "name": "}",
+                 "text": "}",
+                 "style": {
+                  "size": 12,
+                  "color": "$color-accent",
+                  "weight": 400,
+                  "font": "$font-mono",
+                  "wrap": true,
+                  "width": "full",
+                  "line_height": 18
+                 }
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "padding": 12}
+              },
+              {
+               "id": "n3g",
+               "name": "Selection",
+               "style": {"layout": "column", "align": "start", "gap": 10},
+               "children": [
+                {
+                 "id": "n3h",
+                 "name": "Selection menu",
+                 "style": {
+                  "layout": "row",
+                  "align": "center",
+                  "radius": 25,
+                  "fill": "$ios-cell",
+                  "padding": [10, 18],
+                  "gap": 14
+                 },
+                 "children": [
+                  {"id": "n3i", "name": "Copy", "text": "Copy", "style": {"size": 15, "color": "$color-text"}},
+                  {"id": "n3j", "name": "Rule", "style": {"width": 1, "height": 18, "fill": "$color-text/15"}},
+                  {
+                   "id": "n3k",
+                   "name": "Comment",
+                   "text": "Comment",
+                   "style": {"size": 15, "color": "$color-text", "weight": 500}
+                  }
+                 ]
+                },
+                {
+                 "id": "n47",
+                 "name": "Quoted words",
+                 "style": {"layout": "column", "align": "start", "fill": "$color-accent/16", "padding": [1, 2]},
+                 "children": [
+                  {
+                   "id": "n48",
+                   "name": "Quote",
+                   "text": "The test failed before the fix.",
+                   "style": {"size": 16, "color": "$color-text", "line_height": 23}
+                  },
+                  {
+                   "id": "n49",
+                   "name": "left grip",
+                   "style": {"pin": {"left": 0, "top": 0}, "width": 2, "height": 25, "fill": "$color-accent"}
+                  },
+                  {
+                   "id": "n4a",
+                   "name": "left handle",
+                   "style": {
+                    "pin": {"left": -4, "top": -7},
+                    "width": 10,
+                    "height": 10,
+                    "radius": 5,
+                    "fill": "$color-accent"
+                   }
+                  },
+                  {
+                   "id": "n4b",
+                   "name": "right grip",
+                   "style": {"pin": {"right": 0, "bottom": 0}, "width": 2, "height": 25, "fill": "$color-accent"}
+                  },
+                  {
+                   "id": "n4c",
+                   "name": "right handle",
+                   "style": {
+                    "pin": {"right": -4, "bottom": -7},
+                    "width": 10,
+                    "height": 10,
+                    "radius": 5,
+                    "fill": "$color-accent"
+                   }
+                  }
+                 ]
+                },
+                {
+                 "id": "n4d",
+                 "name": "Rest of reply",
+                 "text": "It now sees one request instead of two.",
+                 "style": {"size": 16, "color": "$color-text", "line_height": 23, "wrap": true, "width": "full"}
+                }
+               ]
+              },
+              {
+               "id": "n4e",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "gap": 18, "padding": [16, 22], "height": 530}
+            }
+           ],
+           "style": {"glass": {"under": "$ios-grouped/92"}},
+           "fills": "overlay"
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      },
+      {
+       "id": "n4f",
+       "name": "6 · Comment on the quote",
+       "children": [
+        {
+         "id": "n4g",
+         "name": "Cap",
+         "text": "6 · Comment on the quote",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n4h",
+         "name": "Prevent duplicate sends",
+         "component": "Phone",
+         "props": {"title": "Prevent duplicate sends", "subtitle": "~/kit · fix/send*"},
+         "children": [
+          {
+           "id": "n4i",
+           "name": "User turn",
+           "children": [
+            {
+             "id": "n4j",
+             "name": "Show me how you tested it.",
+             "text": "Show me how you tested it.",
+             "style": {
+              "size": 16,
+              "color": "$color-text",
+              "weight": 400,
+              "width": "full",
+              "wrap": true,
+              "line_height": 22
+             }
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "gap": 8,
+            "padding": [11, 14],
+            "fill": "$kit-user-turn",
+            "radius": 18,
+            "continuous": true,
+            "hidden": true
+           }
+          },
+          {
+           "id": "n4k",
+           "name": "Regression test",
+           "text": "Regression test",
+           "style": {"size": 20, "color": "$color-text", "weight": 650}
+          },
+          {
+           "id": "n4l",
+           "name": "I held the first request open, t",
+           "text": "I held the first request open, then pressed Return again before letting it finish.",
+           "style": {
+            "size": 16,
+            "color": "$color-text",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 23
+           }
+          },
+          {
+           "id": "n4m",
+           "name": "Swift",
+           "children": [
+            {
+             "id": "n4n",
+             "name": "Language",
+             "children": [
+              {
+               "id": "n4o",
+               "name": "Swift",
+               "text": "Swift",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 500}
+              },
+              {
+               "id": "n4p",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 4}
+            },
+            {
+             "id": "n4q",
+             "name": "Output",
+             "children": [
+              {
+               "id": "n4r",
+               "name": "func testSecondReturn() async {",
+               "text": "func testSecondReturn() async {",
+               "style": {
+                "size": 12,
+                "color": "$color-accent",
+                "weight": 400,
+                "font": "$font-mono",
+                "wrap": true,
+                "width": "full",
+                "line_height": 18
+               }
+              },
+              {
+               "id": "n4s",
+               "name": "    await pressReturnTwice()",
+               "text": "    await pressReturnTwice()",
+               "style": {
+                "size": 12,
+                "color": "$color-text",
+                "weight": 400,
+                "font": "$font-mono",
+                "wrap": true,
+                "width": "full",
+                "line_height": 18
+               }
+              },
+              {
+               "id": "n4t",
+               "name": "    XCTAssertEqual(requests.coun",
+               "text": "    XCTAssertEqual(requests.count, 1)",
+               "style": {
+                "size": 12,
+                "color": "$color-text",
+                "weight": 400,
+                "font": "$font-mono",
+                "wrap": true,
+                "width": "full",
+                "line_height": 18
+               }
+              },
+              {
+               "id": "n4u",
+               "name": "}",
+               "text": "}",
+               "style": {
+                "size": 12,
+                "color": "$color-accent",
+                "weight": 400,
+                "font": "$font-mono",
+                "wrap": true,
+                "width": "full",
+                "line_height": 18
+               }
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "padding": 12}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "padding": [6, 8], "fill": "$color-text/4", "radius": 12}
+          },
+          {
+           "id": "n4v",
+           "name": "Commented reply",
+           "style": {"layout": "column", "align": "start", "gap": 2, "width": "full"},
+           "children": [
+            {
+             "id": "n4w",
+             "name": "Quoted words",
+             "style": {"layout": "column", "align": "start", "fill": "$color-accent/16", "padding": [1, 2]},
+             "children": [
+              {
+               "id": "n4x",
+               "name": "Quote",
+               "text": "The test failed before the fix.",
+               "style": {"size": 16, "color": "$color-text", "line_height": 23}
+              },
+              {"id": "n4y", "name": "Underline", "style": {"height": 1, "width": "full", "fill": "$color-accent"}}
+             ]
+            },
+            {
+             "id": "n4z",
+             "name": "Rest of reply",
+             "text": "It now sees one request instead of two.",
+             "style": {"size": 16, "color": "$color-text", "line_height": 23, "wrap": true, "width": "full"}
+            }
+           ]
+          },
+          {
+           "id": "n50",
+           "fills": "overlay",
+           "name": "Typing",
+           "style": {"height": "full", "justify": "end", "layout": "column", "width": "full"},
+           "children": [
+            {
+             "id": "n51",
+             "name": "Quoted comment",
+             "component": "LineCommentComposer",
+             "props": {"lines": "“The test failed before the fix.”", "text": "Can you show the failing output?"}
+            },
+            {"id": "n52", "component": "IOSKeyboard", "name": "Keyboard"}
+           ]
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      },
+      {
+       "id": "n53",
+       "name": "7 · Back to your draft",
+       "children": [
+        {
+         "id": "n54",
+         "name": "Cap",
+         "text": "7 · Back to your draft",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n55",
+         "name": "Prevent duplicate sends",
+         "component": "Phone",
+         "props": {"title": "Prevent duplicate sends", "subtitle": "~/kit · fix/send*"},
+         "children": [
+          {
+           "id": "n56",
+           "name": "User turn",
+           "children": [
+            {
+             "id": "n57",
+             "name": "Show me how you tested it.",
+             "text": "Show me how you tested it.",
+             "style": {
+              "size": 16,
+              "color": "$color-text",
+              "weight": 400,
+              "width": "full",
+              "wrap": true,
+              "line_height": 22
+             }
+            }
+           ],
+           "style": {
+            "layout": "column",
+            "align": "stretch",
+            "gap": 8,
+            "padding": [11, 14],
+            "fill": "$kit-user-turn",
+            "radius": 18,
+            "continuous": true
+           }
+          },
+          {
+           "id": "n58",
+           "name": "Regression test",
+           "text": "Regression test",
+           "style": {"size": 20, "color": "$color-text", "weight": 650}
+          },
+          {
+           "id": "n59",
+           "name": "I held the first request open, t",
+           "text": "I held the first request open, then pressed Return again before letting it finish.",
+           "style": {
+            "size": 16,
+            "color": "$color-text",
+            "weight": 400,
+            "width": "full",
+            "wrap": true,
+            "line_height": 23
+           }
+          },
+          {
+           "id": "n5a",
+           "name": "Swift",
+           "children": [
+            {
+             "id": "n5b",
+             "name": "Language",
+             "children": [
+              {
+               "id": "n5c",
+               "name": "Swift",
+               "text": "Swift",
+               "style": {"size": 13, "color": "$color-text-muted", "weight": 500}
+              },
+              {
+               "id": "n5d",
+               "name": "Space",
+               "children": [],
+               "style": {"layout": "row", "align": "center", "grow": 1, "height": 1}
+              }
+             ],
+             "style": {"layout": "row", "align": "center", "gap": 4}
+            },
+            {
+             "id": "n5e",
+             "name": "Output",
+             "children": [
+              {
+               "id": "n5f",
+               "name": "func testSecondReturn() async {",
+               "text": "func testSecondReturn() async {",
+               "style": {
+                "size": 12,
+                "color": "$color-accent",
+                "weight": 400,
+                "font": "$font-mono",
+                "wrap": true,
+                "width": "full",
+                "line_height": 18
+               }
+              },
+              {
+               "id": "n5g",
+               "name": "    await pressReturnTwice()",
+               "text": "    await pressReturnTwice()",
+               "style": {
+                "size": 12,
+                "color": "$color-text",
+                "weight": 400,
+                "font": "$font-mono",
+                "wrap": true,
+                "width": "full",
+                "line_height": 18
+               }
+              },
+              {
+               "id": "n5h",
+               "name": "    XCTAssertEqual(requests.coun",
+               "text": "    XCTAssertEqual(requests.count, 1)",
+               "style": {
+                "size": 12,
+                "color": "$color-text",
+                "weight": 400,
+                "font": "$font-mono",
+                "wrap": true,
+                "width": "full",
+                "line_height": 18
+               }
+              },
+              {
+               "id": "n5i",
+               "name": "}",
+               "text": "}",
+               "style": {
+                "size": 12,
+                "color": "$color-accent",
+                "weight": 400,
+                "font": "$font-mono",
+                "wrap": true,
+                "width": "full",
+                "line_height": 18
+               }
+              }
+             ],
+             "style": {"layout": "column", "align": "stretch", "padding": 12}
+            }
+           ],
+           "style": {"layout": "column", "align": "stretch", "padding": [6, 8], "fill": "$color-text/4", "radius": 12}
+          },
+          {
+           "id": "n5j",
+           "name": "Commented reply",
+           "style": {"layout": "column", "align": "start", "gap": 2, "width": "full"},
+           "children": [
+            {
+             "id": "n5k",
+             "name": "Quoted words",
+             "style": {"layout": "column", "align": "start", "fill": "$color-accent/16", "padding": [1, 2]},
+             "children": [
+              {
+               "id": "n5l",
+               "name": "Quote",
+               "text": "The test failed before the fix.",
+               "style": {"size": 16, "color": "$color-text", "line_height": 23}
+              },
+              {"id": "n5m", "name": "Underline", "style": {"height": 1, "width": "full", "fill": "$color-accent"}}
+             ]
+            },
+            {
+             "id": "n5n",
+             "name": "Rest of reply",
+             "text": "It now sees one request instead of two.",
+             "style": {"size": 16, "color": "$color-text", "line_height": 23, "wrap": true, "width": "full"}
+            }
+           ]
+          },
+          {
+           "id": "n5o",
+           "children": [
+            {
+             "id": "n5p",
+             "component": "CommentChip",
+             "name": "Edit quoted comment",
+             "props": {"glyph": "quotes", "label": "“The test failed before the fix.”"},
+             "style": {"height": 32},
+             "parts": {"Label": {"max_width": 292}}
+            }
+           ],
+           "fills": "bottom",
+           "name": "Chips",
+           "style": {"clip": true, "gap": 8, "layout": "row", "width": "full"}
+          },
+          {
+           "id": "n5q",
+           "name": "PhoneComposer",
+           "component": "PhoneComposer",
+           "props": {"action": "send", "lead": "plus", "state": "typing", "text": "Please run the full suite."},
+           "fills": "bottom"
+          },
+          {
+           "id": "n5r",
+           "children": [
+            {
+             "id": "n5s",
+             "children": [
+              {
+               "id": "n5t",
+               "children": [
+                {"id": "n5u", "icon": "chat-circle", "name": "I", "style": {"color": "$color-accent", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Chat",
+             "props": {"current": "yes", "label": "Chat"}
+            },
+            {
+             "id": "n5v",
+             "children": [
+              {
+               "id": "n5w",
+               "children": [
+                {"id": "n5x", "icon": "git-diff", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Diff",
+             "props": {"label": "Diff"}
+            },
+            {
+             "id": "n5y",
+             "children": [
+              {
+               "id": "n5z",
+               "children": [
+                {"id": "n60", "icon": "files", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Files",
+             "props": {"label": "Files"}
+            },
+            {
+             "id": "n61",
+             "children": [
+              {
+               "id": "n62",
+               "children": [
+                {"id": "n63", "icon": "note", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Notes",
+             "props": {"label": "Notes"}
+            },
+            {
+             "id": "n64",
+             "children": [
+              {
+               "id": "n65",
+               "children": [
+                {"id": "n66", "icon": "terminal-window", "name": "I", "style": {"color": "$color-text", "size": 24}}
+               ],
+               "fills": "icon",
+               "name": "Ic",
+               "style": {"align": "center", "height": 24, "justify": "center", "layout": "row", "width": 24}
+              }
+             ],
+             "component": "IOSTab",
+             "name": "Shell",
+             "props": {"label": "Shell"}
+            }
+           ],
+           "component": "IOSTabBar",
+           "fills": "bottom",
+           "name": "Tab bar",
+           "style": {"width": "full"}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      }
+     ]
+    }
+   ],
+   "at": [1928, 1400],
+   "theme": "ios"
   }
  ]
 }

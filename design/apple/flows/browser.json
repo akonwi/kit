@@ -1641,7 +1641,7 @@
           {
            "id": "n78",
            "name": "On Mac the sign-in page closes o",
-           "text": "On Mac the sign-in page closes once Kit receives the redirect. On iPhone return to the waiting request and paste the final address.",
+           "text": "On Mac and iPhone, Kit returns the matching redirect to the waiting request. Closing the page doesn’t approve access.",
            "style": {
             "size": 14,
             "color": "$color-text-muted",

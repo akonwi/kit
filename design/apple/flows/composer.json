@@ -1961,7 +1961,7 @@
    "name": "iPhone 1 · Writing",
    "style": {
     "layout": "column",
-    "width": 2290,
+    "width": 2740,
     "fill": "$color-surface-raised",
     "gap": 24,
     "padding": [40, 40, 48, 40]
@@ -1986,7 +1986,7 @@
        "id": "n49l",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "On iPhone the composer rides above the tab bar, and the keyboard covers the bar while you type. + holds everything that isn't text: photos, the camera, files, the commands, and shell commands. The mic sits in the field while it's empty; once there are words, the field makes room and Send is the only button. Attachments wait above the capsule as tiles and chips. Commands open as a search over the composer, and a picked command waits as a chip in the card above the field, with what to type after it."
+       "text": "The composer sits above the tab bar. + opens attachments, Message History, commands and shell commands. As you type, the keyboard covers the tabs and the mic gives way to Send. History uses the same search panel as commands. Choose a message to reuse its text in the draft. Closing search leaves the draft alone."
       }
      ],
      "name": "Heading",
@@ -2004,7 +2004,7 @@
          "id": "n49o",
          "name": "Cap",
          "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 11, "tracking": 0.02},
-         "text": "1 · + · what isn't text"
+         "text": "1 · + · Attachments, history and commands"
         },
         {
          "id": "n49p",
@@ -2061,6 +2061,9 @@
            "children": [
             {
              "id": "n49z",
+             "component": "IOSMenu",
+             "name": "Menu",
+             "style": {"width": 250},
              "children": [
               {
                "id": "n4a0",
@@ -2082,6 +2085,12 @@
               },
               {"id": "n4a3", "component": "IOSMenuRule", "name": "Rule"},
               {
+               "id": "n2y",
+               "name": "Message History",
+               "component": "IOSMenuItem",
+               "props": {"label": "Message History", "glyph": "clock"}
+              },
+              {
                "id": "n4a4",
                "component": "IOSMenuItem",
                "name": "Commands",
@@ -2093,10 +2102,7 @@
                "name": "Shell",
                "props": {"glyph": "terminal-window", "label": "Shell Command"}
               }
-             ],
-             "component": "IOSMenu",
-             "name": "Menu",
-             "style": {"width": 250}
+             ]
             }
            ],
            "fills": "overlay",
@@ -2680,6 +2686,228 @@
        ],
        "name": "P5",
        "style": {"gap": 12, "layout": "column"}
+      },
+      {
+       "id": "n2z",
+       "name": "Message History · filter and reuse",
+       "children": [
+        {
+         "id": "n30",
+         "name": "6 · Message History · filter and",
+         "text": "6 · Message History · filter and reuse",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "n31",
+         "children": [
+          {
+           "id": "n32",
+           "children": [
+            {
+             "id": "n33",
+             "component": "Participant",
+             "name": "Agent",
+             "props": {"glyph": "chat-circle", "label": "Agent", "state": "selected"}
+            },
+            {
+             "id": "n34",
+             "component": "Participant",
+             "name": "reviewer",
+             "props": {"label": "reviewer", "status": "done"}
+            }
+           ],
+           "fills": "sub",
+           "name": "Participants",
+           "style": {"gap": 2, "layout": "row"}
+          },
+          {
+           "id": "n35",
+           "name": "Prose",
+           "style": {"color": "$color-text", "line_height": 23, "size": 16, "width": "full", "wrap": true},
+           "text": "Added the comment above oklch(_:_:_:). The session tests pass."
+          },
+          {
+           "id": "n36",
+           "children": [
+            {
+             "id": "n37",
+             "children": [
+              {
+               "id": "n38",
+               "children": [
+                {
+                 "id": "n39",
+                 "name": "Message History",
+                 "text": "Message History",
+                 "style": {"size": 13, "color": "$color-text-muted", "weight": 600, "margin": [6, 14, 4, 14]}
+                },
+                {
+                 "id": "n3a",
+                 "name": "Previous message",
+                 "children": [
+                  {
+                   "id": "n3b",
+                   "name": "Yesterday",
+                   "text": "Yesterday",
+                   "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+                  },
+                  {
+                   "id": "n3c",
+                   "name": "Can we use the same swatches on ",
+                   "text": "Can we use the same swatches on both platforms?",
+                   "style": {
+                    "size": 16,
+                    "color": "$color-text",
+                    "weight": 400,
+                    "width": "full",
+                    "wrap": true,
+                    "line_height": 21
+                   }
+                  }
+                 ],
+                 "style": {
+                  "layout": "column",
+                  "align": "stretch",
+                  "width": "full",
+                  "padding": [9, 14],
+                  "gap": 3,
+                  "radius": 18
+                 }
+                },
+                {
+                 "id": "n3d",
+                 "name": "Previous message",
+                 "children": [
+                  {
+                   "id": "n3e",
+                   "name": "10:19",
+                   "text": "10:19",
+                   "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+                  },
+                  {
+                   "id": "n3f",
+                   "name": "Compare the swatch against the M",
+                   "text": "Compare the swatch against the Mac screenshot.",
+                   "style": {
+                    "size": 16,
+                    "color": "$color-text",
+                    "weight": 400,
+                    "width": "full",
+                    "wrap": true,
+                    "line_height": 21
+                   }
+                  }
+                 ],
+                 "style": {
+                  "layout": "column",
+                  "align": "stretch",
+                  "width": "full",
+                  "padding": [9, 14],
+                  "gap": 3,
+                  "radius": 18
+                 }
+                },
+                {
+                 "id": "n3g",
+                 "name": "Previous message",
+                 "children": [
+                  {
+                   "id": "n3h",
+                   "name": "10:26",
+                   "text": "10:26",
+                   "style": {"size": 12, "color": "$color-text-muted", "weight": 400}
+                  },
+                  {
+                   "id": "n3i",
+                   "name": "Why does the swatch render darke",
+                   "text": "Why does the swatch render darker on the phone?",
+                   "style": {
+                    "size": 16,
+                    "color": "$color-text",
+                    "weight": 400,
+                    "width": "full",
+                    "wrap": true,
+                    "line_height": 21
+                   }
+                  }
+                 ],
+                 "style": {
+                  "layout": "column",
+                  "align": "stretch",
+                  "width": "full",
+                  "padding": [9, 14],
+                  "gap": 3,
+                  "radius": 18,
+                  "fill": "$color-text/7"
+                 }
+                }
+               ],
+               "name": "Panel",
+               "style": {
+                "align": "stretch",
+                "continuous": true,
+                "glass": {},
+                "layout": "column",
+                "padding": 6,
+                "radius": 26
+               }
+              },
+              {
+               "id": "n3j",
+               "children": [
+                {
+                 "id": "n3k",
+                 "children": [
+                  {
+                   "id": "n47",
+                   "children": [
+                    {
+                     "id": "n48",
+                     "name": "magnifying-glass",
+                     "icon": "magnifying-glass",
+                     "style": {"size": 18, "color": "$color-text-muted"}
+                    }
+                   ],
+                   "fills": "chip",
+                   "name": "Lead",
+                   "style": {"align": "center", "layout": "row"}
+                  }
+                 ],
+                 "component": "PhoneComposer",
+                 "name": "Composer",
+                 "parts": {"Mic": {"hidden": true}, "Send": {"hidden": true}},
+                 "props": {"lead": "none", "state": "typing", "text": "swatch"},
+                 "style": {"grow": 1, "shrink": 1, "width": null}
+                },
+                {
+                 "id": "n49",
+                 "component": "IOSCircle",
+                 "name": "Close",
+                 "parts": {"Glyph": {"size": 18}},
+                 "props": {"glyph": "xmark", "kind": "glass"},
+                 "style": {"height": 48, "width": 48}
+                }
+               ],
+               "name": "Row",
+               "style": {"align": "center", "gap": 8, "layout": "row"}
+              }
+             ],
+             "name": "Above keys",
+             "style": {"align": "stretch", "gap": 10, "layout": "column", "padding": [0, 16, 8, 16]}
+            },
+            {"id": "n4a", "component": "IOSKeyboard", "name": "Keyboard"}
+           ],
+           "fills": "overlay",
+           "name": "Typing",
+           "style": {"align": "stretch", "layout": "column"}
+          }
+         ],
+         "component": "Phone",
+         "name": "Phone",
+         "parts": {"Home": {"hidden": true}}
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
       }
      ]
     }

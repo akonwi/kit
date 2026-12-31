@@ -203,12 +203,17 @@ spacing and rendering of prose, code, tables, figures and Mermaid diagrams.
   controls, attachments and comment cards.
 - **Select Text** opens a sheet with the message as one selectable passage.
   Keep headings and link labels readable and code on its original lines,
-  without fences. Use the system selection handles and menu. **Done**
-  returns to the same place in Chat. This sheet doesn't make text comments.
+  without fences. **Done** returns to the same place in Chat without
+  starting a comment.
+- Use the system selection handles. With words selected in a reply or your
+  own message, offer **Comment** beside **Copy**. Copy takes only those
+  words. Comment closes the sheet and opens a [text comment](review.md#comment-on-selected-words-in-chat-iphone-57)
+  in the bottom composer. Keep the selected words visible above the
+  keyboard. Restore the message draft and attachments on save or cancel.
 
 ### Code blocks
 
-Use the shared [code card](markdown.md#code-and-diffs) with **Wrap** and
+Use the shared [code card](markdown.md#code-and-diffs-03) with **Wrap** and
 **Copy** on both platforms. Long-press **Copy Code** is an extra shortcut.
 
 ### Links and media

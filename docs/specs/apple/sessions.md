@@ -151,12 +151,19 @@ A session has one status at a time, and both apps mark it the same way:
 - Within that selection, **Needs you** lists sessions waiting for a response,
   longest wait first. Each session appears only once.
 - **Other sessions** follows: unseen replies and changes (oldest first),
-  working sessions, then the rest (latest activity first).
+  working sessions, then the rest (latest activity first). Rank each
+  family by its highest-priority visible member. Show the parent first,
+  then its forks and child sessions in priority order, indented 22 points.
+  Use one indent even for deeper branches. Keep ages aligned.
+- **Needs you** stays flat. If a parent is there or absent, show its
+  remaining children at the top level in Other sessions. Regroup when
+  the request clears. Use server-provided relationships, not names or
+  folders. VoiceOver identifies the parent of a nested session.
 - If nothing needs you, show the rows without either heading. If every
   session needs you, omit **Other sessions**. Answering the last request
   leaves the selected server unchanged.
 - Idle rows leave the mark column empty. An unseen reply or change keeps
-  the title semibold and the row ahead of working sessions until seen.
+  the title semibold and the family ahead of working sessions until seen.
 - Each row shows the title, a one-line preview, its age, and its server
   and folder in mono. The preview says what
   it's asking ("Approve: …", "Question: …", in the warning colour), what
@@ -183,6 +190,16 @@ A session has one status at a time, and both apps mark it the same way:
   recent folders on that server ("Recent on This Mac"), with the typed part
   muted and the rest bold, and a footer: "Or type any path. `~` is your home
   folder on This Mac, /Users/akonwi." Tapping a folder picks it.
+- On **This Mac**, the folder button beside the path opens **Browse
+  folders** on that server, not the iPhone’s Files picker. Start at the
+  current folder or the server’s home if the path is empty. Show the path,
+  a row for the parent unless at the root, and the folders inside it.
+  Tapping a folder opens it. **Choose** uses the displayed path and
+  returns to New session. **Cancel** restores the original path.
+- Keep the other fields intact. An empty folder is selectable. If a folder
+  can’t be read, keep the last accessible folder and offer **Try Again**.
+  Ignore late results after dismissal or a server change. Other servers
+  keep path entry and recents. Lock browsing whenever creation is locked.
 - Model and Thinking are pickers that start on the server's defaults. Name
   is optional.
 - When the server refuses the folder, the field is outlined in the danger
@@ -222,7 +239,8 @@ A session has one status at a time, and both apps mark it the same way:
 ## Changes from the shipped apps
 
 - **iPhone list.** A section at the top replaces the shipped **Needs you**
-  filter and count. Only servers are filters.
+  filter and count. Only servers are filters. Forks and child sessions
+  now sit under their parent in Other sessions.
 - **iPhone session menu.** The shipped menu holds Changes, Open File…,
   Scratchpad, Details and Delete…, and keeps Rename and Fork in the
   composer's command search. Changes, Files and Notes are tabs in this
@@ -246,10 +264,3 @@ A session has one status at a time, and both apps mark it the same way:
   the rows'.
 - **Look.** The boards restyle both apps in Mica-forward. The behaviour
   above is otherwise the shipped apps'.
-
-## Open questions
-
-- Whether the iPhone list nests forks and child sessions under their
-  parents, as the Mac sidebar does. It lists them flat today.
-- Whether the iPhone's New session offers a folder browser for This Mac, as
-  the Mac's Choose… does.

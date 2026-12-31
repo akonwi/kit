@@ -6529,7 +6529,7 @@
        "id": "n3lp",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "A question only shows in its session’s Agent tab, so everywhere else marks it. The Agent tab adds a warning dot while you read another tab, and the sidebar shows ? beside every session that waits on you. If Kit isn’t frontmost, its Dock icon bounces for a new question. Selecting the Agent tab shows the card, which takes keyboard focus."
+       "text": "A question only shows in its session’s Agent tab, so everywhere else marks it. The Agent tab adds a warning dot without showing the request title on hover, and the sidebar shows ? beside every session that waits on you. If Kit isn’t frontmost, its Dock icon bounces for a new question. Selecting the Agent tab shows the card, which takes keyboard focus."
       }
      ],
      "name": "Heading",
@@ -7645,7 +7645,7 @@
        "id": "n3vv",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "Open takes a server’s sign-in page to your browser. Approve there, copy the address the browser ends up at, paste it, and Submit. A question shows only on the Agent view of its session, so elsewhere it is marked: the Agent chip gets a warning dot while you read a subagent, and the Sessions list leads the session with ? and says what it asks in place of its last reply."
+       "text": "Continue opens the authorization page in a secure browser sheet. Kit receives the redirect and returns to Chat. Closing the browser leaves the request pending. A warning dot on Agent marks a waiting request while you read a subagent. Sessions puts requests in Needs you with a ? and a preview."
       }
      ],
      "name": "Heading",
@@ -7893,38 +7893,15 @@
              "id": "n40o",
              "name": "Hint",
              "style": {"color": "$color-text-muted", "line_height": 20, "size": 15, "width": "full", "wrap": true},
-             "text": "Approve access in your browser, then paste the address it ends up at."
+             "text": "Approve access in the browser to return to Kit."
             },
             {
-             "id": "n40p",
-             "children": [
-              {
-               "id": "n40q",
-               "name": "P",
-               "style": {"color": "$color-text-muted", "size": 17},
-               "text": "Paste the address"
-              }
-             ],
-             "name": "Field",
-             "style": {
-              "align": "center",
-              "continuous": true,
-              "fill": "$color-text/6",
-              "layout": "row",
-              "min_height": 44,
-              "padding": [0, 14],
-              "radius": 14,
-              "width": "full"
-             }
-            },
-            {
-             "id": "n40r",
+             "id": "n40s",
              "component": "AskPill",
              "fills": "actions",
-             "name": "Open",
-             "props": {"label": "Open", "variant": "secondary"}
-            },
-            {"id": "n40s", "component": "AskPill", "fills": "actions", "name": "Submit", "props": {"label": "Submit"}}
+             "name": "Submit",
+             "props": {"label": "Continue"}
+            }
            ]
           }
          ]

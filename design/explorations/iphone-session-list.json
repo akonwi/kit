@@ -1,0 +1,297 @@
+{
+ "vellum": 2,
+ "uses": ["../apple/flows/sessions.json"],
+ "tokens": {},
+ "themes": {},
+ "components": {},
+ "boards": [
+  {
+   "id": "nay",
+   "name": "iPhone · Forks and child sessions · B accepted",
+   "style": {"layout": "column", "width": 946, "padding": 36, "fill": "$color-surface-raised"},
+   "children": [
+    {
+     "id": "nni",
+     "name": "Compare",
+     "children": [
+      {
+       "id": "noh",
+       "name": "A · Flat",
+       "children": [
+        {
+         "id": "noi",
+         "name": "A · Flat",
+         "text": "A · Flat",
+         "style": {"size": 20, "color": "$color-text", "weight": 600}
+        },
+        {
+         "id": "noj",
+         "name": "Sort each session by its own act",
+         "text": "Sort each session by its own activity. A fork can land far from its parent.",
+         "style": {
+          "size": 15,
+          "color": "$color-text-muted",
+          "weight": 400,
+          "width": "full",
+          "wrap": true,
+          "line_height": 20
+         }
+        },
+        {
+         "id": "nok",
+         "children": [
+          {
+           "id": "nol",
+           "name": "Filters",
+           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]},
+           "children": [
+            {"id": "np9", "component": "FilterChip", "name": "All", "props": {"label": "All", "selected": "yes"}},
+            {"id": "npa", "component": "FilterChip", "name": "This Mac", "props": {"label": "This Mac"}},
+            {"id": "npb", "component": "FilterChip", "name": "ranger", "props": {"label": "ranger"}}
+           ]
+          },
+          {
+           "id": "npc",
+           "name": "Rows",
+           "style": {"align": "stretch", "layout": "column", "padding": [12, 0, 0, 0]},
+           "children": [
+            {
+             "id": "npd",
+             "name": "Needs you",
+             "style": {"color": "$color-text", "margin": [3, 20, 2, 20], "size": 17, "weight": 600},
+             "text": "Needs you"
+            },
+            {
+             "id": "nru",
+             "component": "PhoneSessionRow",
+             "name": "R1",
+             "props": {
+              "age": "14m",
+              "lane": "asking",
+              "preview": "Approve: rm -rf .build && swift build",
+              "title": "Pick a refresh focus",
+              "where": "This Mac · ~/kit"
+             }
+            },
+            {
+             "id": "nrv",
+             "component": "PhoneSessionRow",
+             "name": "R2",
+             "props": {
+              "age": "3m",
+              "lane": "asking",
+              "preview": "Question: Which theme should ship first?",
+              "title": "Ranger overview",
+              "where": "ranger · ~/src/ranger"
+             }
+            },
+            {
+             "id": "nrw",
+             "name": "Other sessions",
+             "style": {"color": "$color-text", "margin": [16, 20, 2, 20], "size": 17, "weight": 600},
+             "text": "Other sessions"
+            },
+            {
+             "id": "nrx",
+             "component": "PhoneSessionRow",
+             "name": "R3",
+             "props": {
+              "age": "1m",
+              "lane": "finished",
+              "preview": "The swatches match at both light levels.",
+              "title": "Try OKLab before OKLCH",
+              "where": "This Mac · ~/kit"
+             }
+            },
+            {
+             "id": "nry",
+             "component": "PhoneSessionRow",
+             "name": "R4",
+             "props": {
+              "age": "now",
+              "lane": "working",
+              "preview": "Running go test ./internal/session/...",
+              "title": "Document the OKLCH helper",
+              "where": "This Mac · ~/kit"
+             }
+            },
+            {
+             "id": "nsm",
+             "name": "Check the contrast",
+             "component": "PhoneSessionRow",
+             "props": {
+              "title": "Check the contrast",
+              "preview": "All six combinations pass.",
+              "age": "24m",
+              "lane": "none",
+              "stands": "no"
+             }
+            },
+            {
+             "id": "nsn",
+             "component": "PhoneSessionRow",
+             "name": "R5",
+             "props": {
+              "age": "2h",
+              "lane": "none",
+              "preview": "Two colours differ in dark mode.",
+              "stands": "no",
+              "title": "Vet the theme package",
+              "where": "This Mac · ~/kit"
+             }
+            }
+           ]
+          }
+         ],
+         "component": "PhoneList",
+         "name": "Phone"
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "gap": 10, "width": 418}
+      },
+      {
+       "id": "nso",
+       "name": "B · Nested",
+       "children": [
+        {
+         "id": "nsp",
+         "name": "B · Nested",
+         "text": "B · Nested",
+         "style": {"size": 20, "color": "$color-text", "weight": 600}
+        },
+        {
+         "id": "nsq",
+         "name": "Keep a family together with one ",
+         "text": "Keep a family together with one indent. Requests still go straight to Needs you.",
+         "style": {
+          "size": 15,
+          "color": "$color-text-muted",
+          "weight": 400,
+          "width": "full",
+          "wrap": true,
+          "line_height": 20
+         }
+        },
+        {
+         "id": "nts",
+         "children": [
+          {
+           "id": "ntt",
+           "name": "Filters",
+           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]},
+           "children": [
+            {"id": "ntu", "component": "FilterChip", "name": "All", "props": {"label": "All", "selected": "yes"}},
+            {"id": "ntv", "component": "FilterChip", "name": "This Mac", "props": {"label": "This Mac"}},
+            {"id": "ntw", "component": "FilterChip", "name": "ranger", "props": {"label": "ranger"}}
+           ]
+          },
+          {
+           "id": "ntx",
+           "name": "Rows",
+           "style": {"align": "stretch", "layout": "column", "padding": [12, 0, 0, 0]},
+           "children": [
+            {
+             "id": "nty",
+             "name": "Needs you",
+             "style": {"color": "$color-text", "margin": [3, 20, 2, 20], "size": 17, "weight": 600},
+             "text": "Needs you"
+            },
+            {
+             "id": "ntz",
+             "component": "PhoneSessionRow",
+             "name": "R1",
+             "props": {
+              "age": "14m",
+              "lane": "asking",
+              "preview": "Approve: rm -rf .build && swift build",
+              "title": "Pick a refresh focus",
+              "where": "This Mac · ~/kit"
+             }
+            },
+            {
+             "id": "nu0",
+             "component": "PhoneSessionRow",
+             "name": "R2",
+             "props": {
+              "age": "3m",
+              "lane": "asking",
+              "preview": "Question: Which theme should ship first?",
+              "title": "Ranger overview",
+              "where": "ranger · ~/src/ranger"
+             }
+            },
+            {
+             "id": "nu1",
+             "name": "Other sessions",
+             "style": {"color": "$color-text", "margin": [16, 20, 2, 20], "size": 17, "weight": 600},
+             "text": "Other sessions"
+            },
+            {
+             "id": "nuj",
+             "component": "PhoneSessionRow",
+             "name": "R4",
+             "props": {
+              "age": "now",
+              "lane": "working",
+              "preview": "Running go test ./internal/session/...",
+              "title": "Document the OKLCH helper",
+              "where": "This Mac · ~/kit"
+             }
+            },
+            {
+             "id": "nuk",
+             "component": "PhoneSessionRow",
+             "name": "R3",
+             "props": {
+              "age": "1m",
+              "lane": "finished",
+              "preview": "The swatches match at both light levels.",
+              "title": "Try OKLab before OKLCH",
+              "where": "This Mac · ~/kit"
+             },
+             "style": {"padding": [11, 20, 0, 42]}
+            },
+            {
+             "id": "nul",
+             "name": "Check the contrast",
+             "component": "PhoneSessionRow",
+             "props": {
+              "title": "Check the contrast",
+              "preview": "All six combinations pass.",
+              "age": "24m",
+              "lane": "none",
+              "stands": "no"
+             },
+             "style": {"padding": [11, 20, 0, 42]}
+            },
+            {
+             "id": "num",
+             "component": "PhoneSessionRow",
+             "name": "R5",
+             "props": {
+              "age": "2h",
+              "lane": "none",
+              "preview": "Two colours differ in dark mode.",
+              "stands": "no",
+              "title": "Vet the theme package",
+              "where": "This Mac · ~/kit"
+             }
+            }
+           ]
+          }
+         ],
+         "component": "PhoneList",
+         "name": "Phone"
+        }
+       ],
+       "style": {"layout": "column", "align": "stretch", "gap": 10, "width": 418}
+      }
+     ],
+     "style": {"layout": "row", "align": "start", "gap": 38}
+    }
+   ],
+   "at": [0, 0],
+   "theme": "ios"
+  }
+ ]
+}

@@ -521,18 +521,6 @@
      "text": "Other sessions"
     },
     {
-     "id": "n1l7",
-     "component": "PhoneSessionRow",
-     "name": "R3",
-     "props": {
-      "age": "1m",
-      "lane": "finished",
-      "preview": "Both approaches render the same swatches; OKLab is…",
-      "title": "Try OKLab before OKLCH",
-      "where": "This Mac · ~/kit"
-     }
-    },
-    {
      "id": "n1l8",
      "component": "PhoneSessionRow",
      "name": "R4",
@@ -543,6 +531,19 @@
       "title": "Document the OKLCH helper",
       "where": "This Mac · ~/kit"
      }
+    },
+    {
+     "id": "n1l7",
+     "component": "PhoneSessionRow",
+     "name": "R3",
+     "props": {
+      "age": "1m",
+      "lane": "finished",
+      "preview": "Both approaches render the same swatches; OKLab is…",
+      "title": "Try OKLab before OKLCH",
+      "where": "This Mac · ~/kit"
+     },
+     "style": {"padding": [11, 20, 0, 42]}
     },
     {
      "id": "n1l9",
@@ -5324,7 +5325,7 @@
        "id": "n1i7",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "Needs you comes first, longest wait first. Other sessions lists unseen replies and changes, working sessions, then the rest by latest activity. When nothing needs you, the list starts directly with the rows. With several servers, choose All or a server to filter both sections. Pull to refresh. If a server can’t be reached, its rows leave Needs you and show their last known state with a hollow ring. Retry from the banner. A long press offers Rename and Delete, unavailable while the server can’t be reached."
+       "text": "Requests appear once in Needs you, longest wait first. Other sessions groups forks and children under their parent with one indent. Sort families by their highest priority member: unseen changes, running work, then recent activity. Filter both sections by server. Unreachable sessions show their last known state with a hollow ring. Pull to refresh or retry from the banner."
       }
      ],
      "name": "Heading",
@@ -5363,13 +5364,13 @@
            "style": {"align": "stretch", "layout": "column", "padding": [12, 0, 0, 0]},
            "children": [
             {
-             "id": "n1ie",
+             "id": "nay",
              "name": "Needs you",
              "style": {"color": "$color-text", "margin": [3, 20, 2, 20], "size": 17, "weight": 600},
              "text": "Needs you"
             },
             {
-             "id": "n1ii",
+             "id": "nni",
              "component": "PhoneSessionRow",
              "name": "R1",
              "props": {
@@ -5381,7 +5382,7 @@
              }
             },
             {
-             "id": "n1ij",
+             "id": "noh",
              "component": "PhoneSessionRow",
              "name": "R2",
              "props": {
@@ -5393,25 +5394,13 @@
              }
             },
             {
-             "id": "n2o",
+             "id": "noi",
              "name": "Other sessions",
              "style": {"color": "$color-text", "margin": [16, 20, 2, 20], "size": 17, "weight": 600},
              "text": "Other sessions"
             },
             {
-             "id": "n1ik",
-             "component": "PhoneSessionRow",
-             "name": "R3",
-             "props": {
-              "age": "1m",
-              "lane": "finished",
-              "preview": "Both approaches render the same swatches; OKLab is…",
-              "title": "Try OKLab before OKLCH",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1il",
+             "id": "noj",
              "component": "PhoneSessionRow",
              "name": "R4",
              "props": {
@@ -5423,7 +5412,33 @@
              }
             },
             {
-             "id": "n1im",
+             "id": "nok",
+             "component": "PhoneSessionRow",
+             "name": "R3",
+             "props": {
+              "age": "1m",
+              "lane": "finished",
+              "preview": "Both approaches render the same swatches; OKLab is…",
+              "title": "Try OKLab before OKLCH",
+              "where": "This Mac · ~/kit"
+             },
+             "style": {"padding": [11, 20, 0, 42]}
+            },
+            {
+             "id": "nol",
+             "name": "Check the contrast",
+             "component": "PhoneSessionRow",
+             "props": {
+              "title": "Check the contrast",
+              "preview": "All six combinations pass.",
+              "age": "24m",
+              "lane": "none",
+              "stands": "no"
+             },
+             "style": {"padding": [11, 20, 0, 42]}
+            },
+            {
+             "id": "np9",
              "component": "PhoneSessionRow",
              "name": "R5",
              "props": {
@@ -5433,19 +5448,6 @@
               "stands": "no",
               "title": "Vet the theme package",
               "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1in",
-             "component": "PhoneSessionRow",
-             "name": "R6",
-             "props": {
-              "age": "Yesterday",
-              "lane": "none",
-              "preview": "The replica now follows the live session within a…",
-              "stands": "no",
-              "title": "Session replica walkthrough",
-              "where": "ranger · ~/src/kit"
              }
             }
            ]
@@ -5491,18 +5493,7 @@
            "style": {"align": "stretch", "layout": "column", "padding": [12, 0, 0, 0]},
            "children": [
             {
-             "id": "n2r",
-             "component": "PhoneSessionRow",
-             "props": {
-              "age": "1m",
-              "lane": "finished",
-              "preview": "Both approaches render the same swatches; OKLab is…",
-              "title": "Try OKLab before OKLCH",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n2s",
+             "id": "npa",
              "component": "PhoneSessionRow",
              "props": {
               "age": "now",
@@ -5513,7 +5504,19 @@
              }
             },
             {
-             "id": "n2t",
+             "id": "npb",
+             "component": "PhoneSessionRow",
+             "props": {
+              "age": "1m",
+              "lane": "finished",
+              "preview": "Both approaches render the same swatches; OKLab is…",
+              "title": "Try OKLab before OKLCH",
+              "where": "This Mac · ~/kit"
+             },
+             "style": {"padding": [11, 20, 0, 42]}
+            },
+            {
+             "id": "npc",
              "component": "PhoneSessionRow",
              "props": {
               "age": "2h",
@@ -5616,13 +5619,13 @@
            "style": {"align": "stretch", "layout": "column", "padding": [9, 0, 0, 0]},
            "children": [
             {
-             "id": "n2q",
+             "id": "npd",
              "name": "Needs you",
              "style": {"color": "$color-text", "margin": [3, 20, 2, 20], "size": 17, "weight": 600},
              "text": "Needs you"
             },
             {
-             "id": "n1jr",
+             "id": "nru",
              "component": "PhoneSessionRow",
              "name": "R1",
              "props": {
@@ -5634,25 +5637,13 @@
              }
             },
             {
-             "id": "n2n",
+             "id": "nrv",
              "name": "Other sessions",
              "style": {"color": "$color-text", "margin": [16, 20, 2, 20], "size": 17, "weight": 600},
              "text": "Other sessions"
             },
             {
-             "id": "n1jt",
-             "component": "PhoneSessionRow",
-             "name": "R3",
-             "props": {
-              "age": "1m",
-              "lane": "finished",
-              "preview": "Both approaches render the same swatches; OKLab is…",
-              "title": "Try OKLab before OKLCH",
-              "where": "This Mac · ~/kit"
-             }
-            },
-            {
-             "id": "n1ju",
+             "id": "nrw",
              "component": "PhoneSessionRow",
              "name": "R4",
              "props": {
@@ -5664,7 +5655,20 @@
              }
             },
             {
-             "id": "n1js",
+             "id": "nrx",
+             "component": "PhoneSessionRow",
+             "name": "R3",
+             "props": {
+              "age": "1m",
+              "lane": "finished",
+              "preview": "Both approaches render the same swatches; OKLab is…",
+              "title": "Try OKLab before OKLCH",
+              "where": "This Mac · ~/kit"
+             },
+             "style": {"padding": [11, 20, 0, 42]}
+            },
+            {
+             "id": "nry",
              "component": "PhoneSessionRow",
              "name": "R2",
              "props": {
@@ -5677,7 +5681,7 @@
              }
             },
             {
-             "id": "n1jv",
+             "id": "nsm",
              "component": "PhoneSessionRow",
              "name": "R5",
              "props": {
@@ -5690,7 +5694,7 @@
              }
             },
             {
-             "id": "n1jw",
+             "id": "nsn",
              "component": "PhoneSessionRow",
              "name": "R6",
              "props": {
@@ -5849,7 +5853,7 @@
   {
    "id": "n1kq",
    "name": "iPhone 2 · Starting a session",
-   "style": {"layout": "column", "width": 2328, "fill": "$color-surface-raised", "gap": 24, "padding": 40},
+   "style": {"layout": "column", "width": 2770, "fill": "$color-surface-raised", "gap": 24, "padding": 40},
    "children": [
     {
      "id": "n1kr",
@@ -5870,7 +5874,7 @@
        "id": "n1ku",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "+ opens New session on the latest server and folder. Switching servers reloads models and folders. While typing a path, choose from up to five recent folders. Model and Thinking use the server defaults. Name is optional. Create opens the session when the server confirms."
+       "text": "+ opens New session on the latest server and folder. Tap the path to type or pick a recent folder. On This Mac, tap the folder icon to browse directories on the server. Switching servers reloads folders and models. Create opens the session only after confirmation."
       }
      ],
      "name": "Heading",
@@ -6010,12 +6014,7 @@
                      },
                      "text": "~/Developer/agent/kit"
                     },
-                    {
-                     "id": "n1p5",
-                     "icon": "chevron-updown",
-                     "name": "UpDown",
-                     "style": {"color": "$color-text-muted", "size": 15}
-                    }
+                    {"id": "n1p5", "name": "folder", "icon": "folder", "style": {"size": 21, "color": "$color-accent"}}
                    ],
                    "name": "Field",
                    "style": {
@@ -6361,13 +6360,218 @@
        "style": {"gap": 12, "layout": "column"}
       },
       {
+       "id": "n2s",
+       "name": "Browse folders on This Mac",
+       "children": [
+        {
+         "id": "n2t",
+         "name": "3 · Browse folders on This Mac",
+         "text": "3 · Browse folders on This Mac",
+         "style": {"size": 12, "color": "$color-text-muted", "weight": 400, "font": "$font-mono"}
+        },
+        {
+         "id": "nso",
+         "component": "PhoneList",
+         "name": "Phone",
+         "children": [
+          {
+           "id": "nsp",
+           "name": "Filters",
+           "style": {"gap": 8, "layout": "row", "padding": [10, 20, 4, 20]},
+           "children": [
+            {"id": "nsq", "component": "FilterChip", "name": "All", "props": {"label": "All", "selected": "yes"}},
+            {"id": "nts", "component": "FilterChip", "name": "This Mac", "props": {"label": "This Mac"}},
+            {"id": "ntt", "component": "FilterChip", "name": "ranger", "props": {"label": "ranger"}}
+           ]
+          },
+          {"id": "ntu", "name": "Rows", "component": "SessionListBackdrop"},
+          {
+           "id": "ntv",
+           "children": [
+            {
+             "id": "ntw",
+             "name": "Dim",
+             "style": {"fill": "#00000033", "pin": {"bottom": 0, "left": 0, "right": 0, "top": 0}}
+            },
+            {
+             "id": "ntx",
+             "children": [
+              {
+               "id": "nty",
+               "name": "Grabber",
+               "style": {
+                "align_self": "center",
+                "fill": "$color-text/25",
+                "height": 5,
+                "radius": "$radius-full",
+                "width": 36
+               }
+              },
+              {
+               "id": "ntz",
+               "children": [
+                {
+                 "id": "nu0",
+                 "component": "IOSPill",
+                 "name": "Cancel",
+                 "props": {"kind": "glass", "label": "Cancel", "size": "large"}
+                },
+                {
+                 "id": "nu1",
+                 "name": "Title",
+                 "style": {"color": "$color-text", "grow": 1, "size": 17, "text_align": "center", "weight": 600},
+                 "text": "This Mac"
+                },
+                {
+                 "id": "nuj",
+                 "component": "IOSPill",
+                 "name": "Create",
+                 "props": {"label": "Choose", "size": "large", "variant": "primary"}
+                }
+               ],
+               "name": "Header",
+               "style": {"align": "center", "gap": 12, "layout": "row", "padding": [8, 16, 12, 16]}
+              },
+              {
+               "id": "nuk",
+               "name": "Folder browser",
+               "children": [
+                {
+                 "id": "nul",
+                 "name": "Path",
+                 "children": [
+                  {
+                   "id": "num",
+                   "name": "~/Developer/agent",
+                   "text": "~/Developer/agent",
+                   "style": {
+                    "size": 16,
+                    "color": "$color-text",
+                    "weight": 500,
+                    "font": "$font-mono",
+                    "truncate": "middle",
+                    "shrink": 1
+                   }
+                  }
+                 ],
+                 "style": {"layout": "row", "align": "center", "margin": [0, 24]}
+                },
+                {
+                 "id": "nun",
+                 "name": "Directories",
+                 "children": [
+                  {
+                   "id": "nuo",
+                   "name": "Developer",
+                   "component": "IOSItem",
+                   "props": {
+                    "label": "Developer",
+                    "lead": "icon",
+                    "glyph": "chevron-left",
+                    "accessory": "none",
+                    "edge": "last"
+                   }
+                  }
+                 ],
+                 "style": {
+                  "layout": "column",
+                  "align": "stretch",
+                  "radius": 24,
+                  "continuous": true,
+                  "fill": "$ios-cell",
+                  "margin": [0, 16]
+                 }
+                },
+                {
+                 "id": "nup",
+                 "name": "Directories",
+                 "children": [
+                  {
+                   "id": "nuq",
+                   "name": "kit",
+                   "component": "IOSItem",
+                   "props": {
+                    "label": "kit",
+                    "lead": "icon",
+                    "glyph": "folder",
+                    "accessory": "chevron",
+                    "edge": "inner"
+                   }
+                  },
+                  {
+                   "id": "nur",
+                   "name": "mica",
+                   "component": "IOSItem",
+                   "props": {
+                    "label": "mica",
+                    "lead": "icon",
+                    "glyph": "folder",
+                    "accessory": "chevron",
+                    "edge": "inner"
+                   }
+                  },
+                  {
+                   "id": "nus",
+                   "name": "pi",
+                   "component": "IOSItem",
+                   "props": {"label": "pi", "lead": "icon", "glyph": "folder", "accessory": "chevron", "edge": "inner"}
+                  },
+                  {
+                   "id": "nut",
+                   "name": "vellum",
+                   "component": "IOSItem",
+                   "props": {
+                    "label": "vellum",
+                    "lead": "icon",
+                    "glyph": "folder",
+                    "accessory": "chevron",
+                    "edge": "last"
+                   }
+                  }
+                 ],
+                 "style": {
+                  "layout": "column",
+                  "align": "stretch",
+                  "radius": 24,
+                  "continuous": true,
+                  "fill": "$ios-cell",
+                  "margin": [0, 16]
+                 }
+                }
+               ],
+               "style": {"layout": "column", "align": "stretch", "gap": 20, "padding": [12, 0, 0, 0]}
+              }
+             ],
+             "name": "Sheet",
+             "style": {
+              "align": "stretch",
+              "continuous": true,
+              "fill": "$ios-grouped",
+              "layout": "column",
+              "padding": [5, 0, 0, 0],
+              "pin": {"bottom": 0, "left": 0, "right": 0, "top": 60},
+              "radius": 38,
+              "shadow": {"blur": 20, "color": "#0000001f", "x": 0, "y": -2}
+             }
+            }
+           ],
+           "fills": "overlay",
+           "name": "New session",
+           "style": {"grow": 1, "layout": "column"}
+          }
+         ]
+        }
+       ],
+       "style": {"layout": "column", "align": "start", "gap": 12}
+      },
+      {
        "id": "n1qm",
        "children": [
         {
          "id": "n1qn",
          "name": "Cap",
          "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 12},
-         "text": "3 · No such folder"
+         "text": "4 · No such folder"
         },
         {
          "id": "n1qo",
@@ -6491,12 +6695,7 @@
                      },
                      "text": "~/Developer/kits"
                     },
-                    {
-                     "id": "n1rj",
-                     "icon": "chevron-updown",
-                     "name": "UpDown",
-                     "style": {"color": "$color-text-muted", "size": 15}
-                    }
+                    {"id": "n1rj", "name": "folder", "icon": "folder", "style": {"size": 21, "color": "$color-accent"}}
                    ],
                    "name": "Field",
                    "style": {
@@ -6630,7 +6829,7 @@
          "id": "n1pg",
          "name": "Cap",
          "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 12},
-         "text": "4 · Models didn’t load"
+         "text": "5 · Models didn’t load"
         },
         {
          "id": "n1ph",
@@ -6889,7 +7088,7 @@
          "id": "n1tp",
          "name": "Cap",
          "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 12},
-         "text": "5 · It may have been created"
+         "text": "6 · It may have been created"
         },
         {
          "id": "n1tq",
@@ -7013,9 +7212,9 @@
                     },
                     {
                      "id": "n1ul",
-                     "icon": "chevron-updown",
-                     "name": "UpDown",
-                     "style": {"color": "$color-text-muted", "size": 15}
+                     "name": "folder",
+                     "icon": "folder",
+                     "style": {"size": 21, "color": "$color-text-muted"}
                     }
                    ],
                    "name": "Field",

@@ -70,7 +70,9 @@ page handling. The sample report is web content, not Kit styling.
 - Follow [Interactions](interactions.md) for sign-in. On Mac, open the
   authorization page once. An expected redirect goes to the waiting
   request and closes its tab when accepted. Closing the page isn’t
-  approval. On iPhone return to the request and paste the final address.
+  approval. On iPhone, use a system authentication sheet for sign-in
+  instead of opening an ordinary web link. Kit captures the matching
+  redirect and returns it to the original request automatically.
 
 ## Agent and page tools (03)
 

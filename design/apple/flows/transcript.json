@@ -3769,14 +3769,14 @@
       },
       {
        "id": "nvg",
-       "name": "Copy the source or select a pass",
-       "text": "Copy the source or select a passage",
+       "name": "Copy or comment",
+       "text": "Copy a message or comment on selected words",
        "style": {"size": 28, "color": "$color-text", "weight": 700}
       },
       {
        "id": "nvh",
-       "name": "Long-press a message for Copy or",
-       "text": "Long-press a message for Copy or Select Text. Copy keeps the original Markdown. Select Text opens the readable reply as one passage, including the code. Done returns to the same place. Long-press a block on its own for Copy Code.",
+       "name": "Message and selection actions",
+       "text": "Long-press a reply or your own message for Copy or Select Text. Copy keeps the original Markdown. In Select Text, select words to copy them or choose Comment to open the composer at the quote. Done returns to the same place in Chat. Long-press a block on its own for Copy Code.",
        "style": {
         "size": 15,
         "color": "$color-text-muted",
@@ -4887,23 +4887,83 @@
               },
               {
                "id": "n1gd",
-               "name": "Highlight",
+               "name": "Selection",
+               "style": {"layout": "column", "align": "start", "gap": 10},
                "children": [
                 {
-                 "id": "n1ge",
-                 "name": "The test failed before the fix. ",
-                 "text": "The test failed before the fix. It now sees one request instead of two.",
+                 "id": "nap",
+                 "name": "Selection menu",
                  "style": {
-                  "size": 16,
-                  "color": "$color-text",
-                  "weight": 400,
-                  "width": "full",
-                  "wrap": true,
-                  "line_height": 23
-                 }
+                  "layout": "row",
+                  "align": "center",
+                  "radius": 25,
+                  "fill": "$ios-cell",
+                  "padding": [10, 18],
+                  "gap": 14
+                 },
+                 "children": [
+                  {"id": "nar", "name": "Copy", "text": "Copy", "style": {"size": 15, "color": "$color-text"}},
+                  {"id": "nas", "name": "Rule", "style": {"width": 1, "height": 18, "fill": "$color-text/15"}},
+                  {
+                   "id": "nat",
+                   "name": "Comment",
+                   "text": "Comment",
+                   "style": {"size": 15, "color": "$color-text", "weight": 500}
+                  }
+                 ]
+                },
+                {
+                 "id": "nau",
+                 "name": "Quoted words",
+                 "style": {"layout": "column", "align": "start", "fill": "$color-accent/16", "padding": [1, 2]},
+                 "children": [
+                  {
+                   "id": "nav",
+                   "name": "Quote",
+                   "text": "The test failed before the fix.",
+                   "style": {"size": 16, "color": "$color-text", "line_height": 23}
+                  },
+                  {
+                   "id": "nmf",
+                   "name": "left grip",
+                   "style": {"pin": {"left": 0, "top": 0}, "width": 2, "height": 25, "fill": "$color-accent"}
+                  },
+                  {
+                   "id": "nmh",
+                   "name": "left handle",
+                   "style": {
+                    "pin": {"left": -4, "top": -7},
+                    "width": 10,
+                    "height": 10,
+                    "radius": 5,
+                    "fill": "$color-accent"
+                   }
+                  },
+                  {
+                   "id": "nmi",
+                   "name": "right grip",
+                   "style": {"pin": {"right": 0, "bottom": 0}, "width": 2, "height": 25, "fill": "$color-accent"}
+                  },
+                  {
+                   "id": "nmj",
+                   "name": "right handle",
+                   "style": {
+                    "pin": {"right": -4, "bottom": -7},
+                    "width": 10,
+                    "height": 10,
+                    "radius": 5,
+                    "fill": "$color-accent"
+                   }
+                  }
+                 ]
+                },
+                {
+                 "id": "nmk",
+                 "name": "Rest of reply",
+                 "text": "It now sees one request instead of two.",
+                 "style": {"size": 16, "color": "$color-text", "line_height": 23, "wrap": true, "width": "full"}
                 }
-               ],
-               "style": {"layout": "column", "align": "stretch", "fill": "$color-accent/20", "padding": 3}
+               ]
               },
               {
                "id": "n1gf",

@@ -1,13 +1,13 @@
 # Review: Mac and iPhone
 
-How you comment on code the agent changed, and how those comments reach the
-agent, on the Mac and the iPhone. The design is the Vellum page
+How you comment on code and selected words, and how those comments reach
+the agent, on the Mac and the iPhone. The design is the Vellum page
 `Kit/apple/flows/review`, exported to
 [design/apple/flows/review.json](../../../design/apple/flows/review.json),
 and draws on the accepted Mica-forward design
 ([ADR 0103](../../adrs/0103-draw-the-apple-apps-with-mica-components.md)).
-Each section names its board; the iPhone's are the numbered phones on the
-board "iPhone · Comments".
+The numbered phones appear on “iPhone · Comments” (1–4) and
+“iPhone · Chat text” (5–7).
 
 There are two kinds of comment
 ([ADR 0022](../../adrs/0022-model-draft-annotations-as-session-inputs.md),
@@ -71,8 +71,9 @@ Keep the accent on the selected lines. Saved notes stay opaque.
 - Clicking a chip brings its comment into view: Diff or the file for a line
   comment, opened and scrolled to the lines; the words for a text comment.
   The chip's × deletes the comment.
-- The row shows three chips. Any more sit behind a count ("2 more"), whose
-  menu lists them.
+- When the chips don't fit, scroll the single row horizontally. Fade the
+  edge where more chips follow. Bring a focused chip and its × fully into
+  view. Never replace waiting chips with a count or overflow menu.
 - Line comments are the session's, so one written on the iPhone appears here
   as soon as it's saved, and the other way round.
 
@@ -113,8 +114,8 @@ Keep the accent on the selected lines. Saved notes stay opaque.
 
 ## iPhone
 
-The iPhone keeps the same line comments as the Mac. It reads text comments
-in sent messages but doesn't make them.
+Line comments sync with the Mac. Comments on selected words in Chat stay
+on this iPhone until sent.
 
 ### Comment on lines (iPhone 1)
 
@@ -146,15 +147,13 @@ in sent messages but doesn't make them.
 
 ### Comments waiting (iPhone 2)
 
-- A saved comment sits under its lines as a card: its lines, "goes with
+- A saved line comment sits under its lines as a card: its lines, "goes with
   your next message", and the comment. The card's ⋯ menu has Edit, which
   loads its text into the composer, and Delete.
 - Each waiting comment is a chip above the composer on Chat, Diff and Files,
-  in a row that scrolls sideways. Tapping a chip opens Diff, or the file, at
-  the comment, switching the comparison and unfolding the file if needed.
-  × deletes it.
-- A comment made on the Mac appears here, under its lines and as a chip, and
-  the other way round.
+  in a row that scrolls sideways. Tap a line chip to open Diff or the file,
+  switching the comparison and unfolding the file if needed. Tap a quoted
+  chip to return to Chat. × removes just that comment.
 
 ### Sent with the message (iPhone 3)
 
@@ -163,11 +162,11 @@ in sent messages but doesn't make them.
   written.
 - In Chat, the comments sit inside your message's bubble under a count, as
   on the Mac.
-  Each card shows its file and lines, up to three lines as they were sent,
+  Each line card shows its file and lines, up to three lines as they were sent,
   and the comment. Tapping a card opens Diff or the file at those lines.
-- Text comments that arrive with a message (made on the Mac) show under
-  their own count, each with where the words came from, the words, and the
-  comment.
+- Sent text comments appear under their own closed count. Each shows the
+  source, the selected words and the comment, regardless of which device
+  sent it.
 
 ### The lines changed (iPhone 4)
 
@@ -183,7 +182,31 @@ in sent messages but doesn't make them.
 - The chip turns warning. The warning notice pill above the composer says
   why it can't send, and Send is disabled, as on the Mac.
 
+### Comment on selected words in Chat (iPhone 5–7)
+
+- Long-press a reply or your own message and choose **Select Text** in
+  [Chat](transcript.md). Select words with the system handles. Offer
+  **Comment** beside **Copy** for a nonempty selection. **Done** returns
+  without starting a comment.
+- **Comment** closes the sheet and returns to those words in Chat. Keep
+  them visible above the keyboard. Show the quote instead of a line range
+  in the bottom composer. Set aside the message, caret, attachments and
+  chips while you type or dictate. As for lines, finish or cancel this
+  edit before sending or starting another comment.
+- **Comment** adds a quoted chip; **Cancel** discards only the edit. Both
+  restore the message draft. Keep the source (“Assistant reply” or “Your
+  message”) and the exact selection with the comment. Follow ADR 0070:
+  keep up to 4 KiB of the quote, indicate a cut, and allow up to 16 text
+  comments per message. Text comments don’t depend on file revisions.
+- Mark the words with an accent wash and underline until sent or removed.
+  Tap the chip to reveal the original selection and edit with **Save** or
+  **Cancel**. If the message is no longer loaded, edit from the captured
+  quote. A refused send keeps the comment and its chip.
+
 ## Changes from the shipped apps
+
+- **iPhone Chat.** The shipped iPhone reads sent text comments. The design
+  also lets you write them from Select Text.
 
 - **Changed comments, both apps.** The shipped apps let you press Send and
   then refuse ("Source changed. Replace or delete stale annotations before
@@ -212,10 +235,3 @@ in sent messages but doesn't make them.
   the whole line from a tap anywhere on it, with handles at both ends.
 - **iPhone Edit.** The shipped box says Comment when editing; the design says
   Save, as on the Mac.
-
-## Open questions
-
-- Whether the iPhone should make text comments on selected words in Chat,
-  as the Mac does.
-- Whether the Mac's chip row should scroll sideways like the iPhone's
-  instead of collapsing into a count.

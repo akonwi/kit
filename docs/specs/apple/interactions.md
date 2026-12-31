@@ -104,7 +104,8 @@ The rules on both apps:
   marked.
 - The Agent tab adds a warning dot after its name while another tab is
   selected, as other waiting tabs do ([workspace.md](workspace.md), Tab
-  states). Selecting it shows the card, which takes focus.
+  states). Hovering doesn’t reveal the request title. Selecting the tab
+  shows the card, which takes focus.
 - The sidebar shows a warning **?** beside every session waiting on you, in
   place of its unread dot.
 - If Kit isn't the frontmost app, its Dock icon bounces once for a new
@@ -154,11 +155,17 @@ The rules on both apps:
 
 ### Sign in to a server (iPhone 2, phone 1)
 
-- The sheet shows the page's address, "Approve access in your browser, then
-  paste the address it ends up at.", a field for the address, and **Open**
-  and **Submit**.
-- Open takes the page to your browser. The field doesn't autocorrect or
-  dictate, and Submit sends nothing while it's empty.
+- Show the authorization address and **Continue**. Open the page in a
+  system authentication sheet over Kit. After approval, Kit captures the
+  callback automatically. No copying, pasting or second submit.
+- Accept only the expected redirect and state for this live request,
+  server and session. Deliver it once. Never put the callback in Chat,
+  history or the clipboard. Dismiss the browser and clear the request
+  when the server confirms. Ignore late callbacks, including after the
+  request was answered elsewhere.
+- Closing the browser leaves the request pending. **Continue** reopens
+  it. If sign-in fails, show the reason and **Try Again** in the sheet.
+  Keep the session, draft and reading position throughout.
 
 ### Waiting marks (iPhone 2, phones 2 and 3)
 
@@ -224,10 +231,3 @@ The rules on both apps:
 - **iPhone Agent chip.** The shipped chip is labelled "Main" and its mark is
   an accent dot. The design says "Agent", as the Mac does, with a warning
   dot, as every other waiting mark has.
-
-## Open questions
-
-- Whether the Mac should show a waiting request's title on the Agent tab's
-  hover, so you can tell what waits without switching.
-- Whether iPhone sign-in should open the page in an in-app browser that
-  catches the redirect, as the Mac does, instead of asking you to paste.
