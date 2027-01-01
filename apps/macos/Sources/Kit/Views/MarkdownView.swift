@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import KitHighlighting
 import KitPresentation
 import KitTranscript
@@ -69,7 +70,12 @@ struct MarkdownBlocks: View {
                         MarkdownBlocks(blocks: children, compactHeadings: compactHeadings, size: size)
                             .padding(.leading, 14)
                             .overlay(alignment: .leading) { Rectangle().fill(theme.border).frame(width: 2) }
-                    case .callout(let callout): CalloutBlock(callout: callout, compactHeadings: compactHeadings, size: size)
+                    case .callout(let callout):
+                        MarkdownCallout(.init(callout.kind), title: callout.title) {
+                            if !callout.blocks.isEmpty {
+                                MarkdownBlocks(blocks: callout.blocks, compactHeadings: compactHeadings, size: size)
+                            }
+                        }
                     case .list(let items):
                         VStack(alignment: .leading, spacing: MarkdownDocumentRow.itemSpacing) {
                             ForEach(Array(items.enumerated()), id: \.offset) { number, item in
@@ -101,54 +107,6 @@ struct MarkdownBlocks: View {
     }
 }
 
-/// A GitHub alert as a tinted card: its kind's icon and name, its title,
-/// then its blocks. The wash and edge mix the kind's color into the surface,
-/// so a theme sets them through its accent, success, warning, and danger
-/// colors; note and important share the accent.
-private struct CalloutBlock: View {
-    @Environment(\.mica) private var theme
-    let callout: Callout
-    var compactHeadings = false
-    var size: CGFloat = 14
-
-    private var color: Color {
-        switch callout.kind {
-        case .note, .important: theme.accent
-        case .tip: theme.success
-        case .warning: theme.warning
-        case .caution: theme.danger
-        }
-    }
-
-    private var icon: Icon {
-        switch callout.kind {
-        case .note: .info
-        case .tip: .lightbulb
-        case .important: .warningCircle
-        case .warning: .warning
-        case .caution: .warningOctagon
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                IconView(icon, size: 14).foregroundStyle(color)
-                (Text(callout.kind.label).foregroundStyle(color)
-                    + Text(callout.title.isEmpty ? "" : " · \(callout.title)").foregroundStyle(theme.text))
-                    .font(.kit(size: 13, weight: .semibold))
-            }
-            if !callout.blocks.isEmpty {
-                MarkdownBlocks(blocks: callout.blocks, compactHeadings: compactHeadings, size: size)
-            }
-        }
-        .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(theme.surface.mix(with: color, by: theme.dark ? 0.10 : 0.07), in: RoundedRectangle(cornerRadius: 4))
-        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(theme.surface.mix(with: color, by: theme.dark ? 0.35 : 0.30)))
-    }
-}
-
 private struct MarkdownListItem: View {
     @Environment(\.mica) private var theme
     let item: MarkdownContent.Item
@@ -157,8 +115,15 @@ private struct MarkdownListItem: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(item.marker).foregroundStyle(theme.muted)
-                .frame(minWidth: 18, alignment: .trailing)
+            Group {
+                if let done = item.done {
+                    MarkdownCheckbox(done ? .done : .open)
+                        .markdownCheckboxAlignment(capHeight: theme.conversation.capHeight(size: size))
+                } else {
+                    Text(item.marker).foregroundStyle(theme.muted)
+                }
+            }
+            .frame(minWidth: 18, alignment: .trailing)
             MarkdownBlocks(blocks: item.blocks, compactHeadings: compactHeadings, size: size)
         }
     }

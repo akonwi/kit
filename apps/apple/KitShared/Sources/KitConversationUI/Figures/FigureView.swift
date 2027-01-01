@@ -336,7 +336,7 @@ private struct ChecklistFigure: View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 HStack(alignment: .top, spacing: 10) {
-                    ChecklistBox(item: item).frame(width: 16, height: 18)
+                    MarkdownCheckbox(item.state == .done ? .done : item.state == .now ? .current : .open).frame(height: 18)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.value)
                             .font(theme.font(size: FigureType.title, weight: item.accent ? .semibold : .regular))
@@ -354,34 +354,6 @@ private struct ChecklistFigure: View {
                 }
                 .padding(.leading, item.level == 2 ? 26 : 0)
             }
-        }
-    }
-}
-
-/// A task's box: a muted check in a border outline when done, the accent
-/// outline on an accent wash when it is the task in hand, and an empty
-/// strong-border outline when open.
-private struct ChecklistBox: View {
-    @Environment(\.conversationTheme) private var theme
-    let item: Figure.Item
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 4)
-        ZStack {
-            shape.fill(item.state == .now ? theme.accent.opacity(0.15) : .clear)
-            shape.strokeBorder(stroke, lineWidth: 1)
-            if item.state == .done {
-                ConversationIconView(.check, size: 10, label: "Done").foregroundStyle(theme.muted)
-            }
-        }
-        .frame(width: 16, height: 16)
-    }
-
-    private var stroke: Color {
-        switch item.state {
-        case .done: theme.border
-        case .now: theme.accent.opacity(0.5)
-        default: theme.strongBorder
         }
     }
 }

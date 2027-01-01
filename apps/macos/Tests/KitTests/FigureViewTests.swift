@@ -114,13 +114,13 @@ import Testing
     @Test func checklistSubtasksSitUnderTheirTasksTitle() throws {
         let theme = MicaTheme(dark: true)
         let drawing = try ChecklistDrawing("- [ ] Release\n  - [ ] Notes\n- [ ] Announce",
-                                           swatches: [[theme.strongBorder], [theme.raised]], theme: theme)
+                                           swatches: [[theme.muted], [theme.raised]], theme: theme)
         let near = ChecklistDrawing.near
-        let (strongBorder, raised) = (try drawing.swatch(0), try drawing.swatch(1))
+        let (outline, raised) = (try drawing.swatch(0), try drawing.swatch(1))
         let rows: [CGFloat] = [0, 28, 56]
-        #expect(near(try drawing.pixel(0, rows[0] + 9), strongBorder), "task box at the leading edge")
+        #expect(near(try drawing.pixel(0, rows[0] + 9), outline), "task box at the leading edge")
         #expect(near(try drawing.pixel(0, rows[1] + 9), raised), "nothing at the leading edge of a subtask")
-        #expect(near(try drawing.pixel(26, rows[1] + 9), strongBorder), "subtask box under the task's title")
-        #expect(near(try drawing.pixel(0, rows[2] + 9), strongBorder), "next task box at the leading edge")
+        #expect(near(try drawing.pixel(26, rows[1] + 9), outline), "subtask box under the task's title")
+        #expect(near(try drawing.pixel(0, rows[2] + 9), outline), "next task box at the leading edge")
     }
 }
