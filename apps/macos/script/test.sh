@@ -29,12 +29,14 @@ webkit_suites=(
   BrowserNativeInputTests
 )
 
-# Suites that poll for state the app changes asynchronously. Beside the rest
-# of the suite, the main actor's other tests starve them into their
-# 60-second waits; alone and serialized they pass. A new suite that waits
-# like this belongs here.
+# Suites that wait for state or layout the app changes asynchronously.
+# Beside the rest of the suite, the main actor's other tests starve them
+# into their 60-second waits; alone and serialized they pass. A new suite
+# that waits like this belongs here.
 timing_suites=(
+  NativeTranscriptTests
   OfflineSessionTests
+  SubagentTests
 )
 
 results="${1:-}"
