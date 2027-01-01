@@ -34,6 +34,7 @@ webkit_suites=(
 # into their 60-second waits; alone and serialized they pass. A new suite
 # that waits like this belongs here.
 timing_suites=(
+  InteractiveTerminalTests
   NativeTranscriptTests
   OfflineSessionTests
   SubagentTests
@@ -53,11 +54,23 @@ if ! script/check_toolchain.sh; then
   echo "warning: the toolchain check failed; continuing" >&2
 fi
 
-# The suite runs in parallel, and every test shares one app host and main
-# actor. A cap keeps a loaded Mac from starving tests into their 60-second
-# waits; raise KIT_TEST_WORKERS on a machine with more memory to spare.
-workers="${KIT_TEST_WORKERS:-4}"
-workers_arg=(-maximum-parallel-testing-workers "$workers")
+# Every test shares one app host and main actor. Left alone, Swift Testing
+# starts them all at once, and a test that waits can starve into its
+# 60-second limit behind the other 2,000. This many run at a time instead,
+# which takes no longer. xcodebuild's own worker options count test
+# processes, not the tests in one. xcodebuild hands the test host each
+# TEST_RUNNER_ variable without its prefix.
+width="${KIT_TEST_WIDTH:-16}"
+width_variable=SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH
+export "TEST_RUNNER_$width_variable=$width"
+
+# The variable is experimental, and an Xcode without it would ignore it.
+testing="$(xcrun --sdk macosx --show-sdk-platform-path)/Developer/Library/Frameworks/Testing.framework/Testing"
+if ! grep -q "$width_variable" "$testing"; then
+  echo "This Xcode's Swift Testing doesn't read $width_variable, which keeps the" >&2
+  echo "suite from starving its own tests. Find what replaced it for script/test.sh." >&2
+  exit 1
+fi
 
 xcodebuild=(xcodebuild -scheme Kit -destination 'platform=macOS' -derivedDataPath .build/xcode -skipPackagePluginValidation)
 skip=()
@@ -77,14 +90,14 @@ done
 {
   run_evidence_header "Kit macOS tests"
   echo "destination: platform=macOS"
-  echo "workers: $workers"
+  echo "tests at once: $width"
   echo "command: ${xcodebuild[*]}"
 } | tee "$results/run-header.txt"
 
 "${xcodebuild[@]}" build-for-testing
 
 status=0
-"${xcodebuild[@]}" -resultBundlePath "$results/KitTests.xcresult" "${workers_arg[@]}" "${skip[@]}" \
+"${xcodebuild[@]}" -resultBundlePath "$results/KitTests.xcresult" "${skip[@]}" \
   test-without-building || status=1
 "${xcodebuild[@]}" -resultBundlePath "$results/KitTimingTests.xcresult" -parallel-testing-enabled NO "${timing_only[@]}" \
   test-without-building || status=1
