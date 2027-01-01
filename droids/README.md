@@ -333,8 +333,11 @@ individual model or tool cycles.
 
 The SDK includes providers for OpenAI Responses, OpenAI Codex, Anthropic,
 Google Gemini (the Interactions API), Cloudflare AI Gateway, OpenCode Zen,
-OpenCode Go, and SubQ Savant (stateless Chat Completions). Custom providers can implement
-`Provider` directly or use `AdaptProvider`.
+OpenCode Go, and SubQ Savant (stateless Chat Completions). `LocalChat` uses a
+text-only Chat Completions service on a literal loopback IP. Pass the endpoint,
+exact served model IDs, and effective token limits to `NewProviders`; the host
+application owns configuration and runtime setup. Custom providers can also
+implement `Provider` directly or use `AdaptProvider`.
 
 The module is pre-1.0. Consumers should pin a version when depending on its
 public API.

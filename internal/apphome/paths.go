@@ -28,13 +28,15 @@ const (
 type Paths struct {
 	Home string
 
-	Database  string
-	Auth      string
-	MCPAuth   string
-	Settings  string
-	MCPConfig string
-	ServerID  string
-	MachineID string
+	Database string
+	Auth     string
+	MCPAuth  string
+	Settings string
+	// LocalModels configures additional loopback model providers.
+	LocalModels string
+	MCPConfig   string
+	ServerID    string
+	MachineID   string
 	// SavedServers lists the servers this home's clients can attach to.
 	SavedServers string
 	// ServerTokens holds the device tokens of saved URL servers.
@@ -174,13 +176,14 @@ func FromHome(home string) Paths {
 	return Paths{
 		Home: home,
 
-		Database:  filepath.Join(home, "kit.db"),
-		Auth:      filepath.Join(home, "auth.json"),
-		MCPAuth:   filepath.Join(home, "mcp-auth.json"),
-		Settings:  filepath.Join(home, "settings.json"),
-		MCPConfig: filepath.Join(home, "mcp.json"),
-		ServerID:  filepath.Join(home, "server-id"),
-		MachineID: filepath.Join(home, "machine-id"),
+		Database:    filepath.Join(home, "kit.db"),
+		Auth:        filepath.Join(home, "auth.json"),
+		MCPAuth:     filepath.Join(home, "mcp-auth.json"),
+		Settings:    filepath.Join(home, "settings.json"),
+		LocalModels: filepath.Join(home, "local-models.json"),
+		MCPConfig:   filepath.Join(home, "mcp.json"),
+		ServerID:    filepath.Join(home, "server-id"),
+		MachineID:   filepath.Join(home, "machine-id"),
 
 		SavedServers: filepath.Join(home, "servers.json"),
 		ServerTokens: filepath.Join(home, "server-tokens.json"),

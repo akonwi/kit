@@ -23,6 +23,8 @@ type openAIChatProvider struct {
 	sessionHeader      string
 	encryptedReasoning bool
 	id                 string
+	localTextOnly      bool
+	replayReasoning    map[string]bool
 }
 
 type chatReasoningSignature struct {
@@ -55,11 +57,11 @@ func (p *openAIChatProvider) runChat(ctx context.Context, model Model, request R
 	if p.keySource != nil {
 		key, err = p.keySource(ctx)
 	}
-	if err != nil || key == "" {
+	if err != nil || (key == "" && !p.localTextOnly) {
 		p.chatError(ctx, model, s, ErrorAuthentication, p.name+" credentials are unavailable")
 		return
 	}
-	messages, err := openAIChatMessages(p.name, request.SystemPrompt, request.Messages, p.reasoningProvider())
+	messages, err := p.messages(model, request.SystemPrompt, request.Messages)
 	if err != nil {
 		p.chatError(ctx, model, s, ErrorProtocol, err.Error())
 		return
@@ -70,11 +72,14 @@ func (p *openAIChatProvider) runChat(ctx context.Context, model Model, request R
 		return
 	}
 	body := map[string]any{"model": model.ID, "messages": messages, "stream": true,
-		"stream_options": map[string]any{"include_usage": true}, "max_tokens": maxTokens}
+		"max_tokens": maxTokens}
+	if !p.localTextOnly {
+		body["stream_options"] = map[string]any{"include_usage": true}
+	}
 	if request.Temperature != nil && model.TemperaturePolicy != TemperatureUnsupported {
 		body["temperature"] = *request.Temperature
 	}
-	if request.Reasoning != "" {
+	if !p.localTextOnly && request.Reasoning != "" {
 		body["reasoning_effort"] = strings.ReplaceAll(request.Reasoning, "off", "none")
 	}
 	if len(request.Tools) > 0 {
@@ -84,13 +89,19 @@ func (p *openAIChatProvider) runChat(ctx context.Context, model Model, request R
 		}
 		body["tools"] = tools
 	}
-	encoded, _ := json.Marshal(body)
+	encoded, err := json.Marshal(body)
+	if err != nil {
+		p.chatError(ctx, model, s, ErrorProtocol, "invalid Chat Completions request")
+		return
+	}
 	httpRequest, err := http.NewRequestWithContext(ctx, http.MethodPost, p.baseURL+"/chat/completions", bytes.NewReader(encoded))
 	if err != nil {
 		p.chatError(ctx, model, s, ErrorTransport, err.Error())
 		return
 	}
-	httpRequest.Header.Set("Authorization", "Bearer "+key)
+	if key != "" {
+		httpRequest.Header.Set("Authorization", "Bearer "+key)
+	}
 	httpRequest.Header.Set("Content-Type", "application/json")
 	httpRequest.Header.Set("Accept", "text/event-stream")
 	httpRequest.Header.Set("User-Agent", "kit/1.0")
@@ -192,6 +203,9 @@ func (p *openAIChatProvider) consumeChat(ctx context.Context, model Model, body 
 			final.Usage = Usage{Input: chunk.Usage.Prompt - chunk.Usage.PromptDetails.Cached, Output: chunk.Usage.Completion, TotalTokens: chunk.Usage.Total, CacheRead: chunk.Usage.PromptDetails.Cached, Reasoning: chunk.Usage.CompletionDetails.Reasoning}
 		}
 		for _, choice := range chunk.Choices {
+			if p.localTextOnly && choice.Delta.Reasoning == "" {
+				choice.Delta.Reasoning = choice.Delta.EncryptedReasoning
+			}
 			if p.encryptedReasoning && choice.Delta.EncryptedReasoning != "" {
 				signature, _ := json.Marshal(chatReasoningSignature{Provider: model.Provider, Value: choice.Delta.EncryptedReasoning})
 				final.Content = append(final.Content, ThinkingContent{Signature: string(signature)})
@@ -232,8 +246,12 @@ func (p *openAIChatProvider) consumeChat(ctx context.Context, model Model, body 
 					call.ID = ToolCallID(delta.ID)
 					call.ProviderCallID = delta.ID
 				}
-				if delta.Function.Name != "" {
-					call.Name = delta.Function.Name
+				if delta.Function.Name != "" && ok {
+					if p.localTextOnly {
+						call.Name += delta.Function.Name
+					} else {
+						call.Name = delta.Function.Name
+					}
 				}
 				call.Arguments = append(call.Arguments, delta.Function.Arguments...)
 				toolCalls[delta.Index] = call
@@ -243,6 +261,10 @@ func (p *openAIChatProvider) consumeChat(ctx context.Context, model Model, body 
 				}
 			}
 			if choice.Finish != "" {
+				if p.localTextOnly && choice.Finish != "stop" && choice.Finish != "length" && choice.Finish != "tool_calls" {
+					p.chatError(ctx, model, s, ErrorProtocol, "unsupported Chat Completions finish reason")
+					return
+				}
 				finished = true
 			}
 			if choice.Finish == "length" {
@@ -257,9 +279,23 @@ func (p *openAIChatProvider) consumeChat(ctx context.Context, model Model, body 
 		p.chatError(ctx, model, s, ErrorTransport, err.Error())
 		return
 	}
-	if !done || !finished {
+	if (!done && !p.localTextOnly) || !finished {
 		p.chatError(ctx, model, s, ErrorProtocol, "incomplete "+p.name+" stream")
 		return
+	}
+	if p.localTextOnly {
+		if (final.StopReason == StopReasonToolUse) != (len(toolCalls) > 0) {
+			p.chatError(ctx, model, s, ErrorProtocol, "invalid Chat Completions tool finish")
+			return
+		}
+		ids := make(map[string]bool, len(toolCalls))
+		for _, call := range toolCalls {
+			if call.ProviderCallID == "" || ids[call.ProviderCallID] || call.Name == "" {
+				p.chatError(ctx, model, s, ErrorProtocol, "invalid Chat Completions tool call identity")
+				return
+			}
+			ids[call.ProviderCallID] = true
+		}
 	}
 	if textIndex >= 0 {
 		s.emit(StreamTextEnd{ContentIndex: textIndex, Text: final.Content[textIndex].(TextContent).Text})
@@ -329,6 +365,18 @@ func classifyOpenAIChatStatus(status int, code, message string) ProviderErrorKin
 }
 
 func openAIChatMessages(providerName, system string, messages []Message, encryptedReasoningProvider string) ([]any, error) {
+	return projectOpenAIChatMessages(providerName, system, messages, encryptedReasoningProvider, false, Model{})
+}
+
+func (p *openAIChatProvider) messages(model Model, system string, messages []Message) ([]any, error) {
+	replay := Model{}
+	if p.replayReasoning[model.ID] {
+		replay = model
+	}
+	return projectOpenAIChatMessages(p.name, system, messages, p.reasoningProvider(), p.localTextOnly, replay)
+}
+
+func projectOpenAIChatMessages(providerName, system string, messages []Message, encryptedReasoningProvider string, textOnly bool, replay Model) ([]any, error) {
 	result := []any{}
 	if system != "" {
 		result = append(result, map[string]any{"role": "system", "content": system})
@@ -336,7 +384,7 @@ func openAIChatMessages(providerName, system string, messages []Message, encrypt
 	for _, message := range messages {
 		switch value := message.(type) {
 		case UserMessage:
-			parts := []any{}
+			parts := []map[string]any{}
 			for _, content := range value.Content {
 				switch item := content.(type) {
 				case TextInput:
@@ -346,13 +394,24 @@ func openAIChatMessages(providerName, system string, messages []Message, encrypt
 				case PromptCommandInput:
 					parts = append(parts, map[string]any{"type": "text", "text": item.Text})
 				case FileInput:
+					if textOnly {
+						return nil, fmt.Errorf("droids: %s Chat Completions accepts text only", providerName)
+					}
 					if !strings.HasPrefix(strings.ToLower(item.MediaType), "image/") {
 						return nil, fmt.Errorf("droids: %s Chat Completions supports only text and image input", providerName)
 					}
 					parts = append(parts, map[string]any{"type": "image_url", "image_url": map[string]any{"url": item.URL}})
 				}
 			}
-			result = append(result, map[string]any{"role": "user", "content": parts})
+			if textOnly {
+				text := make([]string, 0, len(parts))
+				for _, part := range parts {
+					text = append(text, part["text"].(string))
+				}
+				result = append(result, map[string]any{"role": "user", "content": strings.Join(text, "\n")})
+			} else {
+				result = append(result, map[string]any{"role": "user", "content": parts})
+			}
 		case ContextMessage:
 			var text []string
 			for _, content := range value.Content {
@@ -369,11 +428,15 @@ func openAIChatMessages(providerName, system string, messages []Message, encrypt
 			entry := map[string]any{"role": "assistant"}
 			var text []string
 			var calls []any
+			var thinking strings.Builder
 			for _, content := range value.Content {
 				switch item := content.(type) {
 				case TextContent:
 					text = append(text, item.Text)
 				case ThinkingContent:
+					if replay.ID != "" && replay.ID == value.Model && replay.Provider == value.Provider {
+						thinking.WriteString(item.Thinking)
+					}
 					if encryptedReasoningProvider != "" {
 						var signature chatReasoningSignature
 						if json.Unmarshal([]byte(item.Signature), &signature) == nil && signature.Provider == value.Provider && signature.Provider == encryptedReasoningProvider && signature.Value != "" {
@@ -385,6 +448,9 @@ func openAIChatMessages(providerName, system string, messages []Message, encrypt
 				}
 			}
 			entry["content"] = strings.Join(text, "\n")
+			if thinking.Len() > 0 {
+				entry["reasoning_content"] = thinking.String()
+			}
 			if len(calls) > 0 {
 				entry["tool_calls"] = calls
 			}

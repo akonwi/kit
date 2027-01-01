@@ -11,6 +11,9 @@ SubQ's account listing. They do not come from models.dev. A successful account
 listing with no reviewed Savant models empties SubQ's advertised catalog; a
 failed listing keeps it unchanged.
 
+[Local model endpoints](local-models.md) add manually configured models to the
+same catalog without changing cloud listings or refresh.
+
 ## OpenAI Codex models
 
 Codex models have the names, thinking levels, and context windows the service

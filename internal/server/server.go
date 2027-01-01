@@ -233,7 +233,7 @@ func Run(ctx context.Context, options RunOptions) error {
 		if customProviders {
 			return configuredProviderIDs(providers)
 		}
-		return availableProviderIDs(ctx, paths, credentialSources)
+		return withLocalProviderIDs(availableProviderIDs(ctx, paths, credentialSources), providers)
 	}
 	skillLoader, err := skills.NewFilesystemLoader(paths)
 	if err != nil {
@@ -888,6 +888,11 @@ func providersFromEnvironment(ctx context.Context, paths apphome.Paths, reportPr
 	configs = append(configs, droids.Google{APIKey: googleKey, APIKeySource: googleKeySource, ErrorReporter: reportProviderError})
 	subqKey, subqKeySource, subqSource := providerAPIKey(store, auth.SubQProviderID, os.Getenv("SUBQ_API_KEY"))
 	configs = append(configs, droids.SubQ{APIKey: subqKey, APIKeySource: subqKeySource, ErrorReporter: reportProviderError})
+	localConfigs, err := loadLocalProviderConfigs(ctx, paths.LocalModels)
+	if err != nil {
+		return nil, nil, err
+	}
+	configs = append(configs, localConfigs...)
 	providers, err := droids.NewProvidersWithOptions(ctx, droids.RegistryOptions{
 		ModelCatalogCache:   droids.FileModelCatalogCache{Path: paths.ModelCatalogCache},
 		ModelListingFailure: reportListingFailure,
