@@ -212,31 +212,32 @@ struct DictationTests {
         #expect(engine.recordings.first?.canceled == true)
     }
 
-    @Test func cancelingWhileGettingReadyDropsTheRecordingItMakes() async {
+    @Test func cancelingWhileGettingReadyDropsTheRecordingItMakes() async throws {
         let engine = FakeDictationEngine(transcript: "Too late")
-        engine.prepareDelay = .milliseconds(50)
+        let (hold, release) = AsyncStream<Void>.makeStream()
+        engine.hold = hold
         let dictation = Dictation(engine: engine)
         let started = Task { await dictation.start() }
         // Cancel once the engine is making the recording.
-        for _ in 0..<100 where engine.recordings.isEmpty { try? await Task.sleep(for: .milliseconds(1)) }
+        try await eventually { !engine.recordings.isEmpty }
         #expect(dictation.isPreparing)
         dictation.cancel()
+        release.finish()
         #expect(!(await started.value))
         #expect(dictation.phase == .idle)
         #expect(engine.recordings.first?.started == false)
         #expect(engine.recordings.first?.canceled == true)
     }
 
-    @Test func aModelDownloadIsShownWhileGettingReady() async {
+    @Test func aModelDownloadIsShownWhileGettingReady() async throws {
         let engine = FakeDictationEngine(transcript: "Hello")
         engine.installs = true
-        engine.prepareDelay = .milliseconds(500)
+        let (hold, release) = AsyncStream<Void>.makeStream()
+        engine.hold = hold
         let dictation = Dictation(engine: engine)
         let started = Task { await dictation.start() }
-        for _ in 0..<200 where dictation.phase != .preparing(installing: true) {
-            try? await Task.sleep(for: .milliseconds(1))
-        }
-        #expect(dictation.phase == .preparing(installing: true))
+        try await eventually { dictation.phase == .preparing(installing: true) }
+        release.finish()
         #expect(await started.value)
         #expect(dictation.phase == .recording)
     }
@@ -255,7 +256,8 @@ final class FakeDictationEngine: DictationEngine, @unchecked Sendable {
     let transcript: String
     let access: DictationAccess
     let prepareError: Error?
-    var prepareDelay: Duration = .zero
+    /// Getting ready waits for this to finish.
+    var hold: AsyncStream<Void>?
     var installs = false
     var startError: Error?
     private(set) var recordings: [FakeRecording] = []
@@ -274,7 +276,7 @@ final class FakeDictationEngine: DictationEngine, @unchecked Sendable {
         if installs { installing() }
         let recording = FakeRecording(transcript: transcript, startError: startError)
         recordings.append(recording)
-        if prepareDelay > .zero { try await Task.sleep(for: prepareDelay) }
+        if let hold { for await _ in hold {} }
         return recording
     }
 }

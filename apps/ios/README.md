@@ -39,9 +39,8 @@ xcodebuild -project Kit.xcodeproj -scheme Kit \
   -only-testing:KitTests test
 ```
 
-Timing tests can fail on a loaded machine, among them FileFindTests'
-`aLargeFileCountsToTheLimitQuickly` and DictationTests. Rerun a failing one
-alone with `-only-testing:KitTests/<Suite>` and `test-without-building`
+Timing tests, such as some in DictationTests, can fail on a loaded machine.
+Rerun a failing one alone with `-only-testing:KitTests/<Suite>` and `test-without-building`
 before treating it as a regression.
 
 ## UI tests
