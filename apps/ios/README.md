@@ -48,7 +48,7 @@ before treating it as a regression.
 
 `KitUITests` focuses on touch, gesture, scroll, UIKit interop, and single-launch
 navigation wiring that unit tests cannot cover (`GalleryUITests`,
-`DockOverflowUITests`, `LongReplyUITests`, `ComposerUITests`, `ShellUITests`,
+`DockOverflowUITests`, `LongReplyUITests`, `ComposerUITests`,
 `CommentsUITests`, `DictationUITests`, and `SmokeUITests`). Every non-pairing
 suite runs directly against an in-memory `StubServer` scenario
 (`KIT_UITEST_SCENARIO`, Debug builds only), requiring no pairing, no
@@ -113,9 +113,7 @@ session's default OpenAI model uses them:
 `fixtures/dock-overflow/` is the plugin for `test_dock_overflow.sh`.
 
 The essential live-server check before a release is `script/test_pairing.sh`,
-alongside the stubbed `KitUITests` suite above. `test_shell.sh` runs
-`ShellUITests/testUninterruptedBangCommandPreservesExactText` against a paired
-isolated server (`TEST_RUNNER_KIT_SHELL_SESSION`). `test_sign_in.sh` signs in
+alongside the stubbed `KitUITests` suite above. `test_sign_in.sh` signs in
 to an MCP server through the system's sign-in sheet; it makes the simulator
 trust a certificate, so give it a simulator to delete afterwards.
 

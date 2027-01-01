@@ -43,8 +43,6 @@ behavior genuinely requires the live UIKit/SwiftUI runtime.
 - Native sheet detents and nested scroll views (`DockOverflowUITests`).
 - Real scroll-view anchoring while content loads or streams (`LongReplyUITests`,
   `ComposerUITests`).
-- UIKit/SwiftUI focus, keyboard, or `UITextView` typing-transition races
-  (`ShellUITests` uninterrupted `!command`).
 - Navigation wiring for a new primary screen — **add a step to `SmokeUITests`**
   (reusing its single launch) rather than creating a new test class.
 

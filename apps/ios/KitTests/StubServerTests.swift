@@ -69,7 +69,7 @@ struct StubServerTests {
     }
 
     @Test func bashCommandsSimulateCompletionFailureAndAbort() async throws {
-        let scenario = try #require(UITestScenarios.make("shell"))
+        let scenario = try #require(UITestScenarios.make("composer"))
         let server = try #require(scenario.servers.first)
         let client = scenario.network.client(for: server)
         let session = try #require(try await client.sessions().first)

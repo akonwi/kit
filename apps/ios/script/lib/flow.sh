@@ -4,7 +4,7 @@
 #   flow_init
 #   flow_require_home
 #   simulator=$(flow_simulator "${2:-}")
-#   flow_run shell env TEST_RUNNER_KIT_SHELL_SESSION="$title" xcodebuild ...
+#   flow_run pairing env TEST_RUNNER_KIT_PAIRING_LINK="$link" xcodebuild ...
 #   flow_finish
 #
 # `flow_run` never lets `set -e` end the run early: it records each label's
