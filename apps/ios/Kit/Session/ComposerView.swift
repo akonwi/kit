@@ -132,7 +132,6 @@ struct ComposerBar: View {
         .animation(.snappy(duration: 0.2), value: composer.annotations.records.map(\.id))
         .animation(.snappy(duration: 0.2), value: composer.diagrams.items.map(\.id))
         .animation(.snappy(duration: 0.25), value: interactions.docked?.id)
-        .animation(.snappy(duration: 0.25), value: interactions.collapsed)
         .animation(.snappy(duration: 0.2), value: search == nil)
         .animation(.snappy(duration: 0.2), value: composer.command)
         .onAppear { visible = true }
@@ -332,7 +331,8 @@ struct ComposerBar: View {
         if search != nil { return search?.page == .commands ? "Search commands" : "Search" }
         if let command = composer.command { return CommandHint.placeholder(command) }
         if composer.shell != nil { return "Command" }
-        if interactions.collapsed { return "Or reply instead…" }
+        // The same behind the open sheet, so the bar stays still as it folds.
+        if showsPill { return "Or reply instead…" }
         return "Ask Kit…"
     }
 
