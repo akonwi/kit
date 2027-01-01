@@ -6,6 +6,7 @@ import SwiftUI
 /// and an app that draws the same icon elsewhere loads it from ``bundle``,
 /// so each icon has one copy.
 public enum ConversationIcon: String, CaseIterable, Sendable {
+    case arrowElbowDownLeft = "arrow-elbow-down-left"
     case arrowRight = "arrow-right"
     case arrowUp = "arrow-up"
     case arrowUpRight = "arrow-up-right"
@@ -17,6 +18,7 @@ public enum ConversationIcon: String, CaseIterable, Sendable {
     case chatCircle = "chat-circle"
     case chatCircleDots = "chat-circle-dots"
     case check
+    case copy
     case file
     case filePlus = "file-plus"
     case files

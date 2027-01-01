@@ -1,4 +1,5 @@
 import KitClient
+import KitConversationUI
 import KitPresentation
 import KitTranscript
 import SwiftUI
@@ -36,6 +37,8 @@ struct TranscriptList<Header: View>: View {
     /// Whether the transcript has been shown, so returning to it from
     /// another screen doesn't count as opening it.
     @State private var opened = false
+    /// The Wrap choices on code cards, by message.
+    @State private var fenceWraps = FenceWrapState()
 
     var body: some View {
         let messages = TranscriptTail.presenting(messages, draft: draft)
@@ -54,6 +57,7 @@ struct TranscriptList<Header: View>: View {
                             TranscriptRow(message: message, live: live.contains(message.id))
                         }
                     }
+                        .environment(\.fenceWrap, FenceWrapScope(state: fenceWraps, id: message.id))
                         .transcriptRow()
                         // So a reply can be shown from its top.
                         .id(message.id)

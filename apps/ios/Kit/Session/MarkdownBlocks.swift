@@ -38,11 +38,13 @@ struct StreamingReply: View {
 private struct BlockList: View {
     let blocks: [MarkdownContent.Block]
     var images: [Int: MarkdownImageResolver.Reference] = [:]
+    @Environment(\.fenceWrapPosition) private var position
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
                 MarkdownBlockView(block: block, image: images[index])
+                    .environment(\.fenceWrapPosition, position + "/\(index)")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -60,6 +62,7 @@ struct MarkdownBlockView: View {
     let block: MarkdownContent.Block
     var image: MarkdownImageResolver.Reference? = nil
     @Environment(\.markdownDocument) private var document
+    @Environment(\.fenceWrapPosition) private var position
     @Environment(\.markdownImages) private var resolver
 
     var body: some View {
@@ -81,7 +84,7 @@ struct MarkdownBlockView: View {
                 .padding(.top, document && level > 1 ? 6 : 4)
                 .accessibilityAddTraits(.isHeader)
         case .code(let language, let source):
-            CodeBlock(language: language, source: source, labeled: false)
+            CodeBlock(language: language, source: source, wrapping: .offered)
         case .mermaid(let diagram):
             MermaidBlock(diagram: diagram)
         case .figure(let figure):
@@ -98,7 +101,7 @@ struct MarkdownBlockView: View {
             }
         case .list(let items):
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                ForEach(Array(items.enumerated()), id: \.offset) { number, item in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Group {
                             if let done = item.done {
@@ -112,6 +115,7 @@ struct MarkdownBlockView: View {
                         }
                         .frame(minWidth: MarkdownCheckbox.size, alignment: .trailing)
                         BlockList(blocks: item.blocks)
+                            .environment(\.fenceWrapPosition, position + ".\(number)")
                     }
                 }
             }

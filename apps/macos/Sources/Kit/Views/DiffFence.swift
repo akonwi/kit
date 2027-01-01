@@ -1,3 +1,6 @@
+import KitConversationUI
+import KitHighlighting
+import KitPresentation
 import SwiftUI
 
 /// A Markdown diff fence (```diff or ```patch) in the fence card, drawn with
@@ -18,18 +21,16 @@ struct DiffFence: View {
 
     var body: some View {
         let diff = UnifiedDiff(fence: source)
-        let wraps = choice.binding(FenceWrapCard(position: position, language: language, source: source), default: true)
-        // A leading file name brings its own 6pt above it.
-        let top: CGFloat = diff.lines.first.map { if case .header = $0 { 8 } else { 14 } } ?? 14
-        FenceCard(label: language.uppercased(), copy: source, wrap: wraps) {
+        let wraps = choice.binding(FenceWrapCard(position: position, language: language, source: source))
+        FenceCard(label: CodeSyntaxHighlighter.displayName(language), copy: source, wrap: wraps) {
             if wraps.wrappedValue {
-                UnifiedDiffView(diff: diff, fontSize: 12)
-                    .padding(.top, top).padding(.bottom, 14)
+                UnifiedDiffView(diff: diff, style: .fence)
+                    .padding(.vertical, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 KitScrollView(.horizontal) {
-                    UnifiedDiffView(diff: diff, fontSize: 12, wraps: false)
-                        .padding(.top, top).padding(.bottom, 14)
+                    UnifiedDiffView(diff: diff, style: .fence, wraps: false)
+                        .padding(.vertical, 6)
                         .frame(minWidth: viewport, alignment: .leading)
                 }
                 .scrollIndicators(.automatic)

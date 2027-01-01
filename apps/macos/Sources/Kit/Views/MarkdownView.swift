@@ -803,29 +803,29 @@ struct CodeBlock: View {
         } else {
             let card = FenceWrapCard(position: position, language: language, source: source)
             // A tree or diagram keeps its columns until the reader wraps it.
-            let wraps = offersWrap ? choice.binding(card, default: !Self.keepsColumns(source)) : .constant(!Self.keepsColumns(source))
-            FenceCard(label: language.isEmpty ? "CODE" : language.uppercased(), copy: source, wrap: offersWrap ? wraps : nil) {
+            let wraps = offersWrap ? choice.binding(card) : .constant(card.wrapsByDefault)
+            FenceCard(label: CodeSyntaxHighlighter.displayName(language), copy: source, wrap: offersWrap ? wraps : nil) {
                 if wraps.wrappedValue {
-                    HighlightedCodeText(language: language, source: source, continuationIndent: Self.continuationIndent)
-                        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                    code(continuationIndent: Self.continuationIndent)
                 } else {
-                    KitScrollView(.horizontal) {
-                        HighlightedCodeText(language: language, source: source).padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                    KitScrollView(.horizontal) { code(continuationIndent: nil) }
                 }
             }
         }
     }
 
+    private func code(continuationIndent: Int?) -> some View {
+        HighlightedCodeText(language: language, source: source, continuationIndent: continuationIndent, lineHeight: Self.lineHeight)
+            .padding(.horizontal, 14).padding(.top, 8)
+            // A final line break lays out one more, empty line.
+            .padding(.bottom, source.hasSuffix("\n") ? 8 - Self.lineHeight : 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private static let lineHeight: CGFloat = 18
+
     /// Columns past a wrapped line's indentation that its rest starts at.
     static let continuationIndent = 2
-
-    /// Whether `source` draws with box-drawing characters, as a tree or an
-    /// ASCII diagram does, whose columns wrapping would break: it scrolls
-    /// sideways until the reader turns Wrap on.
-    static func keepsColumns(_ source: String) -> Bool {
-        source.unicodeScalars.contains { (0x2500...0x257F).contains($0.value) }
-    }
 }
 
 /// The card fenced Markdown blocks are shown in: a label and a copy action
@@ -833,7 +833,7 @@ struct CodeBlock: View {
 struct FenceCard<Content: View>: View {
     @Environment(\.mica) private var theme
     let label: String
-    /// The text the copy action puts on the pasteboard.
+    /// The text the copy action puts on the pasteboard; empty offers none.
     let copy: String
     /// Where the copy action puts it; tests use a private pasteboard.
     var pasteboard: NSPasteboard = .general
@@ -845,44 +845,24 @@ struct FenceCard<Content: View>: View {
     /// before Copy; nil offers no button.
     var wrap: Binding<Bool>? = nil
     @ViewBuilder let content: Content
-    @State private var copied = false
 
-    /// How far the copy button's hit area reaches past its icon and title.
-    /// It fills the header's height, and the header's padding gives up the
-    /// same space so the button stays where it's drawn.
+    /// How far a header button's hit area reaches past its icon and title.
     static var copyMargin: CGFloat { 8 }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                MetaLabel(text: label)
-                Spacer()
-                if let accessory { accessory }
-                if let open {
-                    Button("Open", icon: .arrowsOutSimple, size: 10, margin: Self.copyMargin, action: open)
-                        .buttonStyle(HoverFillButtonStyle(margin: Self.copyMargin))
-                        .font(.kit(size: 10)).foregroundStyle(theme.muted)
-                }
-                if let wrap {
-                    // On keeps the fill and takes the text colour; hovering
-                    // an off button fills it but leaves it muted.
-                    Button("Wrap", icon: .arrowUDownLeft, size: 10, margin: Self.copyMargin) { wrap.wrappedValue.toggle() }
-                        .buttonStyle(HoverFillButtonStyle(margin: Self.copyMargin, selected: wrap.wrappedValue))
-                        .font(.kit(size: 10)).foregroundStyle(wrap.wrappedValue ? theme.text : theme.muted)
-                        .accessibilityValue(wrap.wrappedValue ? "On" : "Off")
-                        .accessibilityAddTraits(wrap.wrappedValue ? .isSelected : [])
-                }
-                Button(copied ? "Copied" : "Copy", icon: copied ? .check : .copy, size: 10, margin: Self.copyMargin) {
-                    pasteboard.clearContents()
-                    pasteboard.setString(copy, forType: .string)
-                    copied = true
-                }.buttonStyle(HoverFillButtonStyle(margin: Self.copyMargin))
+        MarkdownFence(title: label, copy: copy.isEmpty ? nil : {
+            pasteboard.clearContents()
+            pasteboard.setString(copy, forType: .string)
+        }, wrap: wrap) {
+            if let accessory { accessory }
+            if let open {
+                Button("Open", icon: .arrowsOutSimple, size: 10, margin: Self.copyMargin, action: open)
+                    .buttonStyle(HoverFillButtonStyle(margin: Self.copyMargin))
                     .font(.kit(size: 10)).foregroundStyle(theme.muted)
-            }.padding(.leading, 12).padding(.trailing, 12 - Self.copyMargin).padding(.vertical, 8 - Self.copyMargin)
-            Rule()
+            }
+        } content: {
             content
-        }.background(theme.raised).clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.border, lineWidth: 1))
+        }
     }
 }
 
@@ -914,6 +894,8 @@ struct HighlightedCodeText: View {
     /// Columns past a wrapped line's indentation that its rest starts at;
     /// see `CodeTextView`.
     var continuationIndent: Int? = nil
+    /// The height of each laid-out line; nil for the font's own.
+    var lineHeight: CGFloat? = nil
     @State private var spans: [SyntaxSpan] = []
     @State private var highlightRequest: CodeHighlightRequest?
     private var request: CodeHighlightRequest { .init(source: source, language: language) }
@@ -947,7 +929,7 @@ struct HighlightedCodeText: View {
         // A text view, not `Text`: see `CodeTextView`.
         CodeTextView(source: source, font: Typography.shared.font(size: fontSize, mono: true),
                      color: NSColor(theme.syntax("text", fallback: theme.text)), overlays: overlays,
-                     continuationIndent: continuationIndent)
+                     continuationIndent: continuationIndent, lineHeight: lineHeight)
             .task(id: request) {
                 let current = request
                 do {

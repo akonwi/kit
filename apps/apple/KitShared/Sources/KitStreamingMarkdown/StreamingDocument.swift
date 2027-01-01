@@ -107,11 +107,11 @@ public struct StreamingDocument {
             guard let match = line.firstMatch(of: /^(?:[ \t>]|[-+*] |[0-9]+[.)] )*(?:`{3,}|~{3,})[ \t]*(.+)$/),
                   Figure.isFigure(String(match.1)) else { continue }
             if let title = match.1.firstMatch(of: /\stitle="([^"]+)"/) {
-                return title.1.uppercased()
+                return String(title.1)
             }
-            return FigureBlock(info: String(match.1), source: "").name.uppercased()
+            return FigureBlock(info: String(match.1), source: "").name.capitalized
         }
-        return "FIGURE"
+        return "Figure"
     }
 
     public enum Pending: Equatable { case marker, diagram, figure }

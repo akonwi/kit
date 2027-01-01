@@ -17,7 +17,7 @@ struct FigureBlockView: View {
             if compact {
                 FigureView(figure: figure).compactFence()
             } else {
-                FenceCard(label: (figure.title.isEmpty ? figure.kind.rawValue : figure.title).uppercased(), copy: block.fenced) {
+                FenceCard(label: figure.title.isEmpty ? figure.kind.rawValue.capitalized : figure.title, copy: block.fenced) {
                     FigureView(figure: figure).modifier(StreamingRichReveal()).padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 20)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }

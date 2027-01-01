@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import KitPresentation
 import KitTranscript
 import SwiftUI
@@ -339,31 +340,33 @@ private struct DiffLineRow: View {
     @Environment(\.mica) private var theme
     let kind: ToolDiffLine.Kind
     let text: String
-    var fontSize: CGFloat = 11
+    var style = UnifiedDiffView.Style.well
     var wraps = true
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             Text(kind == .added ? "+" : kind == .removed ? "−" : "")
-                .foregroundStyle(kind == .added ? theme.success : theme.danger)
-                .frame(width: ToolCallDetail.inset, height: UnifiedDiffView.rowHeight)
+                .foregroundStyle(!style.tintsText ? theme.text : kind == .added ? theme.success : theme.danger)
+                .padding(.leading, style.leading ?? 0)
+                .frame(width: style.inset, height: style.rowHeight, alignment: style.leading == nil ? .center : .leading)
                 .accessibilityLabel(kind == .added ? "Added" : kind == .removed ? "Removed" : "")
             if wraps {
-                UnifiedDiffView.wrapping(text.isEmpty ? " " : text, fontSize: fontSize, color: foreground)
+                UnifiedDiffView.wrapping(text.isEmpty ? " " : text, style: style, color: foreground)
                     .padding(.trailing, 12)
             } else {
                 Text(text.isEmpty ? " " : text)
                     .foregroundStyle(foreground).lineLimit(1).textSelection(.enabled)
-                    .frame(height: UnifiedDiffView.rowHeight)
+                    .frame(height: style.rowHeight)
                 Spacer(minLength: 12)
             }
         }
-        .font(.kit(size: fontSize, design: .monospaced))
+        .font(.kit(size: style.fontSize, design: .monospaced))
         .background(background)
     }
 
     private var foreground: Color {
-        switch kind {
+        guard style.tintsText else { return theme.text }
+        return switch kind {
         case .added: theme.text.mix(with: theme.success, by: 0.45)
         case .removed: theme.text.mix(with: theme.danger, by: 0.45)
         case .context: theme.text
@@ -426,90 +429,6 @@ private struct FileLink: View {
     }
 }
 
-/// A unified diff split into file headers, hunks, and lines.
-struct UnifiedDiff: Equatable {
-    enum Line: Equatable {
-        case header(String)
-        case hunk(String)
-        case line(ToolDiffLine.Kind, String)
-    }
-    /// What a source line is, as the terminal client's reference records it
-    /// in `testdata/diffs`.
-    enum Kind: String {
-        case header, hunk, context, removed, added
-    }
-    let lines: [Line]
-
-    /// Whether output reads as a unified diff: a file header and a hunk.
-    static func matches(_ output: String) -> Bool {
-        var header = false, previous = ""
-        for line in output.split(separator: "\n", omittingEmptySubsequences: false) {
-            if line.hasPrefix("diff --git ") || (line.hasPrefix("+++ ") && previous.hasPrefix("--- ")) { header = true }
-            else if line.hasPrefix("@@ ") && header { return true }
-            previous = String(line)
-        }
-        return false
-    }
-
-    /// Whether a Markdown fence's language is a diff.
-    static func isFenceLanguage(_ language: String) -> Bool {
-        ["diff", "patch"].contains(language.trimmingCharacters(in: .whitespaces).lowercased())
-    }
-
-    /// Each line of source with its kind and the text shown after any marker.
-    /// Lines from a file header up to its hunk, or its `+++` line, are header
-    /// lines; inHunk is whether lines before any header are diff lines instead.
-    static func classify(_ source: String, inHunk start: Bool) -> [(kind: Kind, text: String)] {
-        var trimmed = Substring(source)
-        while trimmed.hasSuffix("\n") { trimmed = trimmed.dropLast() }
-        guard !trimmed.isEmpty else { return [] }
-        let source = trimmed.components(separatedBy: "\n")
-        var result: [(kind: Kind, text: String)] = []
-        var inHunk = start
-        for (index, line) in source.enumerated() {
-            let next = index + 1 < source.count ? source[index + 1] : ""
-            let fileHeader = line.hasPrefix("diff --git ") || (line.hasPrefix("--- ") && next.hasPrefix("+++ "))
-            if line.hasPrefix("@@") {
-                inHunk = true
-                result.append((.hunk, line))
-            } else if fileHeader || !inHunk {
-                // A header ends at its new path; what follows is its hunk.
-                inHunk = line.hasPrefix("+++ ")
-                result.append((.header, line))
-            } else if line.hasPrefix("-") {
-                result.append((.removed, String(line.dropFirst())))
-            } else if line.hasPrefix("+") {
-                result.append((.added, String(line.dropFirst())))
-            } else {
-                result.append((.context, line.hasPrefix(" ") ? String(line.dropFirst()) : line))
-            }
-        }
-        return result
-    }
-
-    /// A diff from tool output, which starts at a file header.
-    init(_ output: String) { self.init(output, inHunk: false) }
-
-    /// A Markdown diff fence, whose lines before any file header are changes.
-    init(fence source: String) { self.init(source, inHunk: true) }
-
-    private init(_ source: String, inHunk: Bool) {
-        lines = Self.classify(source, inHunk: inHunk).compactMap { kind, text in
-            switch kind {
-            // Name each file once, by its new path.
-            case .header:
-                guard text.hasPrefix("+++ ") else { return nil }
-                let name = text.dropFirst(4)
-                return .header(String(name.hasPrefix("b/") ? name.dropFirst(2) : name))
-            case .hunk: return .hunk(text)
-            case .context: return .line(.context, text)
-            case .removed: return .line(.removed, text)
-            case .added: return .line(.added, text)
-            }
-        }
-    }
-}
-
 /// A unified diff's rows: file names, muted hunks, and changed lines on the
 /// diff fills with their marker in the inset. Long lines wrap at the width
 /// it's given, each continuing two columns past its own indentation, or
@@ -517,11 +436,31 @@ struct UnifiedDiff: Equatable {
 struct UnifiedDiffView: View {
     @Environment(\.mica) private var theme
     let diff: UnifiedDiff
-    var fontSize: CGFloat = 11
+    var style = Style.well
     var wraps = true
 
-    /// The height of each row a line lays out on.
-    static let rowHeight: CGFloat = 18
+    /// How the rows sit in what holds them.
+    @MainActor struct Style {
+        let fontSize: CGFloat
+        /// The height of each row a line lays out on.
+        let rowHeight: CGFloat
+        /// Where the signs start, or nil to center them in the inset.
+        let leading: CGFloat?
+        /// Where file names, hunks and changed lines start.
+        let inset: CGFloat
+        /// Whether changed text takes some of its fill's color.
+        let tintsText: Bool
+
+        /// In a tool call's well, in line with its other content.
+        static let well = Style(fontSize: 11, rowHeight: 18, leading: nil, inset: ToolCallDetail.inset, tintsText: true)
+        /// In a Markdown fence, one column after the signs.
+        static var fence: Style {
+            let font = Typography.shared.font(size: 12, mono: true)
+            let column = NSAttributedString(string: " ", attributes: [.font: font]).size().width
+            return Style(fontSize: 12, rowHeight: 20, leading: 14, inset: 14 + column, tintsText: false)
+        }
+    }
+
     /// Columns past a wrapped line's indentation that its rest starts at.
     static let continuationIndent = 2
 
@@ -531,15 +470,15 @@ struct UnifiedDiffView: View {
                 switch line {
                 case .header(let name):
                     Text(name).font(.kit(size: 12, weight: .medium))
-                        .padding(.leading, ToolCallDetail.inset).padding(.trailing, 12).padding(.top, 6).padding(.bottom, 2)
+                        .padding(.leading, style.leading ?? style.inset).padding(.trailing, 12).padding(.top, 6).padding(.bottom, 2)
                 case .hunk(let text) where wraps:
-                    Self.wrapping(text, fontSize: fontSize, color: theme.muted)
-                        .padding(.leading, ToolCallDetail.inset).padding(.trailing, 12)
+                    Self.wrapping(text, style: style, color: theme.muted)
+                        .padding(.leading, style.leading ?? style.inset).padding(.trailing, 12)
                 case .hunk(let text):
-                    Text(text).font(.kit(size: fontSize, design: .monospaced)).foregroundStyle(theme.muted)
-                        .lineLimit(1).padding(.leading, ToolCallDetail.inset).frame(height: Self.rowHeight)
+                    Text(text).font(.kit(size: style.fontSize, design: .monospaced)).foregroundStyle(theme.muted)
+                        .lineLimit(1).padding(.leading, style.leading ?? style.inset).frame(height: style.rowHeight)
                 case .line(let kind, let text):
-                    DiffLineRow(kind: kind, text: text, fontSize: fontSize, wraps: wraps)
+                    DiffLineRow(kind: kind, text: text, style: style, wraps: wraps)
                 }
             }
         }
@@ -547,9 +486,9 @@ struct UnifiedDiffView: View {
 
     /// Selectable monospaced text that wraps at the width it's given, a
     /// row's height a line, continuing under its indentation.
-    static func wrapping(_ text: String, fontSize: CGFloat, color: Color) -> some View {
-        CodeTextView(source: text, font: Typography.shared.font(size: fontSize, mono: true), color: NSColor(color),
-                     continuationIndent: continuationIndent, lineHeight: rowHeight)
+    static func wrapping(_ text: String, style: Style, color: Color) -> some View {
+        CodeTextView(source: text, font: Typography.shared.font(size: style.fontSize, mono: true), color: NSColor(color),
+                     continuationIndent: continuationIndent, lineHeight: style.rowHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

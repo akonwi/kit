@@ -1,4 +1,6 @@
 import AppKit
+import KitConversationUI
+import KitPresentation
 import SwiftUI
 import Testing
 @testable import Kit
@@ -122,7 +124,7 @@ import Testing
         let on = Shown(DiffFence(language: "diff", source: Self.diff), scope: FenceWrapScope(state: FenceWrapState(), id: "message:1"))
         #expect(on.find(NSScrollView.self).isEmpty)
         #expect(on.find(CodeNSTextView.self).count == 4)
-        // Each line is one 18-point row unwrapped, so the card is shorter.
+        // Each line is one 20-point row unwrapped, so the card is shorter.
         #expect(off.host.fittingSize.height < on.host.fittingSize.height)
     }
 

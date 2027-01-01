@@ -1,3 +1,4 @@
+import KitConversationUI
 import KitGrammars
 import KitHighlighting
 import KitPresentation
@@ -9,12 +10,24 @@ extension CodeSyntaxHighlighter {
     static let shared = CodeSyntaxHighlighter(grammars: BundledSyntaxGrammars())
 }
 
-/// One line of a code card: its text, colored by syntax, and its diff fill.
+/// One line of a code card: its text, colored by syntax, its diff fill, and
+/// whether it only heads the lines under it.
 struct CodeLine: Equatable {
     enum Fill: Equatable { case none, added, removed }
 
     var text: AttributedString
     var fill: Fill = .none
+    var muted = false
+}
+
+/// How a code card treats lines wider than it is.
+enum CodeWrapping {
+    /// They scroll sideways.
+    case never
+    /// They wrap, unless box drawings would lose their columns.
+    case fixed
+    /// They wrap until the reader turns Wrap off in the card's header.
+    case offered
 }
 
 /// Fenced code or a tool's file content, colored by `syntax` once
@@ -24,29 +37,45 @@ struct CodeBlock: View {
     /// and fills a diff's lines.
     let language: String
     let source: String
-    /// Whether `language` shows above the code. Empty shows none either way.
-    var labeled = true
     /// The language to color the code as, when it differs from `language`.
     var syntax: String?
     /// The color of text that has no syntax color.
     var tone: Color = Theme.text
+    var wrapping = CodeWrapping.never
     /// The colored lines and the code they were colored for.
     @State private var colored: (request: CodeHighlightRequest, lines: [AttributedString])?
     /// A file's find marks, by the source of the code they're in.
     @Environment(\.findCodeMarks) private var findMarks
+    @Environment(\.fenceWrapPosition) private var position
+    private var choice = FenceWrapChoice()
+
+    init(language: String, source: String, syntax: String? = nil, tone: Color = Theme.text, wrapping: CodeWrapping = .never) {
+        self.language = language
+        self.source = source
+        self.syntax = syntax
+        self.tone = tone
+        self.wrapping = wrapping
+    }
 
     private var request: CodeHighlightRequest { .init(source: source, language: syntax ?? language) }
 
     private var lines: [CodeLine] {
         let colored = colored?.request == request ? colored!.lines : CodeColoring.lines(source, spans: [])
         let texts = FindMarks.apply(findMarks[source] ?? [], toLines: colored)
-        return texts.map { text in
-            CodeLine(text: text, fill: language == "diff" ? CodeColoring.fill(String(text.characters)) : .none)
-        }
+        return UnifiedDiff.isFenceLanguage(language) ? CodeColoring.diff(source, texts: texts) : texts.map { CodeLine(text: $0) }
     }
 
     var body: some View {
-        CodeCard(label: labeled ? language : "", lines: lines, copy: source, tone: tone)
+        let card = FenceWrapCard(position: position, language: language, source: source)
+        let offered = choice.binding(card)
+        let wraps = switch wrapping {
+        case .never: false
+        case .fixed: card.wrapsByDefault
+        case .offered: offered.wrappedValue
+        }
+        CodeCard(label: CodeSyntaxHighlighter.displayName(language), lines: lines, copy: source, tone: tone,
+                 lineHeight: UnifiedDiff.isFenceLanguage(language) ? 20 : 18,
+                 wraps: wraps, wrap: wrapping == .offered ? offered : nil)
             .task(id: request) {
                 let current = request
                 guard let spans = await CodeColoring.spans(for: current) else { return }
@@ -76,82 +105,74 @@ struct EditDiffBlock: View {
     }
 }
 
-/// A fenced block's card: raised, its label in mono above what it holds.
-/// A long press copies `copy`. `accessory` sits at the label's end, and
-/// keeps the row when there's no label.
+/// A fenced block's card, which a long press copies `copy` from.
+/// `accessory` sits at the label's end, and keeps the header when there's no
+/// label.
 struct FenceCard<Content: View, Accessory: View>: View {
     let label: String
     let copy: String
     var copyTitle = "Copy"
+    var wrap: Binding<Bool>?
     @ViewBuilder var accessory: () -> Accessory
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if !label.isEmpty || Accessory.self != EmptyView.self {
-                HStack(spacing: 8) {
-                    if !label.isEmpty {
-                        Text(label)
-                            .font(.system(size: 12, design: .monospaced))
-                            .foregroundStyle(Theme.muted)
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                    accessory()
-                }
-                .padding(.horizontal, 12)
-                .padding(.top, 2)
-                .padding(.bottom, 6)
-            }
-            content()
-        }
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
-        .overlay { RoundedRectangle(cornerRadius: Theme.controlRadius).strokeBorder(Theme.border, lineWidth: 0.5) }
-        .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius))
-        .contextMenu {
-            Button(copyTitle, systemImage: "doc.on.doc") { UIPasteboard.general.string = copy }
-        }
+        MarkdownFence(title: label, copyTitle: copyTitle, copy: { UIPasteboard.general.string = copy }, wrap: wrap,
+                      accessory: accessory, content: content)
     }
 }
 
 extension FenceCard where Accessory == EmptyView {
-    init(label: String, copy: String, copyTitle: String = "Copy", @ViewBuilder content: @escaping () -> Content) {
-        self.init(label: label, copy: copy, copyTitle: copyTitle, accessory: { EmptyView() }, content: content)
+    init(label: String, copy: String, copyTitle: String = "Copy", wrap: Binding<Bool>? = nil,
+         @ViewBuilder content: @escaping () -> Content) {
+        self.init(label: label, copy: copy, copyTitle: copyTitle, wrap: wrap, accessory: { EmptyView() }, content: content)
     }
 }
 
-/// Code lines on a raised card that scrolls sideways. A long press copies
+/// Code lines in a card, wrapped or scrolling sideways. A long press copies
 /// `copy`.
 private struct CodeCard: View {
     let label: String
     let lines: [CodeLine]
     let copy: String
     var tone: Color = Theme.text
+    var lineHeight: CGFloat = 18
+    var wraps = false
+    var wrap: Binding<Bool>?
     /// The visible width, so line fills reach the card's edge.
     @State private var width: CGFloat = 0
 
     var body: some View {
-        FenceCard(label: label, copy: copy, copyTitle: "Copy Code") {
-            ScrollView(.horizontal) {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                        Text(line.text.characters.isEmpty ? AttributedString(" ") : line.text)
-                            .font(.system(size: 12, design: .monospaced))
-                            .foregroundStyle(tone)
-                            .lineSpacing(18 - 12 * 1.2)
-                            .fixedSize()
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(fill(line.fill))
-                    }
+        FenceCard(label: label, copy: copy, copyTitle: "Copy Code", wrap: wrap) {
+            if wraps {
+                code
+            } else {
+                ScrollView(.horizontal) {
+                    code.frame(minWidth: width, alignment: .leading)
                 }
-                .frame(minWidth: width, alignment: .leading)
+                .scrollIndicators(.hidden)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             }
-            .scrollIndicators(.hidden)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        }
+    }
+
+    /// Lines with fills are a row each, so a fill covers its whole line.
+    @ViewBuilder private var code: some View {
+        if lines.contains(where: { $0.fill != .none || $0.muted }) {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    CodeText(lines: [line.text], tone: line.muted ? Theme.muted : tone, lineHeight: lineHeight,
+                             signed: !line.muted)
+                        .padding(.horizontal, 14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(fill(line.fill))
+                }
+            }
+            .padding(.vertical, 6)
+        } else {
+            CodeText(lines: lines.map(\.text), tone: tone, lineHeight: lineHeight)
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -256,11 +277,18 @@ enum CodeColoring {
         }.joined(separator: "\n")
     }
 
-    /// The fill of a line of fenced diff text.
-    static func fill(_ line: String) -> CodeLine.Fill {
-        if line.hasPrefix("+") && !line.hasPrefix("+++") { return .added }
-        if line.hasPrefix("-") && !line.hasPrefix("---") { return .removed }
-        return .none
+    /// Fenced diff text's lines as written, with its changes filled and its
+    /// hunk and file headings muted.
+    static func diff(_ source: String, texts: [AttributedString]) -> [CodeLine] {
+        let kinds = UnifiedDiff.classify(source, inHunk: true).map(\.kind)
+        return texts.enumerated().map { index, text in
+            switch index < kinds.count ? kinds[index] : .context {
+            case .added: CodeLine(text: text, fill: .added)
+            case .removed: CodeLine(text: text, fill: .removed)
+            case .header, .hunk: CodeLine(text: text, muted: true)
+            case .context: CodeLine(text: text)
+            }
+        }
     }
 
     /// A syntax role's color.

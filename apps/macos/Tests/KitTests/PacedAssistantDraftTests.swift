@@ -260,9 +260,9 @@ extension PacedAssistantDraftTests {
         var stream = StreamingDocument(links: .web)
         stream.append("```stat title=\"This")
         stream.reveal(phraseSize: 1, acceleration: 0, step: true)
-        #expect(stream.figureLabel == "STAT")
+        #expect(stream.figureLabel == "Stat")
         stream.append(" week\"\n120 reviews\n")
         stream.reveal(phraseSize: 1, acceleration: 0, step: true)
-        #expect(stream.figureLabel == "THIS WEEK")
+        #expect(stream.figureLabel == "This week")
     }
 }

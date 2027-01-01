@@ -133,7 +133,7 @@ struct MermaidBlock: View {
 
     private func notDrawnSource(_ notDrawn: KitMermaid.NotDrawn) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            CodeBlock(language: "mermaid", source: diagram.source, labeled: false)
+            CodeBlock(language: "mermaid", source: diagram.source, wrapping: .fixed)
             Text("Diagram not drawn: \(notDrawn.reason)")
                 .font(.system(size: 13)).italic().foregroundStyle(Theme.muted)
         }

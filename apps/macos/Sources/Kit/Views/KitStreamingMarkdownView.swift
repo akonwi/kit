@@ -19,7 +19,7 @@ struct KitStreamingMarkdownView: View {
             }
             switch pending {
             case .diagram, .figure:
-                StreamingRichPlaceholder(label: pending == .diagram ? "MERMAID" : stream.document.figureLabel,
+                StreamingRichPlaceholder(label: pending == .diagram ? "Mermaid" : stream.document.figureLabel,
                                          animated: placeholderAnimated)
             default: EmptyView()
             }

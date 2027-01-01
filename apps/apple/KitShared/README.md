@@ -174,8 +174,8 @@ position of a row within the app.
 
 ### Markdown blocks
 
-`MarkdownBlockTests` renders callouts, tables and task boxes the same way. Compare
-them on `Kit/apple/flows/markdown`; text wraps at the board's 556 pt on Mac
+`MarkdownBlockTests` renders callouts, tables, fence cards and task boxes the
+same way. Compare them on `Kit/apple/flows/markdown`; text wraps at the board's 556 pt on Mac
 and 370 pt on iPhone.
 
 | PNG | Mac ref | iPhone ref |
@@ -183,6 +183,7 @@ and 370 pt on iPhone.
 | callout-note / -tip / -important | `n5m` / `n5s` / `n5y` | `n73` / `n79` / `n7f` |
 | callout-warning / -caution | `n64` / `n6b` | `n7l` / `n7r` |
 | table | `n52` | `n6l` |
+| fence-wrapped (header only) | `nam` | `nmy` |
 
 Table columns are sized to their text, so the last two sit 13 to 23 pt further
 right than on the boards, whose columns are fixed shares of the width.

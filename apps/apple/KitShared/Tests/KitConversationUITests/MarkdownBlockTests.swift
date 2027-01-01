@@ -109,6 +109,26 @@ struct MarkdownBlockTests {
         #expect(MarkdownTableSizing.widths(ideal: [], offered: 300) == [])
     }
 
+    /// The card's 44-point header, its content, and 6 points under it. The
+    /// header goes when there's nothing to put in it.
+    @Test(arguments: [false, true])
+    func fences(dark: Bool) throws {
+        let theme = markdownTheme(dark: dark)
+        #if os(macOS)
+        let width: CGFloat = 556, scale = 2
+        #else
+        let width: CGFloat = 370, scale = 3
+        #endif
+        let code = Color.clear.frame(height: 124)
+        for (wraps, name) in [(true, "wrapped"), (false, "unwrapped")] {
+            let image = try render(MarkdownFence(title: "Swift", copy: {}, wrap: .constant(wraps)) { code }.background(theme.surface),
+                                   name: "fence-\(name)", width: width, theme: theme)
+            #expect(image.width == Int(width) * scale && image.height == 174 * scale)
+        }
+        let bare = try render(MarkdownFence(title: "", copy: {}) { code }, name: "fence-bare", width: width, theme: theme)
+        #expect(bare.height == 136 * scale)
+    }
+
     private func markdownTheme(dark: Bool) -> ConversationTheme {
         var theme = fixtureTheme(dark: dark)
         func color(_ red: Double, _ green: Double, _ blue: Double) -> Color {
