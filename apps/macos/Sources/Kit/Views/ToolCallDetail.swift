@@ -283,7 +283,8 @@ struct ToolCallDetail: View {
     @ViewBuilder private var ask: some View {
         let ask = value.ask
         VStack(alignment: .leading, spacing: 6) {
-            if let detail = ask.detail { MarkdownView(source: detail).foregroundStyle(theme.muted) }
+            if let detail = ask.detail { MarkdownView(source: detail)
+                .environment(\.markdownTextStyle, MarkdownTextStyle(color: NSColor(theme.muted))) }
             if tool.name == "guided_questions" {
                 ForEach(Array(ask.answers.enumerated()), id: \.offset) { _, item in
                     HStack(alignment: .firstTextBaseline, spacing: 12) {

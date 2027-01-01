@@ -128,7 +128,8 @@ private struct DockMarkdown: View {
     let source: String
 
     var body: some View {
-        MarkdownView(source: source, size: 12).foregroundStyle(theme.muted)
+        MarkdownView(source: source, size: 12)
+            .environment(\.markdownTextStyle, MarkdownTextStyle(color: NSColor(theme.muted)))
             .environment(\.compactCodeBlocks, true)
     }
 }

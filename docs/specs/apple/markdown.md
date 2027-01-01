@@ -3,8 +3,9 @@
 Read an answer as one document, even when a paragraph leads into a chart,
 a code sample or a diagram. Keep the same content, order and meaning on
 both platforms. Use one set of shared Markdown views and styles. At the same
-width, text size and theme, a narrow Mac tile and Chat render the same blocks with the
-same actions. Reflow on measurement, never on a platform check. Keep native
+width and theme, a narrow Mac tile and Chat render the same blocks with the
+same actions, each at its platform's [text size](#reading-a-reply-01).
+Reflow on measurement, never on a platform check. Keep native
 navigation and gesture handling outside the renderer.
 
 The nine boards on `Kit/apple/flows/markdown` are exported to
@@ -21,8 +22,10 @@ markers, quote rules and the outside of block cards start at the same edge.
 Leave 10 pt between blocks. Don't multiply that gap for blank source lines.
 Keep deliberate line breaks; a soft break in prose is a space.
 
-At standard size, use 16/24 pt body text, semibold 20, 18 and 16 pt
-headings for H1, H2 and H3–6, and 12/18 pt code. Leave 4 pt extra above
+At standard size, use 12/18 pt code. On iPhone use 16/24 pt body text and
+semibold 20, 18 and 16 pt headings for H1, H2 and H3–6. The Mac uses 14 pt
+body text with 5 pt between lines, and 20, 17 and 15 pt headings. Its excerpts
+on these boards draw body text at 16 pt; build it at 14. Leave 4 pt extra above
 headings, 6 pt between list items and 8 pt between marker and text.
 Respect the reader’s text size and remeasure rather than clipping.
 

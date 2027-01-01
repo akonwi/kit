@@ -54,13 +54,12 @@ struct MarkdownBlocks: View {
                     case .paragraph(let value):
                         if let image = images[index] {
                             MarkdownImageView(resolver: resolver ?? .shared, reference: image, maxWidth: 480) {
-                                MarkdownInline(value: value, lineSpacing: 5)
+                                MarkdownInline(value: value, size: size, lineSpacing: 5)
                             }.loadsOnAppear()
-                        } else { MarkdownInline(value: value, lineSpacing: 5) }
+                        } else { MarkdownInline(value: value, size: size, lineSpacing: 5) }
                     case .heading(let level, let value):
                         MarkdownInline(value: value,
-                                       font: Typography.shared.font(size: compactHeadings ? size : level == 1 ? 20 : level == 2 ? 17 : 15,
-                                                                    weight: .semibold, mono: false))
+                                       size: compactHeadings ? size : level == 1 ? 20 : level == 2 ? 17 : 15, weight: .semibold)
                             .padding(.top, compactHeadings ? 2 : 4)
                             .accessibilityAddTraits(.isHeader)
                     case .code(let language, let value): CodeBlock(language: language, source: value)
@@ -83,7 +82,7 @@ struct MarkdownBlocks: View {
                                     .environment(\.fenceWrapPosition, position + "/\(index).\(number)")
                             }
                         }
-                    case .table(let table): MarkdownTable(table: table)
+                    case .table(let table): MarkdownTable(table: table, size: size)
                     case .rule: Rule().padding(.vertical, 4)
                     case .properties(let properties): MarkdownProperties(properties: properties)
                     }
@@ -553,11 +552,15 @@ struct MarkdownInline: View {
     @Environment(\.markdownTextStyle) private var textStyle
     let value: AttributedString
     var expandsVertically = true
-    /// The text's font and colour. A caller that styles it with `.font` or
-    /// `.foregroundStyle` can't have that read back once resolved, so it
-    /// passes them here instead.
-    var font: NSFont? = nil
+    /// The text's style. `SelectableText` can't read back a parent's `.font`,
+    /// `.fontWeight`, `.foregroundStyle`, `.multilineTextAlignment` or
+    /// `.lineLimit`, so a caller passes them here instead.
+    var size: CGFloat = 14
+    var weight: NSFont.Weight = .regular
+    var mono = false
     var color: NSColor? = nil
+    var alignment: NSTextAlignment = .natural
+    var singleLine = false
     /// Extra space between lines, as `Text.lineSpacing` gives.
     var lineSpacing: CGFloat = 0
 
@@ -568,9 +571,14 @@ struct MarkdownInline: View {
     /// ellipsis.
     var body: some View {
         SelectableText(value: styled, color: color ?? textStyle?.color ?? NSColor(theme.text),
-                       font: font ?? textStyle?.font ?? Typography.shared.font(size: 14, weight: .regular, mono: false),
-                       lineSpacing: lineSpacing)
+                       font: font, lineSpacing: lineSpacing, alignment: alignment, singleLine: singleLine)
             .fixedSize(horizontal: false, vertical: expandsVertically)
+    }
+
+    private var font: NSFont {
+        let font = Typography.shared.font(size: size, weight: weight, mono: mono)
+        guard textStyle?.italic == true else { return font }
+        return NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
     }
 
     private var styled: AttributedString {
@@ -632,6 +640,7 @@ extension SessionMentions {
 private struct MarkdownTable: View {
     @Environment(\.mica) private var theme
     let table: MarkdownContent.TableContent
+    var size: CGFloat = 14
 
     /// Columns share the width the table is offered, and a table too narrow
     /// for readable columns scrolls sideways at their narrowest. The table's
@@ -661,9 +670,8 @@ private struct MarkdownTable: View {
 
     private func cells(_ values: [AttributedString], header: Bool) -> some View {
         ForEach(0..<table.header.count, id: \.self) { index in
-            MarkdownInline(value: values.indices.contains(index) ? values[index] : AttributedString())
-                .fontWeight(header ? .semibold : .regular)
-                .multilineTextAlignment(textAlignment(index))
+            MarkdownInline(value: values.indices.contains(index) ? values[index] : AttributedString(),
+                           size: size, weight: header ? .semibold : .regular, alignment: textAlignment(index))
                 .frame(maxWidth: .infinity, alignment: alignment(index))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(10)
@@ -674,12 +682,12 @@ private struct MarkdownTable: View {
         }
     }
 
-    private func textAlignment(_ index: Int) -> TextAlignment {
-        guard table.alignments.indices.contains(index) else { return .leading }
+    private func textAlignment(_ index: Int) -> NSTextAlignment {
+        guard table.alignments.indices.contains(index) else { return .left }
         switch table.alignments[index] {
-        case .leading: return .leading
+        case .leading: return .left
         case .center: return .center
-        case .trailing: return .trailing
+        case .trailing: return .right
         }
     }
 
@@ -704,11 +712,9 @@ struct MarkdownProperties: View {
     var body: some View {
         MarkdownPropertiesLayout {
             ForEach(Array(properties.enumerated()), id: \.offset) { _, property in
-                MarkdownInline(value: property.key)
-                    .font(.kit(size: 13))
-                    .foregroundStyle(theme.muted)
+                MarkdownInline(value: property.key, size: 13, color: NSColor(theme.muted))
                 if property.raw {
-                    MarkdownInline(value: property.value).font(.kit(size: 12, design: .monospaced))
+                    MarkdownInline(value: property.value, size: 12, mono: true)
                 } else {
                     MarkdownInline(value: property.value)
                 }

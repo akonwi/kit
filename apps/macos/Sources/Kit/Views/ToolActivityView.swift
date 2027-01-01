@@ -172,10 +172,7 @@ struct ToolReasoning: View {
 
     var body: some View {
         MarkdownView(source: source)
-            .environment(\.markdownTextStyle, MarkdownTextStyle(
-                font: NSFontManager.shared.convert(Typography.shared.font(size: 14, weight: .regular, mono: false),
-                                                  toHaveTrait: .italicFontMask),
-                color: NSColor(theme.muted)))
+            .environment(\.markdownTextStyle, MarkdownTextStyle(italic: true, color: NSColor(theme.muted)))
             .padding(.leading, 34).padding(.vertical, 4)
     }
 }
