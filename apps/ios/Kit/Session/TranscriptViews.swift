@@ -232,7 +232,7 @@ private struct ToolDetail: View {
     /// begun, which this leaves out.
     @ViewBuilder private func program(_ run: ProgramRunPresentation) -> some View {
         if run.length != nil {
-            CodeBlock(language: "javascript", source: run.program)
+            CodeBlock(language: "javascript", source: run.program, label: "javascript")
         }
         if tool.failed {
             CodeBlock(language: "", source: tool.output.isEmpty ? "No text output recorded." : tool.output,

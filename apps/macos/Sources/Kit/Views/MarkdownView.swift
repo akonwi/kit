@@ -804,7 +804,7 @@ struct CodeBlock: View {
             let card = FenceWrapCard(position: position, language: language, source: source)
             // A tree or diagram keeps its columns until the reader wraps it.
             let wraps = offersWrap ? choice.binding(card) : .constant(card.wrapsByDefault)
-            FenceCard(label: CodeSyntaxHighlighter.displayName(language), copy: source, wrap: offersWrap ? wraps : nil) {
+            FenceCard(copy: source, wrap: offersWrap ? wraps : nil) {
                 if wraps.wrappedValue {
                     code(continuationIndent: Self.continuationIndent)
                 } else {
@@ -832,7 +832,8 @@ struct CodeBlock: View {
 /// above their content, with a Wrap toggle before Copy when given one.
 struct FenceCard<Content: View>: View {
     @Environment(\.mica) private var theme
-    let label: String
+    /// Names a figure or diagram; code goes without.
+    var label = ""
     /// The text the copy action puts on the pasteboard; empty offers none.
     let copy: String
     /// Where the copy action puts it; tests use a private pasteboard.

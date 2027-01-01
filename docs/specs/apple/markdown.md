@@ -93,8 +93,8 @@ blank lines and source order.
   focus. Reserve its space so nothing shifts. Keep the action available to
   VoiceOver and in the touch long-press menu. Board 04 shows the first
   Mac figure hovered and the others at rest.
-- Show the language when known and **Wrap** in the code header.
-  Start wrapped except for box drawings. Indent continuations two columns
+- Show **Wrap** in the code header, and no language name; the boards still
+  draw one. Start wrapped except for box drawings. Indent continuations two columns
   beyond the source indentation, capped at half the card. Break a long token
   if necessary. With Wrap off, scroll sideways. Remember the choice for each
   block until the view closes. Long-press for **Copy Code** on touch.

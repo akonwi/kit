@@ -37,6 +37,8 @@ struct CodeBlock: View {
     /// and fills a diff's lines.
     let language: String
     let source: String
+    /// What the card's header names it, if anything.
+    var label = ""
     /// The language to color the code as, when it differs from `language`.
     var syntax: String?
     /// The color of text that has no syntax color.
@@ -49,9 +51,10 @@ struct CodeBlock: View {
     @Environment(\.fenceWrapPosition) private var position
     private var choice = FenceWrapChoice()
 
-    init(language: String, source: String, syntax: String? = nil, tone: Color = Theme.text, wrapping: CodeWrapping = .never) {
+    init(language: String, source: String, label: String = "", syntax: String? = nil, tone: Color = Theme.text, wrapping: CodeWrapping = .never) {
         self.language = language
         self.source = source
+        self.label = label
         self.syntax = syntax
         self.tone = tone
         self.wrapping = wrapping
@@ -73,7 +76,7 @@ struct CodeBlock: View {
         case .fixed: card.wrapsByDefault
         case .offered: offered.wrappedValue
         }
-        CodeCard(label: CodeSyntaxHighlighter.displayName(language), lines: lines, copy: source, tone: tone,
+        CodeCard(label: label, lines: lines, copy: source, tone: tone,
                  lineHeight: UnifiedDiff.isFenceLanguage(language) ? 20 : 18,
                  wraps: wraps, wrap: wrapping == .offered ? offered : nil)
             .task(id: request) {

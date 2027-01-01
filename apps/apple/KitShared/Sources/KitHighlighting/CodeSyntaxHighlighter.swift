@@ -81,19 +81,6 @@ public actor CodeSyntaxHighlighter {
         }
     }
 
-    /// What a fence's header calls its language: its usual name, or the
-    /// fence's own label when no grammar covers it.
-    public static func displayName(_ label: String) -> String {
-        switch canonicalLanguage(label) {
-        case "bash": "Shell"
-        case "css", "json", "tsx": label.split(whereSeparator: \.isWhitespace).first.map { $0.uppercased() } ?? ""
-        case "javascript": "JavaScript"
-        case "typescript": "TypeScript"
-        case let name?: name.prefix(1).uppercased() + name.dropFirst()
-        case nil: label.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? ""
-        }
-    }
-
     /// The highlighted spans of a request's source, empty when its language has no grammar.
     public func spans(for request: CodeHighlightRequest) throws -> [SyntaxSpan] {
         guard let name = Self.canonicalLanguage(request.language), !request.source.isEmpty else { return [] }

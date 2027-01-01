@@ -4,7 +4,7 @@ import Testing
 import UIKit
 @testable import Kit
 
-/// A Markdown fence's card: a header naming its language, with Wrap, over
+/// A Markdown fence's card: a header with Wrap, and no language name, over
 /// code that wraps until the reader turns Wrap off.
 @MainActor struct CodeFenceTests {
     static let long = "    let sessions = try await client.sessions(matching: query, limit: 50)"
@@ -15,7 +15,7 @@ import UIKit
         let code = "let a = 1\nlet b = 2\n"
         #expect(height(MarkdownBlocks(source: "```swift\n\(code)```")) == CGFloat(44 + 16 + 36 + 6))
         #expect(height(MarkdownBlocks(source: "```mermaid\n\(code)")) == CGFloat(44 + 16 + 36 + 6))
-        // A tool's output has no language, so no header.
+        // A tool's output doesn't offer Wrap, so it has no header.
         #expect(height(CodeBlock(language: "", source: code)) == CGFloat(6 + 16 + 36 + 6))
     }
 

@@ -1,5 +1,4 @@
 import KitConversationUI
-import KitHighlighting
 import KitPresentation
 import SwiftUI
 
@@ -22,7 +21,7 @@ struct DiffFence: View {
     var body: some View {
         let diff = UnifiedDiff(fence: source)
         let wraps = choice.binding(FenceWrapCard(position: position, language: language, source: source))
-        FenceCard(label: CodeSyntaxHighlighter.displayName(language), copy: source, wrap: wraps) {
+        FenceCard(copy: source, wrap: wraps) {
             if wraps.wrappedValue {
                 UnifiedDiffView(diff: diff, style: .fence)
                     .padding(.vertical, 6)
