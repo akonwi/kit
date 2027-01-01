@@ -5,6 +5,26 @@ import KitPresentation
 import SwiftUI
 import UIKit
 
+/// Whether a request's sheet is up. It reopens only once it has finished
+/// closing: closed again while it still was, SwiftUI never presents it again.
+struct RequestSheet {
+    private(set) var shown = false
+    /// Whether it's on screen, or still leaving it.
+    private var present = false
+
+    mutating func show(_ wanted: Bool) {
+        if !wanted { shown = false } else if !present { shown = true }
+    }
+
+    mutating func appeared() { present = true }
+
+    /// The sheet has left the screen. It opens again if a request wants it.
+    mutating func closed(wanted: Bool) {
+        present = false
+        shown = wanted
+    }
+}
+
 /// The bottom of a session: the status line, then either the request the
 /// session waits on, or the queued follow-ups and the glass capsule with its
 /// one button.
@@ -52,7 +72,8 @@ struct ComposerBar: View {
     @Namespace private var zoom
     private static let requestZoom = "request"
     private var showsPill: Bool { interactions.docked.map { interactions.collapsed || !$0.submitting } ?? false }
-    private var showsRequest: Bool { interactions.docked != nil && !interactions.collapsed }
+    private var showsRequest: Bool { visible && interactions.docked != nil && !interactions.collapsed }
+    @State private var requestSheet = RequestSheet()
 
     /// The session's dictation, shared by its screens' composers so a
     /// recording keeps going on screens over the session.
@@ -136,13 +157,15 @@ struct ComposerBar: View {
         .animation(.snappy(duration: 0.2), value: composer.command)
         .onAppear { visible = true }
         .onDisappear { visible = false }
-        .onChange(of: visible && showsRequest) { _, showing in
+        .onChange(of: showsRequest, initial: true) { _, showing in
             if showing { focused = false }
+            requestSheet.show(showing)
         }
-        .sheet(isPresented: requestPresentation) {
+        .sheet(isPresented: requestPresentation, onDismiss: { requestSheet.closed(wanted: showsRequest) }) {
             if let flow = interactions.docked {
                 SessionInteractionDock(flow: flow, interactions: interactions)
                     .id(flow.id)
+                    .onAppear { requestSheet.appeared() }
                     .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
                     .presentationDragIndicator(.visible)
                     .presentationContentInteraction(.scrolls)
@@ -153,9 +176,11 @@ struct ComposerBar: View {
 
     private var requestPresentation: Binding<Bool> {
         let requestID = interactions.docked?.id
-        return Binding(get: { visible && showsRequest }, set: { showing in
+        return Binding(get: { requestSheet.shown }, set: { showing in
+            guard !showing, requestSheet.shown else { return }
+            requestSheet.show(false)
             // Swiping down only hides the request, and never folds its replacement.
-            if !showing, interactions.docked?.id == requestID { interactions.collapsed = true }
+            if interactions.docked?.id == requestID { interactions.collapsed = true }
         })
     }
 

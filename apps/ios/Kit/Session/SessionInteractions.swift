@@ -62,6 +62,8 @@ final class SessionInteractions {
         if let flow = signIn.flow, !flows.contains(where: { $0 === flow }) { signIn.stop() }
         if let redirect, !flows.contains(where: { $0 === redirect.flow }) { self.redirect = nil }
         if !flows.isEmpty { hold.clear() }
+        // The server can settle an answered request before its reply arrives.
+        else if hold.flow == nil, let sent = previous.first, sent.submitting { hold.hold(sent, for: holdWindow) {} }
         if let first = flows.first, first !== previous.first { collapsed = !agentVisible }
         sendRedirect()
     }
@@ -115,7 +117,8 @@ final class SessionInteractions {
             do {
                 try await client.respond(session, input: input)
                 // It stays in its sending state until something replaces it.
-                hold.hold(flow, for: holdWindow) {}
+                // One already settled has left, or is held, and never returns.
+                if flows.contains(where: { $0 === flow }) { hold.hold(flow, for: holdWindow) {} }
             } catch {
                 // A redirect is good for one try; signing in again gets another.
                 if flow.authorizationRedirect != nil { flow.answers[0].text = "" }

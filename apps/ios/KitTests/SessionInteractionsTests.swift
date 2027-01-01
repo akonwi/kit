@@ -84,6 +84,38 @@ struct SessionInteractionsTests {
         await Self.wait { interactions.docked == nil }
     }
 
+    /// The stream can settle a request before its answer's reply arrives.
+    /// Leaving and coming back would reopen the sheet as it closes.
+    @Test func anAnsweredRequestSettledBeforeItsReplyLeavesOnce() async throws {
+        let client = FakeActionsClient()
+        let interactions = Self.interactions(client, requests: [Self.request("a")], holdWindow: .milliseconds(10))
+        let flow = try #require(interactions.docked)
+        interactions.forward(flow) { $0.confirm(true) }
+        #expect(client.responses.isEmpty)
+        interactions.reconcile(Self.snapshot([]))
+        #expect(interactions.docked === flow)
+        interactions.hold.clear()
+        await Self.wait { client.responses.count == 1 }
+        await SessionComposerTests.settle()
+        #expect(interactions.docked == nil)
+    }
+
+    @Test func aRequestsSheetReopensOnlyOnceItHasClosed() {
+        var sheet = RequestSheet()
+        sheet.show(true)
+        #expect(sheet.shown)
+        sheet.appeared()
+        sheet.show(false)
+        sheet.show(true)
+        #expect(!sheet.shown)
+        sheet.closed(wanted: true)
+        #expect(sheet.shown)
+        // Taken back before it appeared, it has nothing to wait for.
+        sheet.show(false)
+        sheet.show(true)
+        #expect(sheet.shown)
+    }
+
     @Test func cancellingDeclinesTheRequest() async {
         let client = FakeActionsClient()
         let interactions = Self.interactions(client, requests: [Self.request("a")])
