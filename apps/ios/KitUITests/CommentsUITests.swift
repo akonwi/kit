@@ -71,6 +71,27 @@ final class CommentsUITests: XCTestCase {
         XCTAssertTrue(card.isHittable)
     }
 
+    /// Annotate on a diagram's card opens it alone with picking already on,
+    /// so the next tap picks a part to comment on.
+    @MainActor
+    func testAnnotateOnACardOpensTheDiagramReadyToPick() {
+        let app = XCUIApplication.withScenario("diagram")
+        app.launch()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Diagram flow")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        row.tap()
+        let annotate = app.buttons["Annotate the diagram"]
+        XCTAssertTrue(annotate.waitForExistence(timeout: 15))
+        annotate.tap()
+        XCTAssertTrue(app.buttons["mermaid-done"].waitForExistence(timeout: 10))
+        // The part sits in the middle of the space under the title bar.
+        let window = app.windows.firstMatch.frame
+        let bar = app.navigationBars["Diagram"].frame
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: window.midX, dy: (bar.maxY + window.maxY) / 2)).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["diagram-comment-field"].waitForExistence(timeout: 5))
+    }
+
     private func commentTitle(_ app: XCUIApplication) -> String {
         app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Comment on ")).firstMatch.label
     }

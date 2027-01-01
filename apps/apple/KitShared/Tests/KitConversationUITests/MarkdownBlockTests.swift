@@ -128,4 +128,24 @@ struct MarkdownBlockTests {
         let bare = try render(MarkdownFence(title: "", copy: {}) { code }, name: "fence-bare", width: width, theme: theme)
         #expect(bare.height == 136 * scale)
     }
+
+    /// A diagram's controls are 44-point targets in one order. A card too
+    /// narrow for them keeps Open and More.
+    @Test(arguments: [false, true])
+    func diagramToolbars(dark: Bool) throws {
+        let theme = markdownTheme(dark: dark)
+        #if os(macOS)
+        let widths: [CGFloat] = [556, 240], scale = 2
+        #else
+        let widths: [CGFloat] = [370, 240], scale = 3
+        #endif
+        let toolbar = DiagramToolbar(annotating: true, zoomOut: {}, zoomIn: {}, fit: {}, annotate: {}, open: {})
+        for width in widths {
+            let card = MarkdownFence(title: "Mermaid", copy: {}) { toolbar } content: { Color.clear.frame(height: 60) }
+            let image = try render(card.background(theme.surface), name: "diagram-\(Int(width))", width: width, theme: theme)
+            #expect(image.width == Int(width) * scale && image.height == 110 * scale)
+        }
+        #expect(try render(toolbar, name: "toolbar", width: 220, theme: theme).width == 220 * scale)
+        #expect(try render(toolbar, name: "toolbar-more", width: 219, theme: theme).width == 88 * scale)
+    }
 }

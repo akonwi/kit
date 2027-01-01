@@ -37,9 +37,9 @@ struct DiagramPane: View {
                     Rule()
                 }
                 ZStack {
-                    theme.raised
+                    theme.card
                     if let image {
-                        ImageCanvas(image: image, size: picture.size, zoom: zoom, checker: (theme.raised, theme.raised),
+                        ImageCanvas(image: image, size: picture.size, zoom: zoom, checker: (theme.card, theme.card),
                                     smoothsEnlarged: true, overlay: annotationLayer(picture),
                                     overlayTakesPointer: { [annotator] in annotator.annotating },
                                     wheelZooms: workspace.isVisible(pane))
@@ -190,7 +190,7 @@ struct DiagramPicture: Equatable {
     func image(scale: CGFloat, plate: Bool = false) -> CGImage? {
         let content = picture
             .padding(plate ? Self.plateMargin : 0)
-            .background(plate ? theme.raised : .clear)
+            .background(plate ? theme.card : .clear)
             .environment(\.mica, theme)
             .environment(\.displayScale, displayScale)
             .environment(\.colorScheme, theme.dark ? .dark : .light)

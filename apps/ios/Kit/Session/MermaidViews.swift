@@ -1,3 +1,4 @@
+import KitConversationUI
 import KitMermaid
 import KitMermaidScene
 import KitTranscript
@@ -11,13 +12,19 @@ import UIKit
 /// its source with the reason.
 struct MermaidBlock: View {
     let diagram: MermaidDiagram
-    @State private var opened = false
+    @State private var opened: Opening?
     @State private var zoom: MermaidZoomRequest?
     @Environment(\.displayScale) private var displayScale
     /// The card's width, once laid out, which a graphic fits.
     @State private var width: CGFloat?
     @Environment(\.diagramAnnotations) private var annotations
     @Environment(\.colorScheme) private var scheme
+
+    /// How the diagram is opened alone: to read, or to pick a part of.
+    private enum Opening: String, Identifiable {
+        case reading, annotating
+        var id: String { rawValue }
+    }
 
     /// The space either side of a diagram in its card.
     static let inset: CGFloat = 14
@@ -69,9 +76,7 @@ struct MermaidBlock: View {
     /// The card a diagram is drawn in while it's laid out. It is as wide as
     /// any card, so the width a diagram fits is known when it's laid out.
     private var pendingCard: some View {
-        FenceCard(label: "", copy: diagram.source) {
-            EmptyView()
-        } content: {
+        FenceCard(label: "Mermaid", copy: diagram.source) {
             ProgressView()
                 .frame(maxWidth: .infinity, minHeight: Self.pendingHeight)
                 .accessibilityLabel("Laying out the diagram")
@@ -86,27 +91,10 @@ struct MermaidBlock: View {
     private func card(_ graphic: MermaidGraphic, natural: MermaidGraphic) -> some View {
         let image = MermaidImage(diagram: diagram, graphic: graphic, scheme: scheme, displayScale: displayScale,
                                  inset: Self.inset)
-        return FenceCard(label: "", copy: diagram.source) {
-            zoomButton("Zoom out", symbol: "minus", action: .out)
-            zoomButton("Zoom in", symbol: "plus", action: .in)
-            Button { zoom = MermaidZoomRequest(action: .fit) } label: {
-                Text("Fit").font(.system(size: 12, weight: .medium))
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Theme.muted)
-            .accessibilityLabel("Zoom to fit")
-            Button { opened = true } label: {
-                Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.muted)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Open diagram")
-            .accessibilityIdentifier("mermaid-open")
+        return FenceCard(label: "Mermaid", copy: diagram.source) {
+            DiagramToolbar(zoomOut: { zoom = MermaidZoomRequest(action: .out) }, zoomIn: { zoom = MermaidZoomRequest(action: .in) },
+                           fit: { zoom = MermaidZoomRequest(action: .fit) },
+                           annotate: annotations == nil ? nil : { opened = .annotating }, open: { opened = .reading })
         } content: {
             MermaidZoomingView(image: image, inline: true, zoom: zoom)
                 .frame(width: width, height: min(image.size.height, Self.maximumViewportHeight))
@@ -115,20 +103,16 @@ struct MermaidBlock: View {
                 .accessibilityValue(diagram.source)
                 .accessibilityIdentifier("mermaid-diagram")
         }
-        .fullScreenCover(isPresented: $opened) {
-            MermaidScreen(diagram: diagram, graphic: natural, annotations: annotations)
+        .fullScreenCover(item: $opened) { opening in
+            MermaidScreen(diagram: diagram, graphic: natural, annotations: annotations,
+                          annotator: Self.annotator(annotating: opening == .annotating))
         }
     }
 
-    private func zoomButton(_ title: String, symbol: String, action: MermaidZoomRequest.Action) -> some View {
-        Button { zoom = MermaidZoomRequest(action: action) } label: {
-            Image(systemName: symbol).font(.system(size: 13, weight: .medium))
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(Theme.muted)
-        .accessibilityLabel(title)
+    private static func annotator(annotating: Bool) -> DiagramAnnotator {
+        let annotator = DiagramAnnotator()
+        if annotating { annotator.start() }
+        return annotator
     }
 
     private func notDrawnSource(_ notDrawn: KitMermaid.NotDrawn) -> some View {
@@ -180,7 +164,7 @@ struct MermaidScreen: View {
                                                        picked: annotator.selected,
                                                        marked: annotations?.parts(of: diagram.source) ?? []),
                                    pick: { annotator.click($0) }, hover: { annotator.hover($0) })
-                    .background(Theme.raised)
+                    .background(Theme.card)
                     .ignoresSafeArea(edges: annotator.selected == nil ? .bottom : [])
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Mermaid diagram")
@@ -511,7 +495,7 @@ enum MermaidInks {
         case .tagFill: Theme.raised.mix(with: Theme.accent, by: 0.14)
         case .text: Theme.text
         case .secondary: Theme.muted
-        case .card: Theme.raised
+        case .card: Theme.card
         }
     }
 }

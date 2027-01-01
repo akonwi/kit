@@ -31,6 +31,7 @@ enum UITestScenarios {
         case "long-reply": longReplyScenario()
         case "composer": composerScenario()
         case "changes": changesScenario()
+        case "diagram": diagramScenario()
         default: nil
         }
         return scenario.map { UITestScenario(name: name, servers: $0.servers, network: $0.network) }
@@ -387,6 +388,38 @@ enum UITestScenarios {
             }
         )
         return UITestScenario(servers: [defaultServer], network: StubNetwork(server: server))
+    }
+
+    // MARK: Diagram
+
+    /// A reply with a one-node diagram, so the middle of it is a part.
+    private static func diagramScenario() -> UITestScenario {
+        let now = Date()
+        let reply = """
+        The send path:
+
+        ```mermaid
+        flowchart TD
+          Send[Send the draft once]
+        ```
+        """
+        let session = SessionExcerpt(
+            id: "sess_diagram",
+            title: "Diagram flow",
+            sourceTitle: "Kit server",
+            model: "stub/fast",
+            thinking: "off",
+            workspace: "kit",
+            cwd: "/Users/demo/kit",
+            date: timestamp(now.addingTimeInterval(-600)),
+            lastActivity: timestamp(now.addingTimeInterval(-30)),
+            messages: [
+                TranscriptMessage(id: "dg1", role: "user", text: "Draw the send path.", tools: []),
+                TranscriptMessage(id: "dg2", role: "assistant", text: reply, tools: []),
+            ],
+            configurationRevision: 1
+        )
+        return UITestScenario(servers: [defaultServer], network: StubNetwork(server: StubServer(sessions: [session])))
     }
 
     // MARK: Changes & dictation

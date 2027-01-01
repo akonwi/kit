@@ -838,17 +838,12 @@ struct FenceCard<Content: View>: View {
     let copy: String
     /// Where the copy action puts it; tests use a private pasteboard.
     var pasteboard: NSPasteboard = .general
-    /// Opens the content on its own, offered beside Copy when set.
-    var open: (@MainActor () -> Void)? = nil
-    /// A control of the content's own, before Open and Copy.
+    /// The content's own controls, before Copy.
     var accessory: AnyView? = nil
     /// Whether the content wraps its long lines, toggled by a Wrap button
     /// before Copy; nil offers no button.
     var wrap: Binding<Bool>? = nil
     @ViewBuilder let content: Content
-
-    /// How far a header button's hit area reaches past its icon and title.
-    static var copyMargin: CGFloat { 8 }
 
     var body: some View {
         MarkdownFence(title: label, copy: copy.isEmpty ? nil : {
@@ -856,11 +851,6 @@ struct FenceCard<Content: View>: View {
             pasteboard.setString(copy, forType: .string)
         }, wrap: wrap) {
             if let accessory { accessory }
-            if let open {
-                Button("Open", icon: .arrowsOutSimple, size: 10, margin: Self.copyMargin, action: open)
-                    .buttonStyle(HoverFillButtonStyle(margin: Self.copyMargin))
-                    .font(.kit(size: 10)).foregroundStyle(theme.muted)
-            }
         } content: {
             content
         }

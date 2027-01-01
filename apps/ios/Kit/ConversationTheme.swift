@@ -2,6 +2,9 @@ import KitConversationUI
 import SwiftUI
 
 extension Theme {
+    /// The fill of a code, figure or diagram card, as one opaque color.
+    static let card = ConversationTheme.card(surface: surface, text: text)
+
     /// The theme shared conversation views draw with: Kit's palette and the
     /// system font.
     static let conversation = ConversationTheme(

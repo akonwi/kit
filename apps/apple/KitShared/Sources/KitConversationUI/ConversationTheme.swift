@@ -47,6 +47,12 @@ public struct ConversationTheme: Sendable {
         self.makeCapHeight = capHeight ?? { size, _ in (size * 0.7).rounded() }
     }
 
+    /// The fill of a fence card over the conversation, as one opaque color
+    /// for what's drawn to match it.
+    public static func card(surface: Color, text: Color) -> Color {
+        surface.mix(with: text, by: 0.04, in: .device)
+    }
+
     /// The app's interface font at `size`, or its monospaced font for the
     /// monospaced design.
     @MainActor public func font(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {

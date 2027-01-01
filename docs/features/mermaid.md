@@ -33,8 +33,8 @@ notes, and blocks; a class diagram's classes and relationships; an ER
 diagram's entities and relationships; a mindmap's nodes; a pie chart's slices;
 a Gantt chart's tasks and milestones; or a timeline's periods and events.
 
-1. Turn on **Annotate**: under the diagram in the terminal, on the diagram in
-   the macOS app, and in the full-screen diagram on iOS.
+1. Turn on **Annotate**: under the diagram in the terminal, or on the
+   diagram in the macOS and iOS apps. On iOS it opens the diagram full screen.
 2. Hover to see which part you'd pick, then click (or tap) it.
 3. Write the comment and save it. The macOS and iOS apps can take it by
    dictation. In the terminal, Enter saves and Esc cancels.

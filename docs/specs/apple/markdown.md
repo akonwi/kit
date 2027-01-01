@@ -202,7 +202,7 @@ the diagram kind, title when present, source and named controls to VoiceOver.
   then tighter spacing and earlier label wraps, then scale to fit. Keep
   sequences vertical. Cap the inline drawing viewport at 440 pt.
 - Keep zoom, Fit, Annotate, Open and Copy in the same order. Use 44 pt
-  touch targets. If the toolbar cannot fit, move secondary actions into
+  targets. If the toolbar cannot fit, keep Open and move the rest into
   More. Pinch to zoom. Pan with Space-drag or two fingers on a touchscreen.
   Wheel scrolling and one-finger swipes stay with the transcript.
 - Open the original direction in a tab beside Agent or a full-screen
@@ -211,7 +211,8 @@ the diagram kind, title when present, source and named controls to VoiceOver.
 ### Inspect a part (08)
 
 In a session that accepts comments, offer **Annotate** both inline and
-in the viewer. Preview a part on hover. Click or tap to select the smallest
+in the viewer. On iPhone the inline button opens the viewer ready to pick a
+part, since taps and swipes on the card belong to the transcript. Preview a part on hover. Click or tap to select the smallest
 enclosing part or an unambiguous nearby line. Keep the accent outline attached through pan and zoom. Show
 the target summary before the comment field. Typing and dictation share
 that field. **Cancel** discards the draft; **Comment** queues it above the
