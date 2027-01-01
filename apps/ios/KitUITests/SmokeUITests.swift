@@ -56,17 +56,42 @@ final class SmokeUITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.buttons["session-menu"].waitForExistence(timeout: 10))
 
-        // Subagent strip switch -> Main -> back to Sessions -> Settings tab.
+        // Subagent strip switch -> Agent -> back to Sessions -> Settings tab.
         let reviewer = app.buttons["agent-reviewer"]
         XCTAssertTrue(reviewer.waitForExistence(timeout: 5))
         reviewer.tap()
         XCTAssertTrue(app.descendants(matching: .any)["agent-bar"].waitForExistence(timeout: 5))
-        app.buttons["agent-Main"].tap()
+        app.buttons["agent-Agent"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["composer"].firstMatch.waitForExistence(timeout: 5))
 
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 10))
         app.tabBars.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+    }
+
+    /// A lazy row moving from Needs you into the filtered list used to
+    /// keep the old question mark and accessibility label after answering.
+    @MainActor
+    func testAnsweredSessionRejoinsSelectedServerWithoutItsWaitingMark() {
+        let app = XCUIApplication.withScenario("session-list")
+        app.launch()
+        let studio = app.buttons["studio"]
+        XCTAssertTrue(studio.waitForExistence(timeout: 15))
+        studio.tap()
+        let waiting = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Pick a refresh focus, Needs you")).firstMatch
+        XCTAssertTrue(waiting.waitForExistence(timeout: 10))
+        waiting.tap()
+        let decline = app.buttons["Not now"]
+        XCTAssertTrue(decline.waitForExistence(timeout: 10))
+        decline.tap()
+        XCTAssertTrue(decline.waitForNonExistence(timeout: 10))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(studio.waitForExistence(timeout: 10))
+        XCTAssertTrue(studio.isSelected)
+        XCTAssertTrue(app.buttons["Pick a refresh focus, studio"].waitForExistence(timeout: 10))
+        XCTAssertFalse(waiting.exists)
+        XCTAssertFalse(app.staticTexts["Needs you"].exists)
+        XCTAssertFalse(app.staticTexts["Other sessions"].exists)
     }
 }

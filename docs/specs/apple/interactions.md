@@ -98,13 +98,15 @@ The rules on both apps:
 ### Sign in to a server (Mac 4)
 
 - The title is the server's ("Authorize the linear MCP server"). The card
-  shows the page's address, a line saying what to do, a field for the
-  address, and **Open** and **Submit**.
+  shows the page's address, a line saying what to do, and **Open**.
 - The page opens once by itself in a browser tab beside the conversation,
-  with that tab focused. Approve there and Kit catches the redirect and
-  answers for you; nothing needs pasting.
-- Signing in from another browser, paste the address it ends up at and
-  Submit. **Open** brings the page back if its tab was closed.
+  with that tab focused. Approve there, or at the same address in any other
+  browser on this Mac, and Kit receives the redirect, answers for you and
+  closes its page. Nothing is pasted.
+- **Open** brings the page back if its tab was closed. If the redirect
+  arrives but can't be sent, the button is **Try Again** and sends it.
+- While another app holds the redirect's address, only Kit's browser can
+  finish the sign-in, and the line says so.
 - The call waiting on the sign-in shows in the transcript as "Signing in".
 
 ### Asked while you look elsewhere (Mac 5)
@@ -139,6 +141,8 @@ The rules on both apps:
 - Swiping the sheet down, or ⌄, folds it into a bar above the composer:
   **?**, "Waiting for you", the title, and **Answer**. Tapping the bar or
   Answer, or swiping it up, opens the sheet again.
+- The sheet grows out of that bar and shrinks back into it. Once an answer
+  is sent there is nothing to fold, so the sheet shrinks into the composer.
 - A new request opens automatically only while viewing the Agent in Chat,
   even if the last one was folded.
 - The composer's placeholder becomes **Or reply instead…**. Sending a
@@ -221,11 +225,6 @@ The rules on both apps:
   which mark only the current question.
 - **Mac source.** The shipped card shows the plugin's name as plain grey
   text; the design puts it in a pill.
-- **Mac sign-in hint.** The shipped line is "Approve access at this address
-  in Kit's browser, and Kit continues. In another browser, paste the address
-  it ends up at." The design says "Approve access in Kit's browser and Kit
-  continues. Signing in elsewhere? Paste the address that browser ends up
-  at."
 - **Mac transcript.** The shipped transcript shows the waiting tool as
   running. The design says "Needs approval" or "Signing in" in its place.
 - **iPhone × and Skip questions.** The shipped sheet has × to decline a

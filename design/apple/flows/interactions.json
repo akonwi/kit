@@ -5124,7 +5124,7 @@
        "id": "n3hm",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "When an MCP server needs you to sign in, its page opens once in a Kit browser tab beside the conversation, and the card waits. Approve there and Kit catches the redirect and carries on; nothing needs pasting. Signing in from another browser? Paste the address it ends up at and Submit. Open brings the page back if its tab was closed."
+       "text": "When an MCP server needs you to sign in, its page opens once in a Kit browser tab beside the conversation, and the card waits. Approve there, or at the same address in any other browser on this Mac, and Kit receives the redirect, carries on and closes its page. Nothing is pasted. Open brings the page back if its tab was closed."
       }
      ],
      "name": "Heading",
@@ -5625,6 +5625,10 @@
                "children": [
                 {
                  "id": "n3qn",
+                 "component": "AskCard",
+                 "name": "Ask",
+                 "props": {"title": "Authorize the linear MCP server"},
+                 "style": {"margin": [0, 0, 10, 0]},
                  "children": [
                   {
                    "id": "n3qo",
@@ -5650,35 +5654,17 @@
                     "width": "full",
                     "wrap": true
                    },
-                   "text": "Approve access in Kit’s browser and Kit continues. Signing in elsewhere? Paste the address that browser ends up at."
-                  },
-                  {
-                   "id": "n3qs",
-                   "component": "MacField",
-                   "name": "Field",
-                   "props": {"state": "empty", "text": "Paste the address your browser ended up at"},
-                   "style": {"width": "full"}
+                   "text": "Approve access in any browser on this Mac, and Kit continues."
                   },
                   {"id": "n3qt", "fills": "actions", "name": "Spacer", "style": {"grow": 1, "height": 1}},
                   {
                    "id": "n3qu",
-                   "component": "AskButton",
-                   "fills": "actions",
                    "name": "Open",
-                   "props": {"keyed": "no", "label": "Open"}
-                  },
-                  {
-                   "id": "n3qv",
                    "component": "AskButton",
                    "fills": "actions",
-                   "name": "Submit",
-                   "props": {"keyed": "no", "label": "Submit", "variant": "primary"}
+                   "props": {"keyed": "no", "label": "Open", "variant": "primary"}
                   }
-                 ],
-                 "component": "AskCard",
-                 "name": "Ask",
-                 "props": {"title": "Authorize the linear MCP server"},
-                 "style": {"margin": [0, 0, 10, 0]}
+                 ]
                 },
                 {
                  "id": "n3jo",

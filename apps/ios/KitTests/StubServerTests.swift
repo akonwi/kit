@@ -34,6 +34,18 @@ struct StubServerTests {
         #expect(snapshots.last?.activeRunID != nil)
     }
 
+    @Test func sessionListUsesTwoSaveableServersWithSeparateCatalogs() async throws {
+        let scenario = try #require(UITestScenarios.make("session-list"))
+        #expect(scenario.servers.map(\.name) == ["studio", "ranger"])
+        var catalogs: [String: Set<String>] = [:]
+        for server in scenario.servers {
+            #expect(SavedServer.validName(server.name))
+            let client = scenario.network.client(for: server)
+            catalogs[server.name] = Set(try await client.sessions().map(\.id))
+        }
+        #expect(catalogs == ["studio": ["focus", "helper", "lab", "contrast", "notes"], "ranger": ["overview"]])
+    }
+
     @Test func smokeAndChangesScenariosServeDiffsFilesAndSubagents() async throws {
         let smoke = try #require(UITestScenarios.make("smoke"))
         let server = try #require(smoke.servers.first)

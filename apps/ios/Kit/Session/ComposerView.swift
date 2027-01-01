@@ -5,6 +5,26 @@ import KitPresentation
 import SwiftUI
 import UIKit
 
+/// Whether a request's sheet is up. It reopens only once it has finished
+/// closing: closed again while it still was, SwiftUI never presents it again.
+struct RequestSheet {
+    private(set) var shown = false
+    /// Whether it's on screen, or still leaving it.
+    private var present = false
+
+    mutating func show(_ wanted: Bool) {
+        if !wanted { shown = false } else if !present { shown = true }
+    }
+
+    mutating func appeared() { present = true }
+
+    /// The sheet has left the screen. It opens again if a request wants it.
+    mutating func closed(wanted: Bool) {
+        present = false
+        shown = wanted
+    }
+}
+
 /// The bottom of a session: the status line, then either the request the
 /// session waits on, or the queued follow-ups and the glass capsule with its
 /// one button.
@@ -14,6 +34,7 @@ struct ComposerBar: View {
     let interactions: SessionInteractions
     let feed: SessionFeed
     var latest: TranscriptJump? = nil
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Shows a comment in Changes or its file when its chip is tapped.
     var revealComment: ((FileAnnotation) -> Void)? = nil
@@ -44,8 +65,15 @@ struct ComposerBar: View {
     @State private var attaching: AttachmentSource?
     @AppStorage(ComposerControlStyle.storageKey) private var controlStyle = ComposerControlStyle.hold
 
-    @State private var presentsRequest = false
-    private var showsRequest: Bool { interactions.docked != nil && !interactions.collapsed }
+    // Several composers can be retained on the navigation stack. Only the
+    // one on screen should react when Answer expands the shared request.
+    @State private var visible = false
+    /// Joins the request's sheet to its pill.
+    @Namespace private var zoom
+    private static let requestZoom = "request"
+    private var showsPill: Bool { interactions.docked.map { interactions.collapsed || !$0.submitting } ?? false }
+    private var showsRequest: Bool { visible && interactions.docked != nil && !interactions.collapsed }
+    @State private var requestSheet = RequestSheet()
 
     /// The session's dictation, shared by its screens' composers so a
     /// recording keeps going on screens over the session.
@@ -54,8 +82,15 @@ struct ComposerBar: View {
     var body: some View {
         VStack(spacing: 8) {
             statusLine
-            if let flow = interactions.docked, interactions.collapsed {
+            // It stays behind the open sheet, which grows out of it and
+            // shrinks back into it. Once the sheet's answer is on its way
+            // nothing waits, and the sheet shrinks into the composer.
+            if let flow = interactions.docked, showsPill {
                 CollapsedInteractionDock(flow: flow) { interactions.collapsed = false }
+                    .matchedTransitionSource(id: Self.requestZoom, in: zoom) {
+                        $0.clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                    }
+                    .accessibilityHidden(!interactions.collapsed)
                     .transition(.opacity)
             }
             Group {
@@ -118,35 +153,34 @@ struct ComposerBar: View {
         .animation(.snappy(duration: 0.2), value: composer.annotations.records.map(\.id))
         .animation(.snappy(duration: 0.2), value: composer.diagrams.items.map(\.id))
         .animation(.snappy(duration: 0.25), value: interactions.docked?.id)
-        .animation(.snappy(duration: 0.25), value: interactions.collapsed)
         .animation(.snappy(duration: 0.2), value: search == nil)
         .animation(.snappy(duration: 0.2), value: composer.command)
+        .onAppear { visible = true }
+        .onDisappear { visible = false }
         .onChange(of: showsRequest, initial: true) { _, showing in
             if showing { focused = false }
-            presentsRequest = showing
+            requestSheet.show(showing)
         }
-        .sheet(isPresented: requestPresentation, onDismiss: {
-            // Stay on the composer after dismissing. If the visible request was
-            // replaced during the animation, its replacement still gets a pill.
-            if showsRequest { interactions.collapsed = true }
-            presentsRequest = false
-        }) {
+        .sheet(isPresented: requestPresentation, onDismiss: { requestSheet.closed(wanted: showsRequest) }) {
             if let flow = interactions.docked {
                 SessionInteractionDock(flow: flow, interactions: interactions)
                     .id(flow.id)
-                    .presentationDetents([.medium, .large])
+                    .onAppear { requestSheet.appeared() }
+                    .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
                     .presentationDragIndicator(.visible)
                     .presentationContentInteraction(.scrolls)
+                    .navigationTransition(.zoom(sourceID: Self.requestZoom, in: zoom))
             }
         }
     }
 
     private var requestPresentation: Binding<Bool> {
         let requestID = interactions.docked?.id
-        return Binding(get: { presentsRequest }, set: { showing in
-            presentsRequest = showing
+        return Binding(get: { requestSheet.shown }, set: { showing in
+            guard !showing, requestSheet.shown else { return }
+            requestSheet.show(false)
             // Swiping down only hides the request, and never folds its replacement.
-            if !showing, interactions.docked?.id == requestID { interactions.collapsed = true }
+            if interactions.docked?.id == requestID { interactions.collapsed = true }
         })
     }
 
@@ -257,6 +291,9 @@ struct ComposerBar: View {
         .padding(.vertical, 8)
         .frame(minHeight: 56)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .matchedTransitionSource(id: showsPill ? "composer" : Self.requestZoom, in: zoom) {
+            $0.clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        }
         .modifier(AttachmentPickers(composer: composer, source: $attaching))
         .onChange(of: dictation.isActive) { _, active in
             if active { focused = false }
@@ -319,6 +356,8 @@ struct ComposerBar: View {
         if search != nil { return search?.page == .commands ? "Search commands" : "Search" }
         if let command = composer.command { return CommandHint.placeholder(command) }
         if composer.shell != nil { return "Command" }
+        // The same behind the open sheet, so the bar stays still as it folds.
+        if showsPill { return "Or reply instead…" }
         return "Ask Kit…"
     }
 

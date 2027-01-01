@@ -24,9 +24,9 @@ private func scratchDefaults() -> SessionSidebarDefaults {
         #expect(SessionSidebarLayout.clamped(321) == 321)
         #expect(SessionSidebarLayout.clamped(400) == 400)
         #expect(SessionSidebarLayout.clamped(900) == 400)
-        #expect(SessionSidebarLayout.clamped(.nan) == 248)
-        #expect(SessionSidebarLayout.clamped(.infinity) == 248)
-        #expect(SessionSidebarLayout() == SessionSidebarLayout(width: 248, hidden: false))
+        #expect(SessionSidebarLayout.clamped(.nan) == 264)
+        #expect(SessionSidebarLayout.clamped(.infinity) == 264)
+        #expect(SessionSidebarLayout() == SessionSidebarLayout(width: 264, hidden: false))
         #expect(SessionSidebarLayout(width: 1000).width == 400)
     }
 
@@ -47,7 +47,7 @@ private func scratchDefaults() -> SessionSidebarDefaults {
         #expect(remembered.isEmpty)
         #expect(changes == 0)
         // Letting go short of the minimum, but not of the hiding width, stops at the minimum.
-        model.endSidebarDrag(at: 140, from: 248)
+        model.endSidebarDrag(at: 140, from: 264)
         #expect(model.sidebar == SessionSidebarLayout(width: 200, hidden: false))
         #expect(remembered == [SessionSidebarLayout(width: 200, hidden: false)])
         #expect(changes == 1)
@@ -75,8 +75,8 @@ private func scratchDefaults() -> SessionSidebarDefaults {
         model.setSidebarWidth(model.sidebar.width + SessionSidebarLayout.accessibilityStep)
         #expect(model.sidebar.width == 400)
         model.setSidebarWidth(SessionSidebarLayout.defaultWidth)
-        #expect(model.sidebar.width == 248)
-        model.setSidebarWidth(model.sidebar.width - 3 * SessionSidebarLayout.accessibilityStep)
+        #expect(model.sidebar.width == 264)
+        model.setSidebarWidth(model.sidebar.width - 4 * SessionSidebarLayout.accessibilityStep)
         #expect(model.sidebar.width == 200)
         #expect(SessionSidebarResizeHandle.accessibilityValue(248) == "248 points")
         #expect(SessionSidebarResizeHandle.accessibilityValue(200.4) == "200 points")
@@ -117,13 +117,13 @@ private func scratchDefaults() -> SessionSidebarDefaults {
         second.setSidebarHidden(true)
         // Each window keeps its own.
         #expect(first.sidebar == SessionSidebarLayout(width: 360, hidden: false))
-        #expect(second.sidebar == SessionSidebarLayout(width: 248, hidden: true))
+        #expect(second.sidebar == SessionSidebarLayout(width: 264, hidden: true))
         // A new window takes the layout set last, in the second window.
-        #expect(defaults.load() == SessionSidebarLayout(width: 248, hidden: true))
-        #expect(registry.model(for: SessionWindowRequest(windowID: UUID())).sidebar == SessionSidebarLayout(width: 248, hidden: true))
+        #expect(defaults.load() == SessionSidebarLayout(width: 264, hidden: true))
+        #expect(registry.model(for: SessionWindowRequest(windowID: UUID())).sidebar == SessionSidebarLayout(width: 264, hidden: true))
         // A drag still under way isn't a layout set.
         first.dragSidebar(to: 280)
-        #expect(defaults.load() == SessionSidebarLayout(width: 248, hidden: true))
+        #expect(defaults.load() == SessionSidebarLayout(width: 264, hidden: true))
         first.endSidebarDrag(at: 280, from: 360)
         #expect(defaults.load() == SessionSidebarLayout(width: 280, hidden: false))
     }
@@ -140,6 +140,14 @@ private func scratchDefaults() -> SessionSidebarDefaults {
         let registry = SessionWindowRegistry(restoration: WindowRestorationStore(url: url), sidebarDefaults: defaults)
         #expect(registry.restoration.window(window)?.sidebar == nil)
         #expect(registry.model(for: SessionWindowRequest(windowID: window)).sidebar == SessionSidebarLayout(width: 300, hidden: true))
+    }
+
+    @Test func thePreviousDefaultIsStillAValidSavedWidth() throws {
+        let defaults = scratchDefaults()
+        defaults.defaults.set(248.0, forKey: SessionSidebarDefaults.widthKey)
+        #expect(defaults.load().width == 248)
+        let saved = try JSONDecoder().decode(SessionSidebarLayout.self, from: Data(#"{"width":248}"#.utf8))
+        #expect(saved.width == 248)
     }
 
     @Test func savedWidthsOutsideTheLimitsAreClampedAndUnreadableOnesDropped() throws {
@@ -180,7 +188,7 @@ private func scratchDefaults() -> SessionSidebarDefaults {
         #expect(model.sidebarFocusHandoffs == 1)
         // Asking for the state it's already in changes nothing.
         model.setSidebarHidden(false)
-        #expect(remembered == [SessionSidebarLayout(width: 248, hidden: true), SessionSidebarLayout(width: 248, hidden: false)])
+        #expect(remembered == [SessionSidebarLayout(width: 264, hidden: true), SessionSidebarLayout(width: 264, hidden: false)])
     }
 
     @Test func theHiddenToggleMarksATabWaitingForAnAnswerOtherThanTheSelectedOne() {
@@ -350,14 +358,14 @@ private func scratchDefaults() -> SessionSidebarDefaults {
         return model
     }
 
-    @Test func atMinimumWidthTheFirstFamilyStartsRightBelowTheHeader() async throws {
+    @Test func atMinimumWidthTheFirstFamilyKeepsTheTitleAndDisclosureLanes() async throws {
         let model = model()
         let (bitmap, scale) = try await render(SessionSidebar(model: model, placement: .constant(.side))
             .frame(width: model.sidebar.width), size: NSSize(width: 200, height: 400))
-        let top = SessionChrome.rowHeight
-        let disclosure = try ink(bitmap, scale: scale, x: 8, 26, y: top + 8, top + 22)
-        let title = try ink(bitmap, scale: scale, x: 28, 130, y: top + 8, top + 22)
-        #expect(center(disclosure.first) == 17)
+        let top: CGFloat = 60
+        let disclosure = try ink(bitmap, scale: scale, x: 8, 30, y: top + 8, top + 22)
+        let title = try ink(bitmap, scale: scale, x: 30, 130, y: top + 8, top + 22)
+        #expect(center(disclosure.first) == 20)
         #expect(try #require(title.first).lowerBound <= 32)
     }
 

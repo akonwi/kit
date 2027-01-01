@@ -61,6 +61,19 @@ struct SessionInteractionsTests {
         #expect(flow.submitting)
     }
 
+    @Test func aFoldedRequestStaysFoldedThroughItsSendingHold() throws {
+        let interactions = Self.interactions(FakeActionsClient(), requests: [Self.request("a")])
+        let flow = try #require(interactions.docked)
+        flow.submitting = true
+        interactions.hold.hold(flow, for: .seconds(60)) {}
+        interactions.collapsed = true
+        interactions.reconcile(Self.snapshot([]))
+        #expect(interactions.docked === flow)
+        #expect(interactions.collapsed)
+        interactions.hold.clear()
+        #expect(interactions.docked == nil)
+    }
+
     @Test func theAnsweredRequestLeavesWhenTheHoldEnds() async {
         let client = FakeActionsClient()
         let interactions = Self.interactions(client, requests: [Self.request("a")], holdWindow: .milliseconds(10))
@@ -69,6 +82,38 @@ struct SessionInteractionsTests {
         await Self.wait { client.responses.count == 1 }
         interactions.reconcile(Self.snapshot([]))
         await Self.wait { interactions.docked == nil }
+    }
+
+    /// The stream can settle a request before its answer's reply arrives.
+    /// Leaving and coming back would reopen the sheet as it closes.
+    @Test func anAnsweredRequestSettledBeforeItsReplyLeavesOnce() async throws {
+        let client = FakeActionsClient()
+        let interactions = Self.interactions(client, requests: [Self.request("a")], holdWindow: .milliseconds(10))
+        let flow = try #require(interactions.docked)
+        interactions.forward(flow) { $0.confirm(true) }
+        #expect(client.responses.isEmpty)
+        interactions.reconcile(Self.snapshot([]))
+        #expect(interactions.docked === flow)
+        interactions.hold.clear()
+        await Self.wait { client.responses.count == 1 }
+        await SessionComposerTests.settle()
+        #expect(interactions.docked == nil)
+    }
+
+    @Test func aRequestsSheetReopensOnlyOnceItHasClosed() {
+        var sheet = RequestSheet()
+        sheet.show(true)
+        #expect(sheet.shown)
+        sheet.appeared()
+        sheet.show(false)
+        sheet.show(true)
+        #expect(!sheet.shown)
+        sheet.closed(wanted: true)
+        #expect(sheet.shown)
+        // Taken back before it appeared, it has nothing to wait for.
+        sheet.show(false)
+        sheet.show(true)
+        #expect(sheet.shown)
     }
 
     @Test func cancellingDeclinesTheRequest() async {
@@ -136,6 +181,30 @@ struct SessionInteractionsTests {
 }
 
 extension SessionInteractionsTests {
+    @Test func requestsArrivingAwayFromAgentWaitForAnswer() throws {
+        let first = Self.request("a", kind: .value1)
+        let second = Self.request("b", at: 1)
+        let interactions = Self.interactions(FakeActionsClient(), requests: [])
+        interactions.agentVisible = false
+        interactions.reconcile(Self.snapshot([first, second]))
+        #expect(interactions.collapsed)
+        interactions.collapsed = false // Answer in Files
+        let flow = try #require(interactions.docked)
+        flow.answers[0].text = "topic"
+        interactions.reconcile(Self.snapshot([first, second]))
+        #expect(!interactions.collapsed)
+        #expect(interactions.docked?.answers[0].text == "topic")
+        // Another client answers; don't open the next one in its place.
+        interactions.reconcile(Self.snapshot([second]))
+        #expect(interactions.docked?.requestID == second.id)
+        #expect(interactions.collapsed)
+        interactions.agentVisible = true
+        interactions.reconcile(Self.snapshot([second]))
+        #expect(interactions.collapsed)
+        interactions.reconcile(Self.snapshot([Self.request("c")]))
+        #expect(!interactions.collapsed)
+    }
+
     @Test func aFoldedRequestKeepsItsAnswersAndANewOneArrivesOpen() {
         let first = Self.request("a", kind: .value1, title: "Branch name?")
         let interactions = Self.interactions(FakeActionsClient(), requests: [first])

@@ -105,7 +105,7 @@ struct SessionScreen: View {
                                     openTasks: { showingTasks = true }) { showingChecks = true }
                 }
                 if !agents.strip.isEmpty {
-                    AgentStrip(focus: agents, mainNeedsYou: interactions.docked != nil)
+                    AgentStrip(focus: agents, mainNeedsYou: !interactions.flows.isEmpty)
                 }
             }
             // Keep scrollable transcript controls out of the pinned strips.
@@ -159,6 +159,8 @@ struct SessionScreen: View {
                                 commands: ComposerCommands(changes: ChangesFormat.summary(diff), perform: perform)) {
                         feed.reconnect()
                     }
+                    .onAppear { interactions.agentVisible = true }
+                    .onDisappear { interactions.agentVisible = false }
                 }
             }
             .sheet(item: $sheet) { sheet in

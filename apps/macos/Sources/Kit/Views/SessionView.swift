@@ -88,7 +88,9 @@ struct SessionComposerRegion: View {
                 SessionInteractionDock(flow: flow, pendingCount: max(1, state.interactions.count),
                                        takesFocus: false, maxHeight: dockHeight,
                                        focusRequest: dockFocusRequest,
-                                       returnFocus: { state.ui.composerFocus += 1 }) {
+                                       returnFocus: { state.ui.composerFocus += 1 },
+                                       anyBrowser: state.authorizationListener.unavailable !== flow,
+                                       signIn: { _ = state.openAuthorization(flow) }) {
                     state.finishInteraction(cancelled: $0, expected: flow)
                 }
                     .environment(\.dictationSlot, nil)

@@ -16,10 +16,12 @@ struct InteractionTextInput: NSViewRepresentable {
     var caretAtEnd = false
     var focusRequest: UUID?
     var returnFocus: (() -> Void)?
+    var editing: Binding<Bool> = .constant(false)
 
     func makeNSView(context: Context) -> InteractionInputBox {
         let box = InteractionInputBox()
         box.field.delegate = context.coordinator
+        box.field.editing = editing
         if autofocus { requestFocus(box) }
         return box
     }
@@ -42,12 +44,13 @@ struct InteractionTextInput: NSViewRepresentable {
     func updateNSView(_ box: InteractionInputBox, context: Context) {
         context.coordinator.parent = self
         let field = box.field
+        field.editing = editing
         if field.stringValue != text { field.stringValue = text }
-        field.font = Typography.shared.font(size: 13)
+        field.font = Typography.shared.font(size: 14)
         field.textColor = NSColor(theme.text)
         field.isEnabled = context.environment.isEnabled
         field.placeholderAttributedString = NSAttributedString(string: prompt, attributes: [
-            .font: Typography.shared.font(size: 13), .foregroundColor: NSColor(theme.muted)])
+            .font: Typography.shared.font(size: 14), .foregroundColor: NSColor(theme.muted)])
         field.setAccessibilityLabel(prompt)
         if let focusRequest, focusRequest != context.coordinator.lastFocusRequest, field.isEnabled {
             context.coordinator.lastFocusRequest = focusRequest
@@ -82,7 +85,7 @@ struct InteractionTextInput: NSViewRepresentable {
 
 /// The box owns its padding so clicks beside the single-line field still focus it.
 final class InteractionInputBox: NSView {
-    let field = NSTextField()
+    let field = InteractionField()
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -107,5 +110,33 @@ final class InteractionInputBox: NSView {
         guard field.isEnabled else { return }
         window?.makeFirstResponder(field)
         field.selectText(nil)
+    }
+}
+
+/// A field can have the insertion point before the first text change. Follow
+/// the AppKit editor rather than inferring focus from a request to focus it.
+final class InteractionField: NSTextField {
+    var editing: Binding<Bool> = .constant(false)
+
+    override func becomeFirstResponder() -> Bool {
+        let accepted = super.becomeFirstResponder()
+        if accepted { editing.wrappedValue = true }
+        return accepted
+    }
+
+    // Tab from the composer selects the text directly, bypassing becomeFirstResponder.
+    override func selectText(_ sender: Any?) {
+        super.selectText(sender)
+        editing.wrappedValue = currentEditor() != nil
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        super.mouseDown(with: event)
+        editing.wrappedValue = currentEditor() != nil
+    }
+
+    override func textDidEndEditing(_ notification: Notification) {
+        super.textDidEndEditing(notification)
+        editing.wrappedValue = false
     }
 }

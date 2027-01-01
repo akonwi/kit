@@ -24,26 +24,31 @@ private actor AuthorizingClient: ComposerClient {
     func configure(_ session: String, input: WireConfigureSessionInput) async throws -> WireConfigureSessionResult { throw ClientError.http(409) }
     func upload(_ session: String, filename: String, data: Data) async throws -> WireAttachmentInfo { throw ClientError.http(503) }
     func resolveAttachments(_ session: String, ids: [String]) async throws -> WireAttachmentResolution { .init(attachments: [], missingAttachmentIds: ids) }
-    func respond(_ session: String, input: WireInteractionResponse) async throws { responses.append((session, input.value)) }
+    private var failures = 0
+    func failNext() { failures += 1 }
+    func respond(_ session: String, input: WireInteractionResponse) async throws {
+        if failures > 0 { failures -= 1; throw ClientError.http(503) }
+        responses.append((session, input.value))
+    }
 }
 
 @MainActor struct AuthorizationStoreTests {
     private let page = URL(string: "https://auth.example.com/authorize?state=s1")!
     private let callback = URL(string: "http://127.0.0.1:53173/mcp/callback?code=c&state=s1")!
 
-    private func session(_ id: String, authorizing: Bool = false) -> SessionExcerpt {
+    private func session(_ id: String, authorizing: Bool = false, port: UInt16 = 53173) -> SessionExcerpt {
         var session = SessionExcerpt(id: id, title: id, sourceTitle: "Test", model: "model", thinking: "high", workspace: "Test", date: "",
                                      messages: [TranscriptMessage(id: "message", role: "assistant", text: "Connecting", tools: [])])
         if authorizing {
             session.pendingInteractions = [WireInteractionRequest(id: "interaction_authorize", sessionId: id, turnId: "t", toolCallId: "c",
                 kind: .value4, title: "Authorize the docs MCP server", url: page.absoluteString,
-                redirectUri: "http://127.0.0.1:53173/mcp/callback", createdAt: "2026-10-12T00:00:00Z")]
+                redirectUri: "http://127.0.0.1:\(port)/mcp/callback", createdAt: "2026-10-12T00:00:00Z")]
         }
         return session
     }
 
     /// A store attached to the first session, which asks for authorization.
-    private func authorizing(_ ids: [String] = ["a"]) async throws -> (SessionStore, AuthorizingClient, FakeBrowserEngines) {
+    private func authorizing(_ ids: [String] = ["a"], port: UInt16 = 53173) async throws -> (SessionStore, AuthorizingClient, FakeBrowserEngines) {
         // A new request asks for the Dock's attention through the app.
         _ = NSApplication.shared
         let catalog = ids.map { session($0) }
@@ -53,7 +58,7 @@ private actor AuthorizingClient: ComposerClient {
         store.ui.workspace.makeBrowserEngine = engines.make
         store.attach()
         try await eventually { await client.ready("a") }
-        await client.emit(session("a", authorizing: true))
+        await client.emit(session("a", authorizing: true, port: port))
         return (store, client, engines)
     }
 
@@ -115,5 +120,61 @@ private actor AuthorizingClient: ComposerClient {
         #expect(engines.made[0].navigate(callback))
         #expect(workspace.browser(pane)?.url == callback)
         #expect(await client.responses.isEmpty)
+    }
+
+    @Test func anotherBrowsersRedirectAnswersTheRequestAndClosesKitsPage() async throws {
+        let port = try await LoopbackPort.free()
+        let (store, client, engines) = try await authorizing(port: port)
+        defer { store.detach(); store.stop(); withExtendedLifetime(engines) {} }
+        let flow = try #require(store.dockedInteraction)
+        store.openAuthorizationOnce(flow)
+        #expect(store.ui.workspace.root.tiles.count == 2)
+
+        let redirect = URL(string: "http://127.0.0.1:\(port)/mcp/callback?code=c&state=s1")!
+        #expect(try await LoopbackPort.get(redirect.absoluteString).1 == LoopbackRedirectReceiver.page)
+        try await eventually { await client.responses.count == 1 }
+        #expect(await client.responses.map(\.value) == [redirect.absoluteString])
+        #expect(store.ui.workspace.panes == [.conversation])
+        #expect(store.authorizationListener.unavailable == nil)
+    }
+
+    @Test func aTakenAddressLeavesTheSignInToKitsBrowser() async throws {
+        let port = try await LoopbackPort.free()
+        let redirect = URL(string: "http://127.0.0.1:\(port)/mcp/callback?code=c&state=s1")!
+        let taken = try #require(try await LoopbackPort.bind(port, keep: true))
+        defer { taken.cancel() }
+        let (store, client, engines) = try await authorizing(port: port)
+        defer { store.detach(); store.stop() }
+        let flow = try #require(store.dockedInteraction)
+        store.openAuthorizationOnce(flow)
+        try await eventually { store.authorizationListener.unavailable === flow }
+
+        #expect(!engines.made[0].navigate(redirect))
+        try await eventually { await client.responses.count == 1 }
+    }
+
+    @Test func aRequestSettledElsewhereStopsListening() async throws {
+        let port = try await LoopbackPort.free()
+        let (store, client, engines) = try await authorizing(port: port)
+        defer { store.detach(); store.stop(); withExtendedLifetime(engines) {} }
+        store.openAuthorizationOnce(try #require(store.dockedInteraction))
+        #expect(store.authorizationListener.flow != nil)
+        await client.emit(session("a"))
+        #expect(store.authorizationListener.flow == nil)
+    }
+
+    @Test func aRedirectThatCouldNotBeSentIsSentAgain() async throws {
+        let (store, client, engines) = try await authorizing()
+        defer { store.detach(); store.stop() }
+        let flow = try #require(store.dockedInteraction)
+        store.openAuthorizationOnce(flow)
+        await client.failNext()
+        #expect(!engines.made[0].navigate(callback))
+        try await eventually { flow.error != nil }
+        #expect(flow.holdsRedirect)
+
+        store.finishInteraction(cancelled: false, expected: flow)
+        try await eventually { await client.responses.count == 1 }
+        #expect(await client.responses.map(\.value) == [callback.absoluteString])
     }
 }

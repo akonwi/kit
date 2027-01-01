@@ -116,3 +116,58 @@ for iOS with:
 cd apps/apple/KitShared
 xcodebuild -scheme KitShared-Package -destination 'generic/platform=iOS Simulator' build
 ```
+
+## Comparing the interaction controls with Vellum
+
+`MicaActionTests` renders actions, rows and field surfaces offscreen at 2×
+on Mac and 3× on iPhone, with light and dark colors and system fonts. It
+checks dimensions and attaches PNGs. From this directory, with a booted
+simulator's UDID in `SIMULATOR_ID`:
+
+```sh
+export KIT_HOME=$(mktemp -d)
+mkdir -p .build
+out=$(mktemp -d .build/interactions.XXXXXX)
+mkdir "$out/mac"
+swift test --filter MicaActionTests --attachments-path "$out/mac"
+xcodebuild -scheme KitShared-Package -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+  -parallel-testing-enabled NO -only-testing:KitConversationUITests \
+  -resultBundlePath "$out/phone.xcresult" test
+xcrun xcresulttool export attachments --path "$out/phone.xcresult" --output-path "$out/phone"
+```
+
+On `Kit/apple/flows/interactions`, compare with the matching theme and
+`tolerance: 8`. The iPhone manifest maps filenames to suggested names.
+
+| PNG | Mac ref | iPhone ref |
+| --- | --- | --- |
+| deny / allow | `n3pz` / `n3q0` | `n3ul` / `n3um` |
+| options | `n398` | `n3r7` |
+| multiple | `n3qc` | `n3vk` |
+| dots | `n425` | `n426` |
+| field | `n3qs` | — |
+| waiting | `n3mz` (Waiting part) | `n40i` |
+| folded | — | `n3un` |
+
+Close and Collapse are parts, not standalone nodes. Crop `n396` at 2× to
+`48x48+952+14` and `n3r5` at 3× to `84x84+1062+72` for their resting images.
+The iPhone button itself occupies 44×44 pt around that 28 pt slot.
+
+These are isolated controls over the board's backdrop, not a test of the
+glass, app font preferences or sheet layout. Mac rows render without the
+native scroll view; the Mac app tests cover scrolling. Field fixtures put a
+SwiftUI label on the actual surface rather than rendering a native editor.
+The iPhone authorization sheet has no paste field in the design.
+
+For the `session-*` attachments use `Kit/apple/flows/sessions`. The marks
+are parts of a row. Compare the lane at the following pixel rectangles
+within Vellum row screenshots (x, y, width, height), without resizing:
+
+- Mac at 2×: `n1l` waiting, `n1o` working, `n1k` idle, `(440, 10, 36, 36)`.
+  The idle row uses this space for its title if needed.
+- iPhone at 3×: `nni` waiting, `noj` working, `nry` stale,
+  `(60, 33, 60, 66)`. For `nok` (finished), compare `session-idle` at
+  `(126, 33, 60, 66)` because this child row is indented 22 pt.
+
+These renders check the shared mark at rest, not spinner motion or the
+position of a row within the app.

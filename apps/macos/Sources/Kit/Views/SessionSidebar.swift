@@ -9,14 +9,27 @@ struct SessionSidebar: View {
     @State private var scroll = ScrollPosition(idType: String.self)
     @State private var overflow = ListOverflow()
 
+    /// A probe can't prompt for SSH credentials or start a stopped
+    /// server. Keep the launcher available for those explicit actions.
+    static func offersRetry(_ status: ServerStatus, catalogFailed: Bool) -> Bool {
+        switch status {
+        case .connecting, .signInRequired, .serverStopped: false
+        case .connected: catalogFailed
+        case .reconnecting, .unreachable, .incompatible, .needsPairing, .hostKeyChanged: true
+        }
+    }
+
     static let inset: CGFloat = 8
+    static let rowGap: CGFloat = 1
+    static let titleInset: CGFloat = 22
+    static let trailingInset: CGFloat = 10
     /// How far the list fades at an edge with rows hidden past it.
     static let fade: CGFloat = 24
 
     var body: some View {
         let connected = model.servers.connections.filter(\.status.isConnected)
         VStack(spacing: 0) {
-            Color.clear.frame(maxWidth: .infinity).frame(height: SessionChrome.rowHeight)
+            Color.clear.frame(maxWidth: .infinity).frame(height: SessionChrome.rowHeight + 16)
                 .background(WindowTitlebarRegion())
             // The list works out its rows itself, so scrolling, which
             // changes this view's state, doesn't rebuild the inventory.
@@ -83,6 +96,7 @@ private struct SessionSidebarList: View {
         let connected = servers.filter(\.status.isConnected)
         let stale = Set(servers.filter { !$0.status.isConnected || $0.catalog.error != nil }.map(\.name))
         let tabs = model.tabs.filter { !$0.isLauncher }
+        let launchers = model.tabs.filter(\.isLauncher)
         let entries = model.sidebarEntries
         let order = model.sidebarKeys(entries)
         let all = SessionSidebarInventory.rows(entries, order: order, collapsed: model.collapsed)
@@ -94,26 +108,23 @@ private struct SessionSidebarList: View {
         let numbers = model.tabNumberHints(.side)
         let context = RowContext(activity: activity, stale: stale, connected: Set(connected.map(\.name)),
                                  numbers: numbers, dragged: dragged)
-        LazyVStack(alignment: .leading, spacing: 0) {
+        LazyVStack(alignment: .leading, spacing: SessionSidebar.rowGap) {
             if grouped {
                 let sections = SessionSidebarInventory.sections(all, id: \.id, servers: model.sidebarServers)
                 ForEach(Array(sections.enumerated()), id: \.element.server) { index, section in
-                    serverSection(section, first: index == 0, context: context)
+                    serverSection(section, first: index == 0, launchers: launchers.filter { $0.identity.server == section.server },
+                                  context: context)
                 }
             } else {
                 ForEach(servers.filter { stale.contains($0.name) && $0.status != .connecting }) { server in
                     serverNotice(server)
                 }
-                if rows.isEmpty {
+                ForEach(launchers) { launcher($0, numbers: numbers) }
+                if rows.isEmpty && launchers.isEmpty {
                     if servers.contains(where: Self.loading) { message("Loading sessions…") }
                     else if connected.contains(where: { $0.catalog.loaded && $0.catalog.error == nil }) { message("No sessions") }
                 }
                 ForEach(rows, id: \.id) { row in inventoryRow(row, context: context) }
-            }
-            ForEach(Array(model.tabs.filter(\.isLauncher).enumerated()), id: \.element.id) { index, tab in
-                launcher(tab, number: numbers.tabs[tab.id])
-                    // Grouped, a launcher isn't any server's.
-                    .padding(.top, grouped && index == 0 ? Self.sectionGap : 0)
             }
         }
         // On the list rather than each row, so a drag outlives its
@@ -124,8 +135,7 @@ private struct SessionSidebarList: View {
         .onChange(of: order, initial: true) { _, keys in model.rememberSidebarOrder(keys) }
     }
 
-    /// The space before each server's section but the first, and before
-    /// the launchers that follow the sections.
+    /// The space before each server's section but the first.
     static let sectionGap: CGFloat = 10
 
     /// Whether a server is listing its sessions for the first time.
@@ -145,16 +155,17 @@ private struct SessionSidebarList: View {
     /// A server's header, then its rows unless it's folded.
     @ViewBuilder
     private func serverSection(_ section: SessionSidebarInventory.Section<SessionSidebarInventory.Tree.Row>,
-                               first: Bool, context: RowContext) -> some View {
+                               first: Bool, launchers: [SessionTab], context: RowContext) -> some View {
         let server = model.servers.connection(named: section.server)
         let folded = model.isServerFolded(section.server)
         header(section, server: server, folded: folded, context: context)
             .padding(.top, first ? 0 : Self.sectionGap)
         if !folded {
+            ForEach(launchers) { launcher($0, numbers: context.numbers) }
             if section.rows.isEmpty, let server, Self.loading(server) {
                 // At the title lane, under the header it belongs to.
                 Text("Loading sessions…").font(.kit(size: 12)).foregroundStyle(theme.muted)
-                    .padding(.leading, 20).frame(height: SessionSidebarServerHeader.height)
+                    .padding(.leading, SessionSidebar.titleInset).frame(height: SessionSidebarServerHeader.height)
             }
             ForEach(section.rows, id: \.id) { row in inventoryRow(row, context: context) }
         }
@@ -169,15 +180,17 @@ private struct SessionSidebarList: View {
         if let server {
             if stale && server.status != .connecting {
                 issue = Self.issue(server)
-                retry = { Self.retry(server) }
             }
-            if LauncherServerOption.available(server.status) {
+            if SessionSidebar.offersRetry(server.status, catalogFailed: server.catalog.error != nil) {
+                retry = { Self.retry(server) }
+            } else if LauncherServerOption.available(server.status) {
                 newSession = { [model] in model.newSession(on: server.name) }
             }
         }
         return SessionSidebarServerHeader(
             title: server?.isLocal == true ? Self.localTitle : section.server,
             issue: issue, retry: retry, newSession: newSession, folded: folded,
+            showingNumbers: context.numbers != .none,
             marker: folded && !stale ? rollUp(section.rows, context: context) : nil,
             toggle: { [model] in model.toggleServerFolded(section.server) })
     }
@@ -198,19 +211,9 @@ private struct SessionSidebarList: View {
 
     /// The most urgent marker among a folded server's rows and the tabs
     /// their folded families hide.
-    private func rollUp(_ rows: [SessionSidebarInventory.Tree.Row], context: RowContext) -> SessionSidebarMarker? {
+    private func rollUp(_ rows: [SessionSidebarInventory.Tree.Row], context: RowContext) -> SessionTabStatus? {
         let keys = rows.flatMap { [$0.id] + $0.hiddenTabs.map(\.id) }
-        return SessionTreeRollUp(keys.map { key in
-            let tab = model.tab(for: SessionWindowModel.identity(treeKey: key))
-            return (status(of: key, tab: tab, activity: context.activity), tab?.finished == true)
-        }).marker.map { SessionSidebarMarker(status: $0.status, finished: $0.finished) }
-    }
-
-    /// A live row's activity: its tab's once the tab has opened, else its
-    /// server's report.
-    private func status(of key: String, tab: SessionTab?, activity: [String: SessionTabStatus]) -> SessionTabStatus {
-        let reported = activity[key] ?? .idle
-        return tab?.opening == false ? tab?.status ?? reported : reported
+        return SessionTabStatus.mostUrgent(keys.compactMap { context.activity[$0] })
     }
 
     /// Dragging a row moves its family among its siblings. Holding the
@@ -263,8 +266,7 @@ private struct SessionSidebarList: View {
         let tab = model.tab(for: identity)
         if let session = row.tab {
             inventoryRow(row, session: session, activity: context.activity, identity: identity, tab: tab,
-                         number: tab.flatMap { context.numbers.tabs[$0.id] }, stale: context.stale.contains(identity.server),
-                         connected: context.connected.contains(identity.server))
+                         numbers: context.numbers, connected: context.connected.contains(identity.server))
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SessionTreeDrag.space)) } action: {
                     drag.frames[row.id] = $0
                 }
@@ -273,16 +275,11 @@ private struct SessionSidebarList: View {
         }
     }
 
-    private func inventoryRow(_ row: SessionSidebarInventory.Tree.Row, session: SessionExcerpt, activity: [String: SessionTabStatus], identity: SessionIdentity, tab: SessionTab?, number: Int?, stale: Bool, connected: Bool) -> some View {
-        // A collapsed family shows its most urgent hidden child, counting
-        // children whose tabs finished while you were elsewhere.
-        let hidden = SessionTreeRollUp(row.hiddenTabs.map { child in
-            let childTab = model.tab(for: SessionWindowModel.identity(treeKey: child.id))
-            return (stale ? .idle : activity[child.id] ?? .idle, !stale && childTab?.finished == true)
-        }).marker.map { SessionSidebarMarker(status: $0.status, finished: $0.finished) }
+    private func inventoryRow(_ row: SessionSidebarInventory.Tree.Row, session: SessionExcerpt, activity: [String: SessionTabStatus], identity: SessionIdentity, tab: SessionTab?, numbers: TabShortcutNumbers, connected: Bool) -> some View {
+        let hidden = SessionTabStatus.mostUrgent(row.hiddenTabs.compactMap { activity[$0.id] })
         let current = tab?.id == model.selectedTabID
         let elsewhere = tab == nil && model.showsElsewhere(identity)
-        let status = stale ? SessionTabStatus.idle : self.status(of: row.id, tab: tab, activity: activity)
+        let status = activity[row.id] ?? .idle
         let openState: String? = current ? "Current" : tab != nil ? "Open" : elsewhere ? "Other window" : nil
         let open = {
             model.sidebarPeek.close()
@@ -292,8 +289,8 @@ private struct SessionSidebarList: View {
         let menu = tab.map { model.menuItems(for: $0) } ?? model.menuItems(closedParent: row.id)
         return SessionSidebarInventoryRow(title: session.title, depth: row.depth,
             server: row.depth == 0 ? identity.serverLabel : nil,
-            selected: current, openState: openState, number: number,
-            status: status, hidden: hidden, finished: !stale && tab?.finished == true,
+            selected: current, openState: openState, number: tab.flatMap { numbers.tabs[$0.id] }, showingNumbers: numbers != .none,
+            status: status, hidden: hidden,
             collapsed: row.collapsed, toggle: row.hasChildren ? { model.toggleCollapsed(row.id) } : nil,
             enabled: enabled, open: open)
             .help([session.title, identity.serverLabel, session.cwd ?? session.workspace, status.label].compactMap { $0 }.joined(separator: " · "))
@@ -303,36 +300,44 @@ private struct SessionSidebarList: View {
                             delete: { model.requestCatalogAction(.delete, for: identity) })
     }
 
-    private func launcher(_ tab: SessionTab, number: Int?) -> some View {
+    private func launcher(_ tab: SessionTab, numbers: TabShortcutNumbers) -> some View {
         let current = tab.id == model.selectedTabID
         return SessionSidebarInventoryRow(title: tab.title, depth: 0, server: nil,
-            selected: current, openState: current ? "Current" : "Open", number: number,
-            status: .idle, hidden: nil, finished: false, collapsed: false, toggle: nil, enabled: true,
+            selected: current, openState: current ? "Current" : "Open", number: numbers.tabs[tab.id], showingNumbers: numbers != .none,
+            status: .idle, hidden: nil, collapsed: false, toggle: nil, enabled: true,
             open: { model.sidebarPeek.close(); model.select(tab) })
             .sessionTabMenu(model.menuItems(for: tab), rename: {}, close: { model.requestClose(tab, from: .side) }, delete: {})
     }
 
 }
 
-/// What a sidebar row's marker shows and VoiceOver reads: the session's
-/// own activity, else its unseen finish, else the most urgent child a
-/// collapsed family hides.
-struct SessionSidebarMarker: Equatable {
-    var status: SessionTabStatus
-    var finished: Bool
-
-    static func shown(status: SessionTabStatus, finished: Bool, hidden: SessionSidebarMarker?) -> SessionSidebarMarker? {
-        if status != .idle { return SessionSidebarMarker(status: status, finished: false) }
-        if finished { return SessionSidebarMarker(status: .idle, finished: true) }
-        return hidden
+/// One mark for the whole family; VoiceOver distinguishes a hidden child
+/// from the parent even if both are active.
+enum SessionSidebarMarker {
+    static func shown(status: SessionTabStatus, hidden: SessionTabStatus?) -> SessionTabStatus {
+        if hidden == .awaitingResponse { return .awaitingResponse }
+        return status == .idle ? hidden ?? .idle : status
     }
 
-    var label: String? { status == .idle && finished ? "Finished" : status.label }
+    static func accessibilityValue(openState: String?, status: SessionTabStatus,
+                                   secondary: String?, hidden: SessionTabStatus?) -> String {
+        [openState, status.label, secondary, hidden?.label.map { "Child session: \($0)" }].compactMap { $0 }.joined(separator: ", ")
+    }
+}
 
-    static func accessibilityValue(openState: String?, status: SessionTabStatus, finished: Bool,
-                                   secondary: String?, hidden: SessionSidebarMarker?) -> String {
-        let own = SessionSidebarMarker(status: status, finished: finished).label
-        return [openState, own, secondary, hidden?.label.map { "Child session: \($0)" }].compactMap { $0 }.joined(separator: ", ")
+/// While ⌘ is held even unnumbered rows and server headers reserve the
+/// number slot, so the status column stays aligned.
+private struct SessionSidebarTrailing: View {
+    let status: SessionTabStatus
+    let showingNumbers: Bool
+    let number: Int?
+
+    var body: some View {
+        HStack(spacing: 5) {
+            SessionTabStatusMarker(status: status)
+            if let number { TabNumberHint(number: number) }
+            else if showingNumbers { Color.clear.frame(width: TabNumberHint.size, height: TabNumberHint.size) }
+        }
     }
 }
 
@@ -345,9 +350,9 @@ private struct SessionSidebarInventoryRow: View {
     let selected: Bool
     let openState: String?
     let number: Int?
+    let showingNumbers: Bool
     let status: SessionTabStatus
-    let hidden: SessionSidebarMarker?
-    let finished: Bool
+    let hidden: SessionTabStatus?
     let collapsed: Bool
     let toggle: (() -> Void)?
     let enabled: Bool
@@ -355,43 +360,40 @@ private struct SessionSidebarInventoryRow: View {
     @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 0) {
             if let toggle {
-                ChromeIconButton(icon: collapsed ? .caretRight : .caretDown, size: 9, frame: 18,
+                ChromeIconButton(icon: collapsed ? .caretRight : .caretDown, size: 10, frame: 20,
                                  help: collapsed ? "Show child sessions" : "Hide child sessions", action: toggle)
+                    .frame(width: SessionSidebar.titleInset, alignment: .trailing)
             } else {
-                Color.clear.frame(width: 18).accessibilityHidden(true)
+                Color.clear.frame(width: SessionSidebar.titleInset).accessibilityHidden(true)
             }
             Button(action: open) {
                 HStack(spacing: 5) {
-                    Text(title).font(.kit(size: 13)).lineLimit(1).truncationMode(.tail)
+                    Text(title).font(.kit(size: 14)).lineLimit(1).truncationMode(.tail)
                         .foregroundStyle(!enabled ? theme.muted : theme.text)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if let marker = SessionSidebarMarker.shown(status: status, finished: finished, hidden: hidden) {
-                        SessionTabStatusMarker(status: marker.status, finished: marker.finished)
-                            .frame(width: 12).accessibilityHidden(true)
-                    }
-                    if let number { TabNumberHint(number: number) }
+                    SessionSidebarTrailing(status: SessionSidebarMarker.shown(status: status, hidden: hidden),
+                                           showingNumbers: showingNumbers, number: number)
                 }
-                .frame(height: 30).contentShape(Rectangle())
+                .frame(height: 28).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(!enabled)
             .accessibilityLabel(title)
-            .accessibilityValue(SessionSidebarMarker.accessibilityValue(openState: openState, status: status, finished: finished,
+            .accessibilityValue(SessionSidebarMarker.accessibilityValue(openState: openState, status: status,
                                                                        secondary: server, hidden: hidden))
             .accessibilityAddTraits(selected ? .isSelected : [])
         }
         .padding(.leading, CGFloat(min(depth, SessionTreeRails.maximumLevel)) * 12)
-        .padding(.trailing, 8)
-        .background(selected || hovering ? theme.frameHover : .clear, in: RoundedRectangle(cornerRadius: 3))
+        .padding(.trailing, SessionSidebar.trailingInset)
+        .background(selected ? theme.frameHover : hovering ? theme.text.opacity(0.04) : .clear, in: Capsule())
         .onHover { hovering = $0 && enabled }
-        .padding(.bottom, 2)
     }
 }
 
 /// A server's header in the sidebar grouped by server: a server icon, its
-/// name with a chevron after it, any trouble with Retry, and + for a new session there.
+/// name with a chevron after it, and either Retry or + for a new session.
 /// Clicking it folds the server; folded, it shows its rows' most urgent
 /// marker. Hover only paints the header.
 private struct SessionSidebarServerHeader: View {
@@ -401,32 +403,30 @@ private struct SessionSidebarServerHeader: View {
     let retry: (() -> Void)?
     let newSession: (() -> Void)?
     let folded: Bool
-    let marker: SessionSidebarMarker?
+    let showingNumbers: Bool
+    let marker: SessionTabStatus?
     let toggle: () -> Void
     @State private var hovering = false
 
-    static let height: CGFloat = 26
+    static let height: CGFloat = 30
 
     var body: some View {
         HStack(spacing: 4) {
             Button(action: toggle) {
-                HStack(spacing: 2) {
+                HStack(spacing: 0) {
                     // In the family caret's lane, so the name lines up
                     // with the titles of the server's rows.
-                    IconView(.hardDrives, size: 12).foregroundStyle(theme.muted)
-                        .frame(width: 18)
+                    IconView(.hardDrives, size: 13).foregroundStyle(theme.muted)
+                        .frame(width: SessionSidebar.titleInset)
                     HStack(spacing: 4) {
-                        Text(title).font(.kit(size: 11, weight: .semibold))
+                        Text(title).font(.kit(size: 12, weight: .semibold))
                             .foregroundStyle(hovering ? theme.text : theme.muted)
                             .lineLimit(1).truncationMode(.tail)
-                            // The reason gives way first.
-                            .layoutPriority(1)
-                        IconView(folded ? .caretRight : .caretDown, size: 9).foregroundStyle(theme.muted)
-                            .frame(width: 12)
+                        IconView(folded ? .caretRight : .caretDown, size: 10).foregroundStyle(theme.muted)
                             .accessibilityHidden(true)
                         if let issue {
-                            Text("· " + issue).font(.kit(size: 11)).foregroundStyle(theme.muted)
-                                .lineLimit(1).truncationMode(.tail)
+                            IconView(.warning, size: 13).foregroundStyle(theme.warning)
+                                .help(issue).accessibilityHidden(true)
                         }
                     }
                 }
@@ -440,23 +440,28 @@ private struct SessionSidebarServerHeader: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityHint(folded ? "Shows this server’s sessions" : "Hides this server’s sessions")
             if let retry {
-                Button("Retry", action: retry)
-                    .buttonStyle(.plain).font(.kit(size: 11)).foregroundStyle(theme.accent)
-                    .accessibilityLabel("Retry \(title)")
-            }
-            if let marker {
-                SessionTabStatusMarker(status: marker.status, finished: marker.finished)
-                    .frame(width: 12).accessibilityHidden(true)
-            }
-            if let newSession {
-                ChromeIconButton(icon: .plus, size: 11, frame: 18, help: "New session on \(title)", action: newSession)
+                Button(action: retry) {
+                    Text("Retry").font(.kit(size: 12, weight: .medium)).lineLimit(1)
+                        .foregroundStyle(theme.text)
+                        .padding(.horizontal, 10).frame(height: 24)
+                        .background(theme.frameHover, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Retry \(title)")
+            } else {
+                if let newSession {
+                    ChromeIconButton(icon: .plus, size: 13, frame: 24, help: "New session on \(title)", action: newSession)
+                        .background(theme.surface.opacity(0.65), in: Circle())
+                        .overlay { Circle().strokeBorder(theme.border, lineWidth: 0.5).allowsHitTesting(false) }
+                }
+                SessionSidebarTrailing(status: marker ?? .idle, showingNumbers: showingNumbers, number: nil)
             }
         }
-        .padding(.trailing, 8)
+        .padding(.trailing, SessionSidebar.trailingInset)
         .frame(height: Self.height)
-        .background(hovering ? theme.frameHover : .clear, in: RoundedRectangle(cornerRadius: 3))
+        .background(hovering ? theme.text.opacity(0.04) : .clear, in: Capsule())
         .onHover { hovering = $0 }
-        .padding(.bottom, 2)
         .accessibilityElement(children: .contain)
     }
 }
@@ -657,10 +662,9 @@ final class SessionTreeDrag {
                   let span = span(of: sibling, in: layout) else { return nil }
             return (layout.ids[sibling], span)
         }
-        guard let first = spans.first, let last = spans.last else { return nil }
-        let hit = spans.first { $0.span.contains(y) }
-            ?? (y < first.span.lowerBound ? first : last)
-        guard hit.id != id else { return nil }
+        // In the gap between siblings, insert before the next one.
+        guard let hit = spans.first(where: { y <= $0.span.upperBound }) ?? spans.last,
+              hit.id != id else { return nil }
         return Target(id: hit.id, after: y > (hit.span.lowerBound + hit.span.upperBound) / 2)
     }
 
@@ -678,8 +682,9 @@ final class SessionTreeDrag {
         let layout = layout(for: rows)
         guard let index = layout.index[target.id], let left = frames[target.id]?.minX,
               let span = span(of: index, in: layout) else { return nil }
+        let halfGap = SessionSidebar.rowGap / 2
         return CGPoint(x: left + CGFloat(min(rows[index].depth, SessionTreeRails.maximumLevel)) * 12,
-                       y: target.after ? span.upperBound + 1 : span.lowerBound - 1)
+                       y: target.after ? span.upperBound + halfGap : span.lowerBound - halfGap)
     }
 }
 

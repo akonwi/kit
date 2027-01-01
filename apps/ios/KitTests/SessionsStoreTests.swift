@@ -1,5 +1,6 @@
 import Foundation
 import KitClient
+import KitConversationUI
 import Testing
 @testable import Kit
 
@@ -127,6 +128,27 @@ struct SessionsStoreTests {
         await store.refresh([vps])
         #expect(store.rows.map(\.session.id) == ["asked", "working", "idle"])
         #expect(network.activityRequests == ["vps"])
+    }
+
+    @Test func staleMarksReplaceLiveActivityAndUnseenChangesOnlyEmphasizeIdleTitles() async {
+        let network = FakeSessionsNetwork()
+        network.set(vps, sessions: [SessionTesting.session("idle", at: 100)])
+        let store = SessionTesting.store(network)
+        await store.refresh([vps])
+        #expect(store.rows.map(\.mark) == [.idle])
+        #expect(store.rows.map(\.stands) == [false])
+        network.set(vps, sessions: [SessionTesting.session("idle", at: 200), SessionTesting.session("ask"),
+                                    SessionTesting.session("run")], activity: ["ask": .awaitingResponse, "run": .running])
+        await store.refresh([vps])
+        #expect(store.rows.map(\.session.id) == ["ask", "idle", "run"])
+        #expect(store.rows.map(\.mark) == [.waiting, .idle, .working])
+        #expect(store.rows.map(\.stands) == [true, true, true])
+        #expect(store.rows.map(\.statusDescription) == ["Needs you", "Unseen changes", "Working"])
+        network.set(studio, sessions: [SessionTesting.session("live")], activity: ["live": .running])
+        network.fail(vps, with: URLError(.cannotConnectToHost))
+        await store.refresh([vps, studio])
+        #expect(store.rows.map(\.mark) == [.working, .stale, .stale, .stale])
+        #expect(store.rows.first { $0.session.id == "idle" }?.statusDescription == "Offline, Unseen changes")
     }
 
     /// An unreachable server's statuses are only as last seen, so its
@@ -294,6 +316,7 @@ struct SessionsStoreTests {
         let again = SessionsStore(network: network, seen: SeenSessions(defaults: defaults), drafts: SessionDrafts(defaults: defaults))
         await again.refresh([studio])
         #expect(again.rows.map(\.unseen) == [true])
+        #expect(again.rows.map(\.statusDescription) == ["Finished"])
     }
 
     /// A finished reply probably wants a look, so it comes after sessions
@@ -383,17 +406,80 @@ struct SessionsStoreTests {
         #expect(defaults.object(forKey: "sessions.finished") == nil)
     }
 
-    @Test func sessionsThatNeedYouGetPreviewsAndAFilter() async {
+    @Test func sessionsThatNeedYouGetPreviewsAndASection() async {
         let network = FakeSessionsNetwork()
         var waiting = SessionTesting.session("w", at: 100)
         waiting.pendingInteractions = [SessionTesting.interaction(.value0, title: "Push?")]
         network.set(studio, sessions: [SessionTesting.session("idle", at: 50), waiting], activity: ["w": .awaitingResponse])
         let store = SessionTesting.store(network)
         await store.refresh([studio])
-        #expect(store.needsYouCount == 1)
-        #expect(store.rows(.needsYou).map(\.session.id) == ["w"])
-        #expect(store.rows(.needsYou).first?.preview == .asking(.approve, title: "Push?"))
+        #expect(store.filterChoices == [.all])
+        #expect(store.sections(.all).others.map(\.id.session) == ["idle"])
+        #expect(store.sections(.all).waiting.map(\.session.id) == ["w"])
+        #expect(store.sections(.all).waiting.first?.preview == .asking(.approve, title: "Push?"))
         #expect(network.snapshots == ["w"])
+    }
+
+    @Test func onlyWaitingRowsStayFlatAndAnEmptyServerRemainsSelectable() async {
+        let network = FakeSessionsNetwork()
+        let parent = SessionTesting.session("parent", at: 1)
+        var child = SessionTesting.session("child", at: 2)
+        child.parentSessionID = parent.id
+        let first = Date(timeIntervalSince1970: 1_800_000_000)
+        network.set(studio, sessions: [parent, child], activity: ["parent": .awaitingResponse, "child": .awaitingResponse],
+                    waitingSince: ["child": first, "parent": first.addingTimeInterval(10)])
+        network.set(vps, sessions: [])
+        let store = SessionTesting.store(network)
+        await store.refresh([studio, vps])
+        #expect(store.filterChoices == [.all, .server("studio"), .server("vps")])
+        #expect(store.sections(.server("vps")).isEmpty)
+        let all = store.sections(.all)
+        #expect(all.waiting.map(\.id.session) == ["child", "parent"])
+        #expect(all.others.isEmpty)
+    }
+
+    @Test func familiesRankByTheirFirstMemberAndRegroupAfterAnAnswer() async {
+        let network = FakeSessionsNetwork()
+        let parent = SessionTesting.session("parent", at: 1)
+        var child = SessionTesting.session("child", at: 2)
+        child.parentSessionID = parent.id
+        var grandchild = SessionTesting.session("deep", at: 3)
+        grandchild.parentSessionID = child.id
+        let recent = SessionTesting.session("recent", at: 100)
+        let sessions = [parent, recent, child, grandchild]
+        network.set(studio, sessions: sessions, activity: ["parent": .awaitingResponse, "deep": .running])
+        network.set(vps, sessions: [parent])
+        let store = SessionTesting.store(network)
+        await store.refresh([studio, vps])
+        #expect(store.filterChoices == [.all, .server("studio"), .server("vps")])
+        let all = store.sections(.all)
+        #expect(all.waiting.map(\.id.server) == ["studio"])
+        #expect(all.others.map(\.id.session) == ["child", "deep", "recent", "parent"])
+        #expect(all.others.map(\.parentTitle) == [nil, "Session child", nil, nil])
+        network.set(studio, sessions: sessions, activity: ["deep": .running])
+        await store.refresh([studio, vps])
+        let selected = store.sections(.server("studio"))
+        #expect(selected.waiting.isEmpty)
+        #expect(selected.others.map(\.id.session) == ["parent", "deep", "child", "recent"])
+        #expect(selected.others.map(\.parentTitle) == [nil, "Session child", "Session parent", nil])
+        #expect(store.sections(.server("vps")).others.map(\.id.session) == ["parent"])
+    }
+
+    @Test func unseenChildMovesItsFamilyAheadOfLiveWorkAndCyclesStayFinite() async {
+        let network = FakeSessionsNetwork()
+        let parent = SessionTesting.session("parent", at: 1)
+        var child = SessionTesting.session("child", at: 2)
+        child.parentSessionID = parent.id
+        var a = SessionTesting.session("a", at: 4), b = SessionTesting.session("b", at: 3)
+        a.parentSessionID = b.id
+        b.parentSessionID = a.id
+        let sessions = [SessionTesting.session("work", at: 5), parent, a, b]
+        network.set(studio, sessions: sessions, activity: ["work": .running])
+        let store = SessionTesting.store(network)
+        await store.refresh([studio])
+        network.set(studio, sessions: sessions + [child], activity: ["work": .running])
+        await store.refresh([studio])
+        #expect(store.sections(.all).others.map(\.id.session) == ["parent", "child", "work", "b", "a"])
     }
 
     @Test func anUnreachableServerKeepsItsListAsStale() async {
@@ -407,12 +493,30 @@ struct SessionsStoreTests {
         await store.refresh([vps])
         #expect(store.rows.map(\.session.id) == ["r"])
         #expect(store.rows.first?.stale == true)
-        #expect(store.rows(.needsYou).isEmpty)
+        #expect(store.sections(.all).waiting.isEmpty)
         #expect(store.problems.map(\.server) == ["vps"])
         guard case .unreachable = store.problems.first?.state else {
             Issue.record("Expected unreachable, got \(String(describing: store.problems.first?.state))")
             return
         }
+    }
+
+    @Test func retryRestoresTheWaitingRowOnJustTheServerThatRecovered() async throws {
+        let scenario = try #require(UITestScenarios.make("session-offline"))
+        let store = SessionsStore(network: scenario.network, seen: SeenSessions(defaults: UserDefaults(suiteName: UUID().uuidString)!),
+                                  drafts: SessionDrafts(defaults: UserDefaults(suiteName: UUID().uuidString)!))
+        await store.refresh(scenario.servers)
+        let first = try #require(store.sections(.server("ranger")).waiting.first)
+        #expect(first.mark == .waiting)
+        await store.refresh(scenario.servers)
+        #expect(store.problems.map(\.server) == ["ranger"])
+        #expect(store.sections(.all).waiting.map(\.server) == ["studio"])
+        let stale = try #require(store.sections(.server("ranger")).others.first?.row)
+        #expect(stale.mark == .stale)
+        #expect(stale.preview?.text(stale: true) == "Was asking: Which theme should ship first?")
+        await store.retry("ranger")
+        #expect(store.problems.isEmpty)
+        #expect(store.sections(.server("ranger")).waiting.first?.mark == .waiting)
     }
 
     @Test func aRemovedServerLeavesTheList() async {

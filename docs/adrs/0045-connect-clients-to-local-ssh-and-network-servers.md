@@ -324,7 +324,9 @@ user through an `authorize` interaction owned by the tool call that is
 connecting. The interaction carries the https page to open and the loopback
 address the page redirects to. An attached client opens the page on its own
 machine, listens on the redirect address when it can, and answers with the
-redirect; otherwise the user pastes it. The server never launches a browser or
+redirect. The native apps also receive it in the page they show, so they never
+ask for it; the terminal client, which may run on another machine than the
+browser, lets the user paste it. The server never launches a browser or
 listens for the redirect, for same-machine and remote servers alike. With no
 client attached, the request waits for one, for a bounded time, and the tool
 call then fails. Only the session's own conversation can ask; a subagent

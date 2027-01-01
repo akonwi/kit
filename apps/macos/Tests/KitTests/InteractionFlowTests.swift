@@ -95,17 +95,19 @@ struct InteractionFlowTests {
         #expect(flow.response(cancelled: true)?.cancelled == true)
     }
 
-    @Test func anAuthorizationAnswersWithThePastedRedirect() throws {
+    @Test func anAuthorizationIsAnsweredOnlyByItsRedirect() throws {
         let json = #"{"id":"interaction_authorize","sessionId":"s","turnId":"t","toolCallId":"c","kind":"authorize","title":"Authorize the docs MCP server","url":"https://auth.example.com/authorize?state=s","redirectUri":"http://127.0.0.1:53173/mcp/callback","createdAt":"2026-10-12T00:00:00Z"}"#
         let request = try JSONDecoder().decode(WireInteractionRequest.self, from: Data(json.utf8))
         let flow = try InteractionFlow(request: request)
-        #expect(flow.mode == .text)
+        #expect(flow.mode == .authorize)
         #expect(flow.authorizationURL == URL(string: "https://auth.example.com/authorize?state=s"))
-        // Nothing pasted yet is not an answer.
-        #expect(flow.submitText() == false)
-        flow.answers[0].text = "  http://127.0.0.1:53173/mcp/callback?code=c&state=s  "
-        #expect(flow.submitText())
-        #expect(flow.response(cancelled: false)?.value == "http://127.0.0.1:53173/mcp/callback?code=c&state=s")
+        #expect(!flow.next())
+        #expect(!flow.holdsRedirect)
+        #expect(flow.receiveRedirect(URL(string: "http://127.0.0.1:53173/mcp/callback?code=c&state=s")!))
+        // Held until it's on its way, and again if it couldn't be sent.
+        #expect(flow.holdsRedirect)
+        flow.submitting = true
+        #expect(!flow.holdsRedirect)
     }
 
     @Test func anAuthorizationAnswersWithTheRedirectTheBrowserReceives() throws {
@@ -118,17 +120,21 @@ struct InteractionFlowTests {
         #expect(flow.response(cancelled: false)?.value == "http://127.0.0.1:53173/mcp/callback?code=c&state=s")
     }
 
-    @Test func anAuthorizationOfAPageThatIsNotHTTPSCanOnlyBeCancelled() throws {
+    @Test(arguments: [
+        ("http://auth.example.com/authorize?state=s", "http://127.0.0.1:53173/mcp/callback"),
+        ("https://auth.example.com/authorize?state=s", "https://example.com/callback"),
+        ("https://auth.example.com/authorize", "http://127.0.0.1:53173/mcp/callback"),
+    ])
+    func anAuthorizationKitCannotReceiveCanOnlyBeCancelled(page: String, redirect: String) throws {
         let request = WireInteractionRequest(id: "interaction_authorize", sessionId: "s", turnId: "t", toolCallId: "c",
-            kind: .value4, title: "Authorize", url: "http://auth.example.com/authorize",
-            redirectUri: "http://127.0.0.1:53173/mcp/callback", createdAt: "2026-10-12T00:00:00Z")
+            kind: .value4, title: "Authorize", url: page, redirectUri: redirect, createdAt: "2026-10-12T00:00:00Z")
         let flow = try InteractionFlow(request: request)
         #expect(flow.mode == .unsupported)
         #expect(flow.response(cancelled: true)?.cancelled == true)
     }
 
     @Test func aFlowBuiltFromItsOwnFieldsOpensOnlyAnHTTPSAuthorization() {
-        let question = InteractionFlow.Question(prompt: "Paste the address")
+        let question = InteractionFlow.Question(prompt: "Authorize")
         let insecure = InteractionFlow(title: "Authorize", authorizationURL: URL(string: "http://auth.example.com/authorize?state=s"),
                                        redirectURI: "http://127.0.0.1:53173/mcp/callback", questions: [question])
         #expect(insecure.authorizationURL == nil)
@@ -136,7 +142,7 @@ struct InteractionFlowTests {
 
         let elsewhere = InteractionFlow(title: "Authorize", authorizationURL: URL(string: "https://auth.example.com/authorize?state=s"),
                                         redirectURI: "http://example.com/callback", questions: [question])
-        #expect(elsewhere.authorizationURL == URL(string: "https://auth.example.com/authorize?state=s"))
+        #expect(elsewhere.authorizationURL == nil)
         #expect(elsewhere.authorizationRedirect == nil)
 
         let flow = InteractionFlow(title: "Authorize", authorizationURL: URL(string: "https://auth.example.com/authorize?state=s"),

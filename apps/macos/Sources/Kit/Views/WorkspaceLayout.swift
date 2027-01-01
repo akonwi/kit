@@ -269,6 +269,7 @@ private struct TileTabStrip: View {
             .frame(maxWidth: fits ? contentWidth : .infinity)
             if scrolls {
                 TileTabOverflowMenu(workspace: workspace, panes: panes, scroll: scroll, spans: spans,
+                                    agentWaiting: selected != .conversation && state.approval,
                                     viewport: viewportWidth, choose: choose)
             }
             TileAddButton(state: state, workspace: workspace, tile: id)
@@ -339,23 +340,52 @@ private struct TileTabStripMask: View {
     }
 }
 
+/// What a tile's overflow control says about its hidden tabs. Only the
+/// Agent tab can own the session's pending requests.
+struct TileOverflowStatus {
+    let waiting: Bool
+    let label: String
+
+    init(hidden: [WorkspacePane], agentWaiting: Bool) {
+        waiting = agentWaiting && hidden.contains(.conversation)
+        let count = "\(hidden.count) more tab\(hidden.count == 1 ? "" : "s")"
+        label = waiting ? "\(count), Agent is waiting for you" : count
+    }
+
+    func title(_ title: String, for pane: WorkspacePane) -> String {
+        waiting && pane == .conversation ? "\(title) — Waiting for you" : title
+    }
+}
+
+private struct AgentWaitingDot: View {
+    @Environment(\.mica) private var theme
+
+    var body: some View {
+        MicaWaitingDot(tint: theme.token("warningText", fallback: MicaWaitingDot.fill(dark: theme.dark)))
+    }
+}
+
 /// The count of a tile's hidden tabs; choosing one selects it.
 private struct TileTabOverflowMenu: View {
     let workspace: WorkspaceState
     let panes: [WorkspacePane]
     let scroll: TabStripScroll
     let spans: [WorkspacePane: ClosedRange<CGFloat>]
+    let agentWaiting: Bool
     let viewport: CGFloat
     let choose: (WorkspacePane) -> Void
 
     var body: some View {
         let overflow = TabStripOverflow(frames: spans, offset: scroll.offset, viewport: viewport)
         let hidden = panes.filter(overflow.hides)
+        let status = TileOverflowStatus(hidden: hidden, agentWaiting: agentWaiting)
         if !hidden.isEmpty {
             Menu {
                 ForEach(hidden) { pane in
                     Button { choose(pane) } label: {
-                        Label { Text(workspace.title(of: pane)) } icon: { Image(nsImage: menuIcon(pane)) }
+                        Label { Text(status.title(workspace.title(of: pane), for: pane)) } icon: {
+                            Image(nsImage: menuIcon(pane))
+                        }
                     }
                 }
             } label: {
@@ -365,14 +395,18 @@ private struct TileTabOverflowMenu: View {
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help(Self.label(hidden.count))
-            .accessibilityLabel(Self.label(hidden.count))
+            .help(status.label)
+            .accessibilityLabel(status.label)
+            // Over the count, so it doesn't narrow the strip and change
+            // which tabs are hidden. In the menu's label it would become a
+            // second button to VoiceOver.
+            .overlay(alignment: .topTrailing) {
+                if status.waiting {
+                    AgentWaitingDot().offset(x: 2, y: -2).allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
             .padding(.leading, 4)
         }
-    }
-
-    private static func label(_ count: Int) -> String {
-        "\(count) more tab\(count == 1 ? "" : "s")"
     }
 
     /// The pane's tab icon, at menu size. A page keeps its own icon.
@@ -417,6 +451,9 @@ private struct WorkspaceTab: View {
                 HStack(spacing: 8) {
                     if !showsClose { icon.frame(width: 14, height: 14) }
                     title
+                    if pane == .conversation, !selected, state.approval {
+                        AgentWaitingDot()
+                    }
                     if workspace.terminal(pane)?.bell == true {
                         Circle().fill(theme.accent).frame(width: 6, height: 6)
                             .accessibilityLabel("Bell")

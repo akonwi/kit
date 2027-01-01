@@ -48,6 +48,19 @@ import Testing
         return drag
     }
 
+    @Test func droppingInTheGapInsertsBetweenThoseRows() throws {
+        let model = model()
+        let rows = visibleRows(model)
+        let drag = SessionTreeDrag()
+        for (index, row) in rows.enumerated() {
+            drag.frames[row.id] = CGRect(x: 0, y: CGFloat(index) * 29, width: 248, height: 28)
+        }
+        let target = try #require(drag.resolve(rows[3].id, y: 28.5, rows: rows))
+        #expect(drag.marker(for: target, rows: rows)?.y == 28.5)
+        model.moveSidebarFamily(rows[3].id, beside: target.id, after: target.after)
+        #expect(order(model).prefix(4) == ["s0", "s3", "s1", "s2"])
+    }
+
     @Test func theLastRowIsHitAtTheBottomEdgeOfAScrolledList() {
         let model = model()
         let drag = scrolledDrag(model)

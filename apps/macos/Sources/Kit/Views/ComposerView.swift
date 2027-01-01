@@ -231,6 +231,7 @@ struct ComposerView: View {
                                   foreground: theme.text, placeholderColor: theme.muted,
                                   attachmentDrop: acceptAttachments, attachmentDropTargeted: { attachmentDropTargeted = $0 },
                                   submit: { if !dictationSlot.isActive { state.send(declining: declineRequestID) } },
+                                  placeholder: declineRequestID == nil ? "Ask Kit…" : "Or reply instead…",
                                   // A hidden Agent pane takes a focus request once it's shown.
                                   focusEnabled: state.ui.workspace.isVisible(.conversation), exitShell: exitShell,
                                   openPalette: { state.ui.palette = true }, focusDock: focusDock, mentions: mentions,

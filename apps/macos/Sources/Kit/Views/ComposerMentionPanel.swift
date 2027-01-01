@@ -216,7 +216,7 @@ struct SessionMentionRow: View {
     var body: some View {
         Button(action: choose) {
             HStack(spacing: 8) {
-                SessionTabStatusMarker(status: session.status, finished: false).frame(width: 14)
+                SessionTabStatusMarker(status: session.status).frame(width: 14)
                 Text(session.title).lineLimit(1).truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(session.folder).font(.kit(size: 11, design: .monospaced))

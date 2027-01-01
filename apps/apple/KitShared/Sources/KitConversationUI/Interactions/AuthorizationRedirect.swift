@@ -1,8 +1,7 @@
 import Foundation
 
 /// The loopback address an authorization page sends the browser back to when
-/// the user approves access. A browser tab watching for it receives the
-/// redirect instead of loading it, so the user never pastes it.
+/// the user approves access. Kit receives the redirect there.
 public struct AuthorizationRedirect: Equatable, Sendable {
     /// The redirect address, without a query.
     public let callback: URL

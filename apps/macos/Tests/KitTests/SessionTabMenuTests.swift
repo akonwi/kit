@@ -130,19 +130,19 @@ private actor TabMenuClient: SessionNamingClient, SessionDeletionClient, Session
     }
 
     /// The context menu a right-click on the sidebar's row `index` opens.
-    /// Below the 44 pt header, the sidebar groups its 32 pt rows under
+    /// Below the title area, the sidebar groups its rows under
     /// each server's header, which offers no menu, so the rows are found
     /// as the runs of points that offer one, each run a server's rows.
     func menu(onSideRow index: Int) throws -> NSMenu {
         var rows: [CGFloat] = []
         var run: CGFloat?
-        var y: CGFloat = 44
+        var y: CGFloat = 60
         while rows.count <= index, y <= window.frame.height {
             let offers = y < window.frame.height && rightClick(at: CGPoint(x: 100, y: y)) != nil
             if offers, run == nil { run = y }
             if !offers, let start = run {
-                let count = Int(((y - start) / 32).rounded())
-                rows += (0..<count).map { start + CGFloat($0) * 32 + 16 }
+                let count = Int(((y - start) / 29).rounded())
+                rows += (0..<count).map { start + CGFloat($0) * 29 + 14 }
                 run = nil
             }
             y += 1

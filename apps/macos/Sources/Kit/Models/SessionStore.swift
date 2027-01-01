@@ -562,6 +562,8 @@ final class SessionStore {
     private var liveInteractions: [String: [InteractionFlow]] = [:]
     /// Authorization requests whose page has opened by itself.
     @ObservationIgnored private var openedAuthorizations: Set<String> = []
+    /// Receives the docked authorization's redirect from other browsers.
+    let authorizationListener = AuthorizationListener()
     /// open_url calls and page requests already handled, so each opens at
     /// most one tab.
     @ObservationIgnored private var openURLCalls: Set<String> = []
@@ -578,6 +580,9 @@ final class SessionStore {
         liveInteractions[session.id] = (session.pendingInteractions ?? []).sorted { $0.createdAt < $1.createdAt }.compactMap { request in
             previous.first { $0.requestID == request.id } ?? (try? InteractionFlow(request: request))
         }
+        // A request settled elsewhere no longer waits for its redirect.
+        if let flow = authorizationListener.flow ?? authorizationListener.unavailable,
+           !liveInteractions.values.contains(where: { $0.contains { $0 === flow } }) { authorizationListener.stop() }
         guard session.id == selectedID else { return }
         if liveInteractions[session.id]?.isEmpty == false { interactionHold.clear() }
     }
@@ -861,6 +866,7 @@ final class SessionStore {
 
     /// Ends the session tab's work, including its browser pages and shells.
     func stop() {
+        authorizationListener.stop()
         replica.pluginHost?.leave()
         demo?.stop()
         ui.closeLiveTabs()
@@ -896,19 +902,37 @@ final class SessionStore {
     func previewInteractions(_ flows: [InteractionFlow]) { demo?.interactions = flows }
 
     /// Opens an authorization page beside the conversation. The redirect
-    /// it ends at answers the request, so nothing is pasted, even when
-    /// another session is shown by then. Returns false when the request has
-    /// no redirect Kit can receive.
+    /// it ends at, there or in another browser, answers the request, even
+    /// when another session is shown by then. Returns false when the request
+    /// isn't an authorization.
     func openAuthorization(_ flow: InteractionFlow) -> Bool {
         guard let url = flow.authorizationURL, let redirect = flow.authorizationRedirect else { return false }
         let session = selectedID
+        listenForRedirect(of: flow)
         ui.workspace.openAuthorization(url, redirect: redirect, beside: .conversation) { [weak self, weak flow] received in
-            // A request no longer pending lets the page load the redirect.
-            guard let self, let flow, self.liveInteractions[session]?.contains(where: { $0 === flow }) == true else { return false }
-            // Otherwise the redirect is the answer: sent now, or left in the
-            // dock's field when it can't be.
-            if flow.receiveRedirect(received) { self.respond(to: flow, in: session, cancelled: false) }
-            return true
+            guard let self, let flow else { return false }
+            return self.receive(received, for: flow, in: session)
+        }
+        return true
+    }
+
+    /// Receives the redirect of an authorization approved in another browser,
+    /// and closes the page Kit opened for it.
+    private func listenForRedirect(of flow: InteractionFlow) {
+        let session = selectedID
+        authorizationListener.start(flow) { [weak self, weak flow] received in
+            guard let self, let flow, self.receive(received, for: flow, in: session),
+                  let redirect = flow.authorizationRedirect else { return }
+            self.ui.workspace.closeAuthorization(redirect)
+        }
+    }
+
+    /// Answers the request with its redirect. Returns false for a request no
+    /// longer pending, whose page then loads the redirect.
+    private func receive(_ redirect: URL, for flow: InteractionFlow, in session: String) -> Bool {
+        guard liveInteractions[session]?.contains(where: { $0 === flow }) == true else { return false }
+        if flow.receiveRedirect(redirect), !respond(to: flow, in: session, cancelled: false) {
+            flow.error = "Access is approved, but the server can’t be reached. Try again once it’s connected."
         }
         return true
     }
@@ -917,8 +941,9 @@ final class SessionStore {
     /// the user needn't click Open. Closing the page doesn't reopen it.
     func openAuthorizationOnce(_ flow: InteractionFlow) {
         guard !isDemo, !flow.submitting, let id = flow.requestID, flow.authorizationRedirect != nil,
-              interactions.first === flow, !openedAuthorizations.contains(id), openAuthorization(flow) else { return }
-        openedAuthorizations.insert(id)
+              interactions.first === flow else { return }
+        if openedAuthorizations.contains(id) { listenForRedirect(of: flow) }
+        else if openAuthorization(flow) { openedAuthorizations.insert(id) }
     }
 
     func finishInteraction(cancelled: Bool, expected: InteractionFlow? = nil) {

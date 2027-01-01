@@ -30,6 +30,8 @@ final class SessionTab: Identifiable {
         self.servers = servers
     }
 
+    /// Stable across a server rename, but not a change of destination.
+    fileprivate(set) var launcherRoute = 0
     var isLauncher: Bool { identity.session.isEmpty }
     /// Whether the tab is still opening its session, as a tab restored at
     /// launch does, on a server that can serve it.
@@ -64,14 +66,9 @@ final class SessionTab: Identifiable {
     }
     var title: String { session?.title ?? savedTitle ?? (isLauncher ? "New session" : identity.session) }
     var status: SessionTabStatus { store?.tabStatus ?? .idle }
-    /// A turn finished while the user was elsewhere; cleared when the tab is
-    /// next shown in a focused window.
-    fileprivate(set) var finished = false
-    /// The last status the window recorded, to detect a finished turn.
-    fileprivate var recordedStatus: SessionTabStatus = .idle
     /// Whether the tab's marker calls for attention; idle tabs recede.
-    var needsAttention: Bool { status != .idle || finished || serverIssue != nil }
-    var statusLabel: String? { serverIssue ?? status.label ?? (finished ? "Finished" : nil) }
+    var needsAttention: Bool { status != .idle || serverIssue != nil }
+    var statusLabel: String? { serverIssue ?? status.label }
     /// The session's working directory, which names its project on a top tab.
     var directory: String { session?.cwd ?? session?.workspace ?? "" }
     /// The session whose model created this one, until its server describes it.
@@ -207,15 +204,22 @@ final class SessionWindowModel: Identifiable {
     var familyOrder: [SessionTab] { sidebarOpenTabs(collapsed: []) }
 
     private func sidebarOpenTabs(collapsed: Set<String>) -> [SessionTab] {
-        guard !sidebarOrder.isEmpty else {
-            let rows = tree(collapsed: collapsed)
-            return sidebarGrouped(rows.filter { $0.tab?.isLauncher != true }, id: \.id, collapsed: collapsed)
-                .compactMap(\.tab) + rows.compactMap(\.tab).filter(\.isLauncher)
+        let sessions: [SessionTab]
+        if sidebarOrder.isEmpty {
+            sessions = tree(collapsed: collapsed).compactMap(\.tab).filter { !$0.isLauncher }
+        } else {
+            let entries = sidebarEntries
+            let rows = SessionSidebarInventory.rows(entries, order: sidebarKeys(entries), collapsed: collapsed)
+            sessions = rows.compactMap { tab(for: Self.identity(treeKey: $0.id)) }
         }
-        let entries = sidebarEntries
-        let rows = SessionSidebarInventory.rows(entries, order: sidebarKeys(entries), collapsed: collapsed)
-        return sidebarGrouped(rows, id: \.id, collapsed: collapsed)
-            .compactMap { tab(for: Self.identity(treeKey: $0.id)) } + tabs.filter(\.isLauncher)
+        return sidebarTabOrder(sessions, collapsed: collapsed)
+    }
+
+    /// Put the launcher first *before* grouping so it leads its own
+    /// server, including for keyboard navigation and after a drag. It
+    /// never gets a persistent inventory key or becomes a drag target.
+    private func sidebarTabOrder(_ sessions: [SessionTab], collapsed: Set<String>) -> [SessionTab] {
+        sidebarGrouped(tabs.filter(\.isLauncher) + sessions, id: { Self.treeKey($0.identity) }, collapsed: collapsed)
     }
 
     /// Whether the sidebar groups its sessions by server: whenever the app
@@ -490,7 +494,7 @@ final class SessionWindowModel: Identifiable {
         sidebarOrder = keys.map { shown.contains($0) ? arranged.next() ?? $0 : $0 }
         let open = Dictionary(uniqueKeysWithValues: tabs.filter { !$0.isLauncher }.map { (Self.treeKey($0.identity), $0) })
         // The strip follows the sidebar, server by server while it groups.
-        tabs = sidebarGrouped(order, id: { $0 }, collapsed: []).compactMap { open[$0] } + tabs.filter(\.isLauncher)
+        tabs = sidebarTabOrder(order.compactMap { open[$0] }, collapsed: [])
         onChange(self)
     }
 
@@ -529,8 +533,9 @@ final class SessionWindowModel: Identifiable {
     /// Expands the families that hide a tab, and the server folded over it,
     /// so a selected tab is visible.
     private func reveal(_ tab: SessionTab) {
-        guard !collapsed.isEmpty, !tab.isLauncher else { return }
+        guard !collapsed.isEmpty else { return }
         collapsed.remove(SessionSidebarInventory.serverKey(tab.identity.server))
+        guard !tab.isLauncher else { return }
         let all = inventoryRows
         let key = Self.treeKey(tab.identity)
         guard var index = all.firstIndex(where: { $0.id == key }) else { return }
@@ -620,25 +625,7 @@ final class SessionWindowModel: Identifiable {
             return
         }
         selectedTabID = tab.id
-        if isFocused { tab.finished = false }
         onChange(self)
-    }
-
-    /// Whether the window is key, so its selected tab is in front of the user.
-    @ObservationIgnored var isFocused = true {
-        didSet { if isFocused { selectedTab.finished = false } }
-    }
-
-    /// Records a tab's status. A turn that ends while the tab is not in front
-    /// of the user marks it finished.
-    func record(_ status: SessionTabStatus, for tab: SessionTab) {
-        let previous = tab.recordedStatus
-        tab.recordedStatus = status
-        if status != .idle {
-            tab.finished = false
-        } else if previous != .idle, !(isFocused && tab.id == selectedTabID) {
-            tab.finished = true
-        }
     }
 
     /// Selects the tab at a numbered position. A closed parent there isn't
@@ -654,6 +641,11 @@ final class SessionWindowModel: Identifiable {
         case .closedParent(let key, _):
             return Self.identity(treeKey: key)
         }
+    }
+
+    /// A folded selection can step to even a single visible tab.
+    func canSelectAdjacent(in placement: SessionTabPlacement) -> Bool {
+        navigableTabs(placement).contains { $0.id != selectedTabID }
     }
 
     func selectAdjacent(_ offset: Int, in placement: SessionTabPlacement) {
@@ -751,15 +743,24 @@ final class SessionWindowModel: Identifiable {
     func point(_ tab: SessionTab, at server: String) {
         guard tab.isLauncher, tabs.contains(where: { $0 === tab }), servers.connection(named: server) != nil else { return }
         servers.launcherServer = server
-        guard tab.identity.server != server else { return }
+        repointLauncher(tab, to: SessionIdentity(server: server, session: ""))
+    }
+
+    private func repointLauncher(_ tab: SessionTab, to identity: SessionIdentity) {
+        guard tab.identity != identity else { return }
         if creatingIn === tab { creatingIn = nil }
-        tab.identity = SessionIdentity(server: server, session: "")
+        tab.launcherRoute += 1
+        tab.identity = identity
+        if selectedTabID == tab.id { reveal(tab) }
         onChange(self)
     }
 
     /// Opens a session made by the new session form: in the launcher tab that
     /// asked for it, or in a new tab when that launcher has gone.
-    func showCreated(_ identity: SessionIdentity, from launcher: SessionTab) {
+    func showCreated(_ session: SessionExcerpt, from launcher: SessionTab, route: Int) {
+        guard launcher.launcherRoute == route, let server = launcher.connection else { return }
+        server.catalog.recordCreated(session)
+        let identity = SessionIdentity(server: server.name, session: session.id)
         if tabs.contains(where: { $0 === launcher }), launcher.isLauncher { show(identity, in: launcher) }
         else { open(identity) }
     }
@@ -855,7 +856,6 @@ final class SessionWindowModel: Identifiable {
         if let arrangement = tab.savedArrangement { store.ui.workspace.restore(arrangement) }
         tab.savedArrangement = nil
         tab.store = store
-        tab.recordedStatus = store.tabStatus
         // A session that is gone before it was ever shown, as one a tab
         // restored from last time names, closes its tab and leaves the
         // saved windows. A shown session keeps its transcript instead.
@@ -868,7 +868,6 @@ final class SessionWindowModel: Identifiable {
             self.openCreated(created, by: tab)
         }
         store.attach()
-        observeStatus(of: tab, store: store)
         observeLayout(of: tab, store: store)
         return store
     }
@@ -925,18 +924,6 @@ final class SessionWindowModel: Identifiable {
         }
     }
 
-    private func observeStatus(of tab: SessionTab, store: SessionStore) {
-        withObservationTracking {
-            _ = store.tabStatus
-        } onChange: { [weak self, weak tab, weak store] in
-            Task { @MainActor in
-                guard let self, let tab, let store, tab.store === store else { return }
-                self.record(store.tabStatus, for: tab)
-                self.observeStatus(of: tab, store: store)
-            }
-        }
-    }
-
     /// Captures the tab's tile layout shortly after it changes.
     private func observeLayout(of tab: SessionTab, store: SessionStore) {
         withObservationTracking {
@@ -974,13 +961,20 @@ final class SessionWindowModel: Identifiable {
         onChange(self)
     }
 
+    /// A pending form outlives its launcher tab. Its destination must
+    /// still follow renames and removals until the request completes.
+    private var tabsAndPendingLauncher: [SessionTab] {
+        guard let creatingIn, !tabs.contains(where: { $0 === creatingIn }) else { return tabs }
+        return tabs + [creatingIn]
+    }
+
     /// Moves the tabs of a server saved under a new name to that name. Each
     /// reattaches through the renamed server, keeping its drafts, terminals,
     /// and layout.
     func serverRenamed(from name: String, to newName: String) {
         var changed = false
         let connection = servers.connection(named: newName)
-        for tab in tabs where tab.identity.server == name {
+        for tab in tabsAndPendingLauncher where tab.identity.server == name {
             if let store = tab.store {
                 if let connection {
                     tab.attachedRoute = connection.route
@@ -1013,10 +1007,9 @@ final class SessionWindowModel: Identifiable {
     /// Closes the tabs of a server that is no longer saved; a launcher on it
     /// lists this Mac's sessions instead.
     func serverRemoved(_ name: String) {
-        for tab in tabs where tab.identity.server == name {
+        for tab in tabsAndPendingLauncher where tab.identity.server == name {
             if tab.isLauncher {
-                tab.identity = launcherIdentity
-                onChange(self)
+                repointLauncher(tab, to: launcherIdentity)
             } else {
                 close(tab, from: nil)
             }
@@ -1033,7 +1026,5 @@ final class SessionWindowModel: Identifiable {
         tab.store?.detach()
         tab.store?.stop()
         tab.store = nil
-        tab.finished = false
-        tab.recordedStatus = .idle
     }
 }

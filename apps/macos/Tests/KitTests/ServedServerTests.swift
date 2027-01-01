@@ -563,9 +563,37 @@ struct LauncherServerOptionTests {
         #expect(defaults.string(forKey: ServerDirectory.launcherServerKey) == "gpu")
         let model = SessionWindowModel(id: UUID(), servers: servers)
         servers.serverRemoved = { model.serverRemoved($0) }
+        let launcher = model.selectedTab
+        let route = launcher.launcherRoute
+        model.creatingIn = launcher
         try servers.remove("gpu")
         #expect(servers.launcherServer == "local")
-        #expect(model.tabs[0].identity == SessionIdentity(server: "local", session: ""))
+        #expect(model.creatingIn == nil)
+        #expect(launcher.identity == SessionIdentity(server: "local", session: ""))
+        try servers.add(SavedServer(name: "gpu", kind: .ssh, address: "me@other"))
+        model.point(launcher, at: "gpu")
+        model.showCreated(created, from: launcher, route: route)
+        #expect(model.tabs.map(\.identity) == [SessionIdentity(server: "gpu", session: "")])
+    }
+
+    private var created: SessionExcerpt {
+        SessionExcerpt(id: "new", title: "New", sourceTitle: "", model: "m", thinking: "high", workspace: "", date: "", messages: [])
+    }
+
+    @Test(arguments: [false, true]) func creationFollowsARenamedServer(afterClosing: Bool) throws {
+        let servers = try directory([SavedServer(name: "devbox", kind: .ssh, address: "me@devbox")])
+        let model = SessionWindowModel(id: UUID(), servers: servers)
+        servers.serverRenamed = { model.serverRenamed(from: $0, to: $1) }
+        model.newSession(on: "devbox")
+        let launcher = model.selectedTab
+        let route = launcher.launcherRoute
+        model.creatingIn = launcher
+        if afterClosing { model.close(launcher, from: .side) }
+        try servers.rename("devbox", to: "gpu")
+        model.creatingIn = nil
+        model.showCreated(created, from: launcher, route: route)
+        #expect(model.selectedTab.identity == SessionIdentity(server: "gpu", session: "new"))
+        #expect(model.selectedTab.title == "New")
     }
 }
 

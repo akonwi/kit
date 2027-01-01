@@ -15,12 +15,18 @@ struct SessionInteractionDock: View {
     var maxHeight: CGFloat = .infinity
     var focusRequest: UUID?
     var returnFocus: (() -> Void)?
+    /// Whether an authorization's redirect reaches Kit from any browser, not
+    /// only its own.
+    var anyBrowser = true
+    /// Opens an authorization's page.
+    var signIn: () -> Void = {}
     let finish: (Bool) -> Void
     @State private var ownDictation = DictationSlot()
     @Environment(\.dictationSlot) private var givenDictation
     /// Set when dictated words land in the answer, so the field comes back
     /// focused with the caret after them.
     @State private var dictatedInto = false
+    @State private var editing = false
 
     /// A request and its question; a recording belongs to the one it was
     /// started on.
@@ -33,9 +39,10 @@ struct SessionInteractionDock: View {
         InteractionDock(
             flow: flow, pendingCount: pendingCount, answerBusy: dictating, takesFocus: takesFocus,
             maxHeight: maxHeight,
-            redirectHint: "Approve access at this address in Kit's browser, and Kit continues. In another browser, paste the address it ends up at.",
+            authorizationHint: "Approve access in \(anyBrowser ? "any browser on this Mac" : "Kit’s browser"), and Kit continues.",
             focusRequest: focusRequest, returnFocus: returnFocus,
-            send: { finish(false) }, cancel: { finish(true) }, cancelFromKeyboard: cancelFromKeyboard
+            send: { finish(false) }, cancel: { finish(true) }, cancelFromKeyboard: cancelFromKeyboard,
+            signIn: signIn
         ) { source in
             DockMarkdown(source: source)
         } field: { field in
@@ -61,16 +68,15 @@ struct SessionInteractionDock: View {
                                          cancel: cancelFromKeyboard,
                                          autofocus: field.autofocus || dictatedInto,
                                          caretAtEnd: dictatedInto,
-                                         focusRequest: field.focusRequest, returnFocus: field.returnFocus)
+                                         focusRequest: field.focusRequest, returnFocus: field.returnFocus,
+                                         editing: $editing)
                     if #available(macOS 26, *), dictates {
                         DictationMic(dictation: dictation, size: 24, iconSize: 13)
                     }
                 }
             }
             .padding(.trailing, dictates ? 4 : 0)
-            .frame(height: 32)
-            .background(theme.surface, in: RoundedRectangle(cornerRadius: 3))
-            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(theme.focusBorder))
+            .micaFieldSurface(focused: editing && !dictating, focusColor: theme.focusBorder)
             .disabled(!field.enabled)
             if #available(macOS 26, *), dictation.hasNotice { DictationNotice(dictation: dictation) }
         }
@@ -86,10 +92,10 @@ struct SessionInteractionDock: View {
     @available(macOS 26, *)
     private var dictation: Dictation { dictationSlot.dictation }
 
-    /// A typed answer can be dictated on macOS 26 and later; a pasted address can't.
+    /// A typed answer can be dictated on macOS 26 and later.
     private var dictates: Bool {
         guard #available(macOS 26, *) else { return false }
-        return flow.mode == .text && flow.authorizationURL == nil
+        return flow.mode == .text
     }
 
     private var dictating: Bool {

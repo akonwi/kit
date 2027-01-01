@@ -61,7 +61,7 @@ public final class LoopbackRedirectReceiver: @unchecked Sendable {
     /// What the browser shows once Kit has the redirect.
     public static let page = "<!doctype html><meta charset=\"utf-8\"><title>Kit</title><p>Kit received the authorization. You can close this window.</p>"
     /// What any other request gets.
-    public static let refusal = "This is not the redirect Kit is waiting for. If Kit is still waiting, paste this page's address into it."
+    public static let refusal = "This is not the redirect Kit is waiting for."
     /// How long a connection may take to send its request.
     public static let requestTimeout: DispatchTimeInterval = .seconds(5)
     /// How long to wait for a just-stopped receiver to let go of the port.

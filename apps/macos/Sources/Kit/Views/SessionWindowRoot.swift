@@ -130,13 +130,15 @@ struct SessionWindowRoot: View {
     /// The new session form, over the whole window while a launcher asks for it.
     @ViewBuilder private func newSessionForm(model: SessionWindowModel, theme: MicaTheme) -> some View {
         if let launcher = model.creatingIn, let server = launcher.connection, server.status.isConnected {
-            let client = server.client
-            NewSessionOverlay(client: client, suggestedModel: server.catalog.sessions.first?.model,
+            let route = launcher.launcherRoute
+            NewSessionOverlay(client: server.client, suggestedModel: server.catalog.sessions.first?.model,
                               place: NewSessionPlace(server),
-                              close: { model.creatingIn = nil }) { session in
-                server.catalog.recordCreated(session)
-                model.showCreated(SessionIdentity(server: client.serverID, session: session.id), from: launcher)
+                              close: {
+                                  if model.creatingIn === launcher, launcher.launcherRoute == route { model.creatingIn = nil }
+                              }) { session in
+                model.showCreated(session, from: launcher, route: route)
             }
+            .id(route)
             .environment(\.mica, theme)
         }
     }

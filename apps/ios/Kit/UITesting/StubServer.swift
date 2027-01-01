@@ -80,6 +80,8 @@ actor StubServer {
     let availableModels: [WireModelCapability]
     let settings: ServerSettings
 
+    private var listingNumber = 0
+    private let failedListings: Set<Int>
     private var order: [String]
     private var sessionsByID: [String: SessionExcerpt]
     private var queuedBySession: [String: [WirePromptInput]] = [:]
@@ -167,6 +169,7 @@ actor StubServer {
         annotations: [String: [FileAnnotation]] = [:],
         scratchpads: [String: ScratchpadRecord] = [:],
         sessions: [SessionExcerpt],
+        failedListings: Set<Int> = [],
         onPrompt: PromptHandler? = nil,
         onInteraction: InteractionHandler? = nil,
         onWatch: WatchHandler? = nil,
@@ -178,6 +181,7 @@ actor StubServer {
         self.workspaceID = workspaceID
         self.availableModels = models
         self.settings = settings
+        self.failedListings = failedListings
         self.missingFolders = missingFolders
         self.fileOrder = files.map(\.0)
         self.filesByPath = Dictionary(uniqueKeysWithValues: files)
@@ -201,7 +205,9 @@ actor StubServer {
         order.compactMap { sessionsByID[$0] }
     }
 
-    func attentionListing() -> AttentionListing {
+    func attentionListing() throws -> AttentionListing {
+        listingNumber += 1
+        if failedListings.contains(listingNumber) { throw URLError(.cannotConnectToHost) }
         let listed = allSessions().map { session -> KitClient.ListedSession in
             let status: SessionTabStatus
             if let pending = session.pendingInteractions, !pending.isEmpty {
@@ -916,29 +922,32 @@ actor StubServer {
 /// `SessionsStore` (`SessionsNetwork`).
 struct StubNetwork: ServerNetwork, SessionsNetwork {
     let server: StubServer
+    var additionalServers: [String: StubServer] = [:]
+
+    private func stub(_ name: String) -> StubServer { additionalServers[name] ?? server }
 
     func redeem(server: URL, code: String, deviceName: String) async throws -> String {
         "kit_device_stub"
     }
 
     func status(server: URL, token: String, name: String) async throws -> ServerStatus {
-        await self.server.status()
+        await stub(name).status()
     }
 
     func sessionsByAttention(on server: SavedServer) async throws -> AttentionListing {
-        await self.server.attentionListing()
+        try await stub(server.name).attentionListing()
     }
 
     func activity(on server: SavedServer) async throws -> [String: SessionTabStatus] {
-        await self.server.activity()
+        await stub(server.name).activity()
     }
 
     func snapshot(_ id: String, on server: SavedServer) async throws -> SessionExcerpt {
-        try await self.server.snapshot(id)
+        try await stub(server.name).snapshot(id)
     }
 
     func client(for server: SavedServer) -> any SessionService {
-        StubClient(serverID: server.name, server: self.server)
+        StubClient(serverID: server.name, server: stub(server.name))
     }
 }
 

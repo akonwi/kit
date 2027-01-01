@@ -836,6 +836,11 @@ final class WorkspaceState {
         return tab
     }
 
+    /// Closes the page waiting for a redirect another browser received.
+    func closeAuthorization(_ redirect: AuthorizationRedirect) {
+        for pane in panes where browser(pane)?.redirectReceiver?.redirect == redirect { close(pane) }
+    }
+
     /// Stops every page and ends every shell when the session tab closes.
     func closeLiveTabs() {
         for tab in browsers.values { tab.close() }

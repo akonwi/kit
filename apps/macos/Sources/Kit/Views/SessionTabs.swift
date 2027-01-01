@@ -88,28 +88,6 @@ struct SessionTreeRails: Equatable {
     }
 }
 
-/// The marker a collapsed family shows for the tabs it hides: input ahead
-/// of work, and work ahead of a finished turn.
-struct SessionTreeRollUp {
-    let marker: (status: SessionTabStatus, finished: Bool)?
-
-    @MainActor init(_ tabs: [SessionTab]) {
-        self.init(tabs.map { ($0.status, $0.finished) })
-    }
-
-    init(_ markers: [(status: SessionTabStatus, finished: Bool)]) {
-        if markers.contains(where: { $0.status == .awaitingResponse }) {
-            marker = (.awaitingResponse, false)
-        } else if markers.contains(where: { $0.status == .running }) {
-            marker = (.running, false)
-        } else if markers.contains(where: \.finished) {
-            marker = (.idle, true)
-        } else {
-            marker = nil
-        }
-    }
-}
-
 /// A session tab's context menu, from ``SessionTabMenu``.
 struct SessionTabMenuContent: View {
     let items: [SessionTabMenuItem]
@@ -712,8 +690,7 @@ private struct SessionTopTab: View {
     var body: some View {
         Button(action: select) {
             HStack(spacing: 8) {
-                SessionTabStatusMarker(status: tab.status, finished: tab.finished, serverIssue: tab.serverIssue != nil)
-                    .frame(width: 12)
+                SessionTabStatusMarker(status: tab.status, serverIssue: tab.serverIssue != nil)
                 Text(tab.title)
                     .font(.kit(size: 12, weight: selected ? .medium : .regular))
                     .foregroundStyle(SessionTabStatusMarker.titleProminent(tab, selected: selected) ? theme.text : theme.muted)
@@ -787,31 +764,22 @@ enum SessionTabHelp {
     }
 }
 
-/// Activity on a session tab: working, awaiting a response, or finished
-/// while the user was elsewhere. A tab whose server needs the user shows a
-/// warning instead.
+/// A server problem takes the activity mark's place on a tab.
 struct SessionTabStatusMarker: View {
     @Environment(\.mica) private var theme
     let status: SessionTabStatus
-    let finished: Bool
     var serverIssue = false
 
     var body: some View {
         if serverIssue {
             IconView(.warning, size: 12).foregroundStyle(theme.warning)
+                .frame(width: 18, height: 18)
         } else {
-            activity
-        }
-    }
-
-    @ViewBuilder private var activity: some View {
-        switch status {
-        case .running: KitSpinner().foregroundStyle(theme.accent)
-        case .awaitingResponse:
-            IconView(.questionMark, size: 12).foregroundStyle(theme.warning)
-        case .idle where finished:
-            IconView(.check, size: 12, label: "Finished").foregroundStyle(theme.success)
-        case .idle: Color.clear.frame(height: 14)
+            switch status {
+            case .running: MicaSessionMark(.working)
+            case .awaitingResponse: MicaSessionMark(.waiting)
+            case .idle: MicaSessionMark(.idle)
+            }
         }
     }
 

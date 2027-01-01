@@ -5,7 +5,7 @@ import Observation
 /// the In Sidebar placement. Each window keeps its own, as restoration
 /// intent; a new window starts with the last one set in any window.
 struct SessionSidebarLayout: Codable, Equatable {
-    static let defaultWidth: CGFloat = 248
+    static let defaultWidth: CGFloat = 264
     static let minimumWidth: CGFloat = 200
     static let maximumWidth: CGFloat = 400
     /// Letting go of a drag that would leave the sidebar narrower than this

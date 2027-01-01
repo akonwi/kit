@@ -378,7 +378,7 @@ private struct LauncherRow: View {
         let path = session.cwd ?? session.workspace
         Button(action: open) {
             HStack(spacing: 10) {
-                SessionTabStatusMarker(status: status, finished: false).frame(width: 14)
+                SessionTabStatusMarker(status: status).frame(width: 14)
                 HStack(spacing: 8) {
                     Text(session.title).lineLimit(1).truncationMode(.tail)
                     if session.isTemporary == true {

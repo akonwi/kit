@@ -12,17 +12,20 @@ elsewhere.
 2. The session shows an **Authorize the _name_ MCP server** request in place of
    the composer, with the page to open. The tool call shows that it is waiting.
 3. Open the page: press Return with the field empty in the terminal client, or
-   choose **Open** (the link is also clickable).
+   choose **Open** on the Mac (the link is also clickable, and the page opens
+   by itself the first time). On the iPhone, choose **Continue**.
 4. Approve access. The page redirects the browser to
    `http://127.0.0.1:53173/mcp/callback`.
-   - The terminal client listens on that address on its own machine and
-     answers with the redirect, so Kit continues on its own.
-   - If it can't listen there (another program has the port), or in the macOS
-     app, the browser shows an error page. Copy its address and paste it into
-     the field, then submit. Paste the whole address, not only the code.
-   - If another terminal client on this machine is waiting for its own
-     authorization, it holds that address, and the page says it is not the
-     redirect Kit is waiting for. Copy the page's address and paste it.
+   - The client showing the request receives that redirect on its own machine
+     and answers with it, so Kit continues on its own. On the Mac, any browser
+     works, not only Kit's.
+   - If another program holds the address, the Mac app receives the redirect
+     only in Kit's own browser, and the request says so. The iPhone app asks
+     you to close the other app and try again.
+   - The terminal client may run on another machine than your browser, or find
+     the address taken. The browser then shows an error page, or says it is
+     not the redirect Kit is waiting for. Copy the page's whole address, not
+     only the code, and paste it into the field.
 5. Kit exchanges the code on the server and saves the credential in the
    server's home. The tool call continues.
 

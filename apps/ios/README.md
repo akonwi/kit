@@ -107,6 +107,7 @@ session's default OpenAI model uses them:
 |---|---|---|
 | `long_reply_model.py` | long reply, gallery | One-line replies, or several screens for "long" |
 | `composer_model.py` | composer | Runs a prompt's `` run `cmd` `` with bash, then replies as asked |
+| `sign_in_server.py` | sign in | `composer_model.py`, plus an MCP server to sign in to that it calls for "look it up" |
 
 `make_gallery_images.py` builds the images for `test_gallery.sh`, and
 `fixtures/dock-overflow/` is the plugin for `test_dock_overflow.sh`.
@@ -114,7 +115,9 @@ session's default OpenAI model uses them:
 The essential live-server check before a release is `script/test_pairing.sh`,
 alongside the stubbed `KitUITests` suite above. `test_shell.sh` runs
 `ShellUITests/testUninterruptedBangCommandPreservesExactText` against a paired
-isolated server (`TEST_RUNNER_KIT_SHELL_SESSION`).
+isolated server (`TEST_RUNNER_KIT_SHELL_SESSION`). `test_sign_in.sh` signs in
+to an MCP server through the system's sign-in sheet; it makes the simulator
+trust a certificate, so give it a simulator to delete afterwards.
 
 ### Gotchas
 
