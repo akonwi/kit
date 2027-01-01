@@ -82,7 +82,7 @@ struct MarkdownBlocks: View {
                                     .environment(\.fenceWrapPosition, position + "/\(index).\(number)")
                             }
                         }
-                    case .table(let table): MarkdownTable(table: table, size: size)
+                    case .table(let table): TableBlock(table: table, size: size)
                     case .rule: Rule().padding(.vertical, 4)
                     case .properties(let properties): MarkdownProperties(properties: properties)
                     }
@@ -637,66 +637,26 @@ extension SessionMentions {
     }
 }
 
-private struct MarkdownTable: View {
-    @Environment(\.mica) private var theme
+private struct TableBlock: View {
     let table: MarkdownContent.TableContent
     var size: CGFloat = 14
 
-    /// Columns share the width the table is offered, and a table too narrow
-    /// for readable columns scrolls sideways at their narrowest. The table's
-    /// size depends only on that offered width, never on which container
-    /// encloses it, so a lazy stack measures a table off screen exactly as
-    /// it lays it out on screen.
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            grid
+        MarkdownTable(columns: table.header.indices.map { alignment($0).0 }, rows: table.rows.count) { row, column in
+            let cells = row.map { table.rows[$0] } ?? table.header
+            MarkdownInline(value: cells.indices.contains(column) ? cells[column] : AttributedString(), size: size,
+                           weight: row == nil ? .semibold : .regular, alignment: alignment(column).1, lineSpacing: 3)
+        } scroller: { grid in
             KitScrollView(.horizontal) { grid }
         }
-        .background(theme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.border, lineWidth: 1))
     }
 
-    private var grid: some View {
-        MarkdownTableLayout(columns: table.header.count) {
-            cells(table.header, header: true)
-            Rule()
-            ForEach(Array(table.rows.enumerated()), id: \.offset) { _, cells in
-                self.cells(cells, header: false)
-                Rule()
-            }
-        }
-    }
-
-    private func cells(_ values: [AttributedString], header: Bool) -> some View {
-        ForEach(0..<table.header.count, id: \.self) { index in
-            MarkdownInline(value: values.indices.contains(index) ? values[index] : AttributedString(),
-                           size: size, weight: header ? .semibold : .regular, alignment: textAlignment(index))
-                .frame(maxWidth: .infinity, alignment: alignment(index))
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(10)
-                // Fill the row's height so a row's background is one band
-                // when its cells wrap to different heights.
-                .frame(maxHeight: .infinity, alignment: .top)
-                .background(header ? theme.raised : theme.surface)
-        }
-    }
-
-    private func textAlignment(_ index: Int) -> NSTextAlignment {
-        guard table.alignments.indices.contains(index) else { return .left }
-        switch table.alignments[index] {
-        case .leading: return .left
-        case .center: return .center
-        case .trailing: return .right
-        }
-    }
-
-    private func alignment(_ index: Int) -> Alignment {
-        guard table.alignments.indices.contains(index) else { return .leading }
-        switch table.alignments[index] {
-        case .leading: return .leading
-        case .center: return .center
-        case .trailing: return .trailing
+    private func alignment(_ column: Int) -> (HorizontalAlignment, NSTextAlignment) {
+        guard table.alignments.indices.contains(column) else { return (.leading, .left) }
+        return switch table.alignments[column] {
+        case .leading: (.leading, .left)
+        case .center: (.center, .center)
+        case .trailing: (.trailing, .right)
         }
     }
 }
@@ -800,87 +760,6 @@ struct MarkdownPropertiesLayout: Layout {
                 rule.place(at: CGPoint(x: bounds.minX, y: bounds.maxY), proposal: .zero)
             }
         }
-    }
-}
-
-/// Padded columns fill the viewport, overflowing only to preserve readable cell widths.
-enum MarkdownTableSizing {
-    static let minimumColumnWidth: CGFloat = 180
-
-    static func columnWidth(viewport: CGFloat, columns: Int) -> CGFloat {
-        max(minimumColumnWidth, viewport / CGFloat(max(1, columns)))
-    }
-}
-
-/// Lays out a Markdown table's rows, each `columns` cells and then a rule,
-/// in equal columns sized by `MarkdownTableSizing` from the offered width:
-/// at their narrowest when no width is offered, as in a horizontal scroll
-/// view. A row is as tall as its tallest cell, and every cell in it is
-/// offered that height.
-struct MarkdownTableLayout: Layout {
-    let columns: Int
-
-    struct Row {
-        var cells: Range<Int>
-        var rule: Int?
-        var height: CGFloat
-        var ruleHeight: CGFloat
-    }
-
-    struct Cache {
-        var columnWidth: CGFloat?
-        var rows: [Row] = []
-    }
-
-    func makeCache(subviews: Subviews) -> Cache { Cache() }
-
-    func updateCache(_ cache: inout Cache, subviews: Subviews) { cache = Cache() }
-
-    func columnWidth(_ proposal: ProposedViewSize) -> CGFloat {
-        let offered = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 0
-        return MarkdownTableSizing.columnWidth(viewport: offered, columns: columns)
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
-        let width = columnWidth(proposal)
-        let rows = measure(subviews, columnWidth: width, cache: &cache)
-        return CGSize(width: width * CGFloat(max(1, columns)), height: rows.reduce(0) { $0 + $1.height + $1.ruleHeight })
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
-        let width = columnWidth(proposal)
-        var y = bounds.minY
-        for row in measure(subviews, columnWidth: width, cache: &cache) {
-            for (column, index) in row.cells.enumerated() {
-                subviews[index].place(at: CGPoint(x: bounds.minX + CGFloat(column) * width, y: y), anchor: .topLeading,
-                                      proposal: ProposedViewSize(width: width, height: row.height))
-            }
-            y += row.height
-            if let rule = row.rule {
-                subviews[rule].place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading,
-                                     proposal: ProposedViewSize(width: width * CGFloat(max(1, columns)), height: row.ruleHeight))
-                y += row.ruleHeight
-            }
-        }
-    }
-
-    private func measure(_ subviews: Subviews, columnWidth width: CGFloat, cache: inout Cache) -> [Row] {
-        if cache.columnWidth == width { return cache.rows }
-        let stride = max(1, columns) + 1
-        var rows: [Row] = []
-        var start = 0
-        while start < subviews.count {
-            let cells = start..<min(start + stride - 1, subviews.count)
-            let rule = cells.upperBound < subviews.count ? cells.upperBound : nil
-            let height = cells.map { subviews[$0].sizeThatFits(ProposedViewSize(width: width, height: nil)).height }.max() ?? 0
-            let ruleHeight = rule.map {
-                subviews[$0].sizeThatFits(ProposedViewSize(width: width * CGFloat(max(1, columns)), height: nil)).height
-            } ?? 0
-            rows.append(Row(cells: cells, rule: rule, height: height, ruleHeight: ruleHeight))
-            start += stride
-        }
-        cache = Cache(columnWidth: width, rows: rows)
-        return rows
     }
 }
 

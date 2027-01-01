@@ -62,6 +62,53 @@ struct MarkdownBlockTests {
         }
     }
 
+    private static let sends = [["Action", "Requests", "Draft"], ["Send once", "1", "Cleared"],
+                                ["Double Return", "1", "Cleared"], ["Timeout", "1", "Kept"]]
+
+    private func table(_ values: [[String]], _ columns: [HorizontalAlignment]) -> some View {
+        MarkdownTable(columns: columns, rows: values.count - 1) { row, column in
+            Text(values[row.map { $0 + 1 } ?? 0][column])
+                .font(.system(size: 15, weight: row == nil ? .semibold : .regular)).lineSpacing(3)
+        } scroller: { grid in
+            ScrollView(.horizontal) { grid }
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func tables(dark: Bool) throws {
+        let theme = markdownTheme(dark: dark)
+        #if os(macOS)
+        let width: CGFloat = 556, scale = 2
+        #else
+        let width: CGFloat = 370, scale = 3
+        #endif
+        let image = try render(table(Self.sends, [.leading, .trailing, .leading]), name: "table", width: width, theme: theme)
+        #expect(image.width == Int(width) * scale)
+        // Four 41-point rows and the three rules between them. The Mac's
+        // system font makes each row a point taller.
+        #expect(image.height == (scale == 2 ? 171 : 167) * scale)
+    }
+
+    /// Spare room goes to the columns that hold more.
+    @Test func columnsFillTheWidthInProportionToWhatTheyHold() {
+        #expect(MarkdownTableSizing.widths(ideal: [120, 90, 90], offered: 600) == [240, 180, 180])
+        #expect(MarkdownTableSizing.widths(ideal: [100, 100, 100], offered: 400) == [133, 133, 134])
+        #expect(MarkdownTableSizing.widths(ideal: [80], offered: 500) == [500])
+    }
+
+    /// Prose gives up width before numbers and short labels do.
+    @Test func longColumnsWrapAndShortOnesStayWhole() {
+        #expect(MarkdownTableSizing.widths(ideal: [60, 440, 240], offered: 400) == [60, 185, 155])
+        #expect(MarkdownTableSizing.widths(ideal: [60, 440, 240], offered: 340) == [60, 140, 140])
+    }
+
+    /// Past that the table is wider than it's offered, and scrolls.
+    @Test func columnsStopNarrowingWhileTheyCanBeRead() {
+        #expect(MarkdownTableSizing.widths(ideal: [60, 440, 240], offered: 300) == [60, 140, 140])
+        #expect(MarkdownTableSizing.widths(ideal: [60, 440, 240], offered: nil) == [60, 140, 140])
+        #expect(MarkdownTableSizing.widths(ideal: [], offered: 300) == [])
+    }
+
     private func markdownTheme(dark: Bool) -> ConversationTheme {
         var theme = fixtureTheme(dark: dark)
         func color(_ red: Double, _ green: Double, _ blue: Double) -> Color {
