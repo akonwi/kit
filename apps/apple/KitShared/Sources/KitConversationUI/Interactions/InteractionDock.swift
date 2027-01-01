@@ -17,13 +17,13 @@ public struct InteractionDock<Detail: View, Field: View>: View {
     let focusRequest: UUID?
     let returnFocus: (() -> Void)?
     let maxHeight: CGFloat
-    let redirectHint: String?
+    let authorizationHint: String
     let send: () -> Void
     let cancel: () -> Void
     let cancelFromKeyboard: () -> Void
     let collapse: (() -> Void)?
     let signingIn: Bool
-    let signIn: (() -> Void)?
+    let signIn: () -> Void
     let detail: (String) -> Detail
     let field: (InteractionAnswerField) -> Field
 
@@ -40,24 +40,22 @@ public struct InteractionDock<Detail: View, Field: View>: View {
     ///   - returnFocus: On the Mac, takes focus back to the composer.
     ///   - maxHeight: On the Mac, the tallest the dock may grow; past it the
     ///     body scrolls.
-    ///   - redirectHint: What to do with an authorization's page when the
-    ///     app's own browser receives its redirect. Without it, the dock asks
-    ///     for the address the browser ends up at.
+    ///   - authorizationHint: What to do with an authorization's page.
     ///   - send: Sends the flow's answers.
     ///   - cancel: Declines the request.
     ///   - cancelFromKeyboard: Handles Escape when it should interrupt answer entry first.
     ///   - collapse: On iOS, folds the dock away to read the transcript.
     ///   - signingIn: On iOS, whether the authorization's page is open.
-    ///   - signIn: On iOS, opens the authorization's page and answers with the
-    ///     redirect it ends at. Without it, or for a page whose redirect
-    ///     can't be received, the dock asks for the address.
+    ///   - signIn: Opens the authorization's page, whose redirect the app
+    ///     receives and answers with.
     ///   - detail: A request's or question's detail, as Markdown.
     ///   - field: The field a typed answer goes in.
     public init(flow: InteractionFlow, pendingCount: Int, enabled: Bool = true, answerBusy: Bool = false,
-                takesFocus: Bool = true, maxHeight: CGFloat = .infinity, redirectHint: String? = nil,
+                takesFocus: Bool = true, maxHeight: CGFloat = .infinity,
+                authorizationHint: String = "Approve access in the browser to return to Kit.",
                 focusRequest: UUID? = nil, returnFocus: (() -> Void)? = nil,
                 send: @escaping () -> Void, cancel: @escaping () -> Void, cancelFromKeyboard: (() -> Void)? = nil, collapse: (() -> Void)? = nil,
-                signingIn: Bool = false, signIn: (() -> Void)? = nil,
+                signingIn: Bool = false, signIn: @escaping () -> Void = {},
                 @ViewBuilder detail: @escaping (String) -> Detail,
                 @ViewBuilder field: @escaping (InteractionAnswerField) -> Field) {
         self.flow = flow
@@ -68,13 +66,13 @@ public struct InteractionDock<Detail: View, Field: View>: View {
         self.focusRequest = focusRequest
         self.returnFocus = returnFocus
         self.maxHeight = maxHeight
-        self.redirectHint = redirectHint
+        self.authorizationHint = authorizationHint
         self.send = send
         self.cancel = cancel
         self.cancelFromKeyboard = cancelFromKeyboard ?? cancel
         self.collapse = collapse
         self.signingIn = signingIn
-        self.signIn = flow.authorizationRedirect == nil ? nil : signIn
+        self.signIn = signIn
         self.detail = detail
         self.field = field
     }
@@ -96,18 +94,22 @@ public struct InteractionDock<Detail: View, Field: View>: View {
     /// What a typed answer's field says before anything is typed.
     var placeholder: String {
         if flow.guided { return "Type an answer" }
-        #if os(macOS)
-        if flow.authorizationURL != nil { return "Paste the address your browser ended up at" }
-        #else
-        if flow.authorizationURL != nil { return "Paste the address" }
-        #endif
         return flow.placeholder ?? "Type a response"
     }
 
-    /// What the dock says under an authorization's page.
-    var authorizationHint: String {
-        if flow.authorizationRedirect != nil, let redirectHint { return redirectHint }
-        return "Approve access in your browser, then paste the address it ends up at."
+    /// An authorization's button opens its page, or sends a redirect that
+    /// was received but never reached the server.
+    var authorizationAction: String {
+        #if os(macOS)
+        flow.holdsRedirect ? "Try Again" : "Open"
+        #else
+        flow.error == nil ? "Continue" : "Try Again"
+        #endif
+    }
+
+    func authorize() {
+        guard enabled, !flow.submitting, !signingIn else { return }
+        if flow.holdsRedirect { send() } else { signIn() }
     }
 
     /// The field for the current question's typed answer.
@@ -118,7 +120,7 @@ public struct InteractionDock<Detail: View, Field: View>: View {
         return field(InteractionAnswerField(
             flow: flow,
             text: Binding(get: { flow.answers[step].text }, set: { flow.answers[step].text = $0 }),
-            prompt: placeholder, pastesAddress: flow.authorizationURL != nil,
+            prompt: placeholder,
             enabled: enabled && !flow.submitting, autofocus: takesFocus,
             submit: submit, back: back, cancel: cancel, focusRequest: focusRequest,
             returnFocus: returnFocus))
@@ -134,9 +136,6 @@ public struct InteractionAnswerField {
     public let text: Binding<String>
     /// What the field says before anything is typed.
     public let prompt: String
-    /// Whether the answer is an address pasted from a browser, which is
-    /// neither dictated nor autocorrected.
-    public let pastesAddress: Bool
     /// Whether the answer can be changed and sent now.
     public let enabled: Bool
     /// On the Mac, whether the field takes keyboard focus when it appears.

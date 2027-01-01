@@ -25,35 +25,26 @@ struct SessionInteractionDock: View {
         }
     }
 
-    @ViewBuilder
     private func answer(_ field: InteractionAnswerField) -> some View {
-        if !field.pastesAddress {
-            // A typed answer can be dictated; a pasted address can't.
-            VStack(alignment: .leading, spacing: 6) {
-                FieldDictation(dictation: dictation, enabled: field.enabled, fill: fillAnswer) {
-                    textField(field)
-                }
-                .padding(.leading, 14)
-                .padding(.trailing, 6)
-                .micaFieldSurface(focused: typing)
-                // While disconnected, Done must still be able to finish a recording.
-                .disabled(!field.enabled && !dictation.isActive)
-                if let problem = dictation.problem {
-                    DictationProblemLine(problem: problem, dismiss: dictation.dismissProblem)
-                }
+        VStack(alignment: .leading, spacing: 6) {
+            FieldDictation(dictation: dictation, enabled: field.enabled, fill: fillAnswer) {
+                textField(field)
             }
-            .dictationLifecycle(dictation)
-            .onChange(of: dictation.isActive) { _, active in
-                if active { typing = false }
+            .padding(.leading, 14)
+            .padding(.trailing, 6)
+            .micaFieldSurface(focused: typing)
+            // While disconnected, Done must still be able to finish a recording.
+            .disabled(!field.enabled && !dictation.isActive)
+            if let problem = dictation.problem {
+                DictationProblemLine(problem: problem, dismiss: dictation.dismissProblem)
             }
-            .onChange(of: field.text.wrappedValue) { dictation.dismissProblem() }
-            .onChange(of: flow.step) { dictation.cancel() }
-        } else {
-            textField(field)
-                .padding(.horizontal, 14)
-                .micaFieldSurface(focused: typing)
-                .disabled(!field.enabled)
         }
+        .dictationLifecycle(dictation)
+        .onChange(of: dictation.isActive) { _, active in
+            if active { typing = false }
+        }
+        .onChange(of: field.text.wrappedValue) { dictation.dismissProblem() }
+        .onChange(of: flow.step) { dictation.cancel() }
     }
 
     private func textField(_ field: InteractionAnswerField) -> some View {
@@ -61,8 +52,6 @@ struct SessionInteractionDock: View {
             .font(.body)
             .lineLimit(1...5)
             .focused($typing)
-            .textInputAutocapitalization(field.pastesAddress ? .never : .sentences)
-            .autocorrectionDisabled(field.pastesAddress)
             .padding(.vertical, 11)
             .disabled(!field.enabled)
             .accessibilityIdentifier("interaction-text")

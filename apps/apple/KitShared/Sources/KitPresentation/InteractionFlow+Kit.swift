@@ -39,7 +39,8 @@ extension InteractionFlow {
                 options: ["true", "false"], optionLabels: ["true": yes, "false": no])]
         case "input": questions = [.init(prompt: request.title, detail: request.detail ?? "")]
         case "authorize":
-            guard Self.authorizationURL(request) != nil else { throw ClientError.invalidPayload }
+            guard let page = Self.authorizationURL(request),
+                  AuthorizationRedirect(authorization: page, redirectURI: request.redirectUri) != nil else { throw ClientError.invalidPayload }
             questions = [.init(prompt: request.title, detail: request.detail ?? "")]
         case "select":
             let choices = try choices(request.options ?? [])

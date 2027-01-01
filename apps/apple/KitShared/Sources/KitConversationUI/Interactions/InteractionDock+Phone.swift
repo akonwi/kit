@@ -5,7 +5,6 @@ import SwiftUI
 /// questions, or authorization.
 struct PhoneInteractionDock<Detail: View, Field: View>: View {
     @Environment(\.conversationTheme) private var theme
-    @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var goingBack = false
@@ -129,8 +128,8 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
                     .id(flow.step)
                     .transition(reduceMotion ? .identity : .push(from: goingBack ? .leading : .trailing))
             }
-            if let url = flow.authorizationURL, let signIn = dock.signIn {
-                Button(action: signIn) {
+            if let url = flow.authorizationURL {
+                Button(action: dock.authorize) {
                     HStack(spacing: 6) {
                         Image(systemName: "link").font(theme.font(size: 14)).accessibilityHidden(true)
                         Text(url.absoluteString)
@@ -143,19 +142,11 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!enabled || dock.signingIn)
-                Text("Approve access in the browser to return to Kit.")
+                Text(dock.authorizationHint)
                     .font(theme.font(size: 15))
                     .foregroundStyle(theme.muted)
-            } else if let url = flow.authorizationURL {
-                Link(url.absoluteString, destination: url)
-                    .font(theme.font(size: 13))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Text(dock.authorizationHint)
-                    .font(theme.font(size: 13))
-                    .foregroundStyle(theme.muted)
             }
-            if !flow.guided && dock.signIn == nil { answer }
+            if !flow.guided { answer }
         }
     }
 
@@ -222,7 +213,7 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
         switch flow.mode {
         case .text:
             dock.answerField(submit: { dock.forward { flow.submitText() } }, back: { flow.back() })
-        case .confirm where !flow.guided, .unsupported:
+        case .confirm where !flow.guided, .authorize, .unsupported:
             EmptyView()
         case .choice, .multiple, .confirm:
             OptionList(flow: flow, enabled: enabled) { index in
@@ -257,15 +248,11 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
                     let affirmative = !flow.offersChoice || flow.confirming
                     confirmButton(false, primary: !affirmative)
                     confirmButton(true, primary: affirmative)
-                case .text where dock.signIn != nil:
-                    DockButton(title: flow.error == nil ? "Continue" : "Try Again", primary: true,
-                               busy: flow.submitting || dock.signingIn) { dock.signIn?() }
+                case .authorize:
+                    DockButton(title: dock.authorizationAction, primary: true,
+                               busy: flow.submitting || dock.signingIn) { dock.authorize() }
                         .disabled(!enabled || dock.signingIn)
                 case .text, .choice, .multiple:
-                    if let url = flow.authorizationURL {
-                        DockButton(title: "Open", primary: false) { openURL(url) }
-                            .disabled(flow.submitting)
-                    }
                     DockButton(title: "Submit", primary: true, busy: flow.submitting) {
                         dock.forward { flow.next() }
                     }

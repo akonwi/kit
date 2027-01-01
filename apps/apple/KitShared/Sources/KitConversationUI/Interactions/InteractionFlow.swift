@@ -12,7 +12,7 @@ import Observation
 public final class InteractionFlow: Identifiable {
     public enum Kind: Sendable { case text, select, multiselect, boolean }
     /// How the current question is answered.
-    public enum Mode: Equatable, Sendable { case confirm, text, choice, multiple, unsupported }
+    public enum Mode: Equatable, Sendable { case confirm, text, choice, multiple, authorize, unsupported }
     public struct Question {
         /// The app's identifier for the question, to match its answer back.
         public var id: String?
@@ -59,8 +59,8 @@ public final class InteractionFlow: Identifiable {
     public let offersChoice: Bool
     /// Whether an empty text answer is sent rather than skipping the question.
     public let acceptsEmptyAnswer: Bool
-    /// The https page an authorization asks the user to open. The user
-    /// approves access there and pastes the address the browser ends up at.
+    /// The https page an authorization asks the user to approve access on.
+    /// The redirect it ends at is the answer.
     public let authorizationURL: URL?
     /// Where the authorization page sends the browser once access is approved.
     public let authorizationRedirect: AuthorizationRedirect?
@@ -85,6 +85,7 @@ public final class InteractionFlow: Identifiable {
 
     public var mode: Mode {
         if unsupported != nil { return .unsupported }
+        if authorizationRedirect != nil { return .authorize }
         switch question.kind {
         case .text: return .text
         case .select: return .choice
@@ -96,8 +97,11 @@ public final class InteractionFlow: Identifiable {
     public func receiveRedirect(_ url: URL) -> Bool {
         guard !submitting, authorizationRedirect?.matches(url) == true else { return false }
         answers[step].text = url.absoluteString
-        return submitText()
+        return advance()
     }
+    /// Whether an authorization's redirect was received and still has to
+    /// reach the server.
+    public var holdsRedirect: Bool { mode == .authorize && !submitting && !answers[step].text.isEmpty }
     /// The request's own detail, shown above a guided question.
     public var detail: String { requestDetail ?? (guided ? "" : question.detail) }
     public var isLastStep: Bool { step == questions.count - 1 }
@@ -107,16 +111,16 @@ public final class InteractionFlow: Identifiable {
         return !answer.skipped && (!answer.text.isEmpty || !answer.choices.isEmpty)
     }
 
-    /// A flow for `questions`. An `authorizationURL` other than an https page
-    /// is ignored, and `redirectURI` is used only when it is a loopback
-    /// address the page's state can come back to.
+    /// A flow for `questions`. An `authorizationURL` is used only when it is
+    /// an https page whose state comes back to the loopback `redirectURI`.
     public init(title: String, confirmation: Bool = false, guided: Bool? = nil, unsupported: String? = nil,
                 requestID: String? = nil, source: String? = nil, detail: String? = nil, placeholder: String? = nil,
                 offersChoice: Bool = false, acceptsEmptyAnswer: Bool = false,
                 authorizationURL: URL? = nil, redirectURI: String? = nil, questions: [Question]) {
         precondition(!questions.isEmpty)
-        let authorization = authorizationURL.flatMap { url in
-            url.scheme?.lowercased() == "https" && url.host() != nil ? url : nil
+        let redirect = authorizationURL.flatMap { url in
+            url.scheme?.lowercased() == "https" && url.host() != nil
+                ? AuthorizationRedirect(authorization: url, redirectURI: redirectURI) : nil
         }
         self.requestID = requestID
         self.source = source
@@ -124,8 +128,8 @@ public final class InteractionFlow: Identifiable {
         self.placeholder = placeholder.flatMap { $0.isEmpty ? nil : $0 }
         self.offersChoice = offersChoice
         self.acceptsEmptyAnswer = acceptsEmptyAnswer
-        self.authorizationURL = authorization
-        self.authorizationRedirect = authorization.flatMap { AuthorizationRedirect(authorization: $0, redirectURI: redirectURI) }
+        self.authorizationURL = redirect == nil ? nil : authorizationURL
+        self.authorizationRedirect = redirect
         self.title = title
         self.confirmation = confirmation
         self.guided = guided ?? (questions.count > 1)
@@ -177,9 +181,7 @@ public final class InteractionFlow: Identifiable {
     public func submitText() -> Bool {
         guard !submitting else { return false }
         let trimmed = answers[step].text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty && authorizationURL != nil { return false }
         if trimmed.isEmpty && !acceptsEmptyAnswer { return skip() }
-        if authorizationURL != nil { answers[step].text = trimmed }
         if guided { answers[step].text = trimmed }
         answers[step].skipped = false
         return advance()
@@ -199,7 +201,7 @@ public final class InteractionFlow: Identifiable {
         case .choice: return choose(cursor)
         case .multiple: return continueMultiple()
         case .confirm: return answers[step].choices.isEmpty ? false : advance()
-        case .unsupported: return false
+        case .authorize, .unsupported: return false
         }
     }
 

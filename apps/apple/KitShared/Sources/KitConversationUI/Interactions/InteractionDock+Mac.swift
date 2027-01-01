@@ -8,7 +8,6 @@ struct DeskInteractionDock<Detail: View, Field: View>: View {
     @Environment(\.conversationTheme) private var theme
     @Environment(\.conversationChrome) private var chrome
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.openURL) private var openURL
     let dock: InteractionDock<Detail, Field>
     @FocusState private var focused: Bool
     @State private var textFocusRequest: UUID?
@@ -133,8 +132,16 @@ struct DeskInteractionDock<Detail: View, Field: View>: View {
             } else {
                 if !flow.detail.isEmpty { dock.detail(flow.detail) }
                 if let url = flow.authorizationURL {
-                    Link(url.absoluteString, destination: url)
-                        .font(theme.font(size: 12)).lineLimit(1).truncationMode(.middle)
+                    Link(destination: url) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "link").font(theme.font(size: 11)).accessibilityHidden(true)
+                            Text(url.absoluteString)
+                                .font(theme.font(size: 12)).lineLimit(1).truncationMode(.middle)
+                        }
+                        .foregroundStyle(theme.accent)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                     Text(dock.authorizationHint)
                         .font(theme.font(size: 12)).foregroundStyle(theme.muted)
                 }
@@ -160,7 +167,7 @@ struct DeskInteractionDock<Detail: View, Field: View>: View {
                 focused = true
                 forward { flow.choose(index) }
             }
-        case .confirm, .unsupported:
+        case .confirm, .authorize, .unsupported:
             EmptyView()
         }
     }
@@ -205,12 +212,10 @@ struct DeskInteractionDock<Detail: View, Field: View>: View {
             confirmButton(false, primary: !affirmative)
             confirmButton(true, primary: affirmative)
         case .text:
-            if let url = flow.authorizationURL {
-                Button("Open") { openURL(url) }
-                    .buttonStyle(MicaActionStyle(kind: .secondary)).disabled(flow.submitting)
-            }
             primary(flow.guided && !flow.isLastStep ? "Next" : "Submit") { forward { flow.submitText() } }
                 .disabled(dock.answerBusy)
+        case .authorize:
+            primary(dock.authorizationAction) { dock.authorize() }
         case .choice, .multiple:
             primary(flow.isLastStep ? "Submit" : "Next") { forward { flow.next() } }
         }
@@ -261,6 +266,8 @@ struct DeskInteractionDock<Detail: View, Field: View>: View {
             }
             if press.key == .space { _ = flow.choose(flow.cursor); return .handled }
             if press.key == .return { forward { flow.continueMultiple() }; return .handled }
+        case .authorize:
+            if press.key == .return { dock.authorize(); return .handled }
         case .text, .unsupported:
             break
         }
