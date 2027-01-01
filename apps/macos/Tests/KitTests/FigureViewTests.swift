@@ -17,19 +17,6 @@ import Testing
         return host.sizeThatFits(in: CGSize(width: width, height: 10_000)).width
     }
 
-    @Test func treeGuidesFollowEachAncestorWithALaterSibling() throws {
-        let figure = try Figure.parse(info: "tree", body: """
-            - registry/default
-              - graph-frame
-                - graph-frame.tsx
-                - graph-motion.ts
-              - graph-tree
-                - graph-tree.tsx
-            - other
-            """).get()
-        #expect(figure.guides == [[], [.branch], [.through, .branch], [.through, .last], [.last], [.none, .last], []])
-    }
-
     @Test func longTextIsCutToThirtyTwoCharactersWithAnEllipsis() {
         #expect(Figure.cut(String(repeating: "w", count: 40)) == String(repeating: "w", count: 31) + "…")
         #expect(Figure.cut(String(repeating: "w", count: 32)) == String(repeating: "w", count: 32))
@@ -110,17 +97,21 @@ import Testing
     }
 
     /// A subtask's box sits under its task's title, 26 points in, and the
-    /// next task starts back at the leading edge.
+    /// next task starts back where the first does.
     @Test func checklistSubtasksSitUnderTheirTasksTitle() throws {
         let theme = MicaTheme(dark: true)
         let drawing = try ChecklistDrawing("- [ ] Release\n  - [ ] Notes\n- [ ] Announce",
                                            swatches: [[theme.muted], [theme.raised]], theme: theme)
         let near = ChecklistDrawing.near
         let (outline, raised) = (try drawing.swatch(0), try drawing.swatch(1))
-        let rows: [CGFloat] = [0, 28, 56]
-        #expect(near(try drawing.pixel(0, rows[0] + 9), outline), "task box at the leading edge")
-        #expect(near(try drawing.pixel(0, rows[1] + 9), raised), "nothing at the leading edge of a subtask")
-        #expect(near(try drawing.pixel(26, rows[1] + 9), outline), "subtask box under the task's title")
-        #expect(near(try drawing.pixel(0, rows[2] + 9), outline), "next task box at the leading edge")
+        /// Where a column of points first meets a box's outline, in each third of the figure.
+        func boxes(at x: CGFloat) throws -> [Bool] {
+            try (0..<3).map { row in
+                try stride(from: CGFloat(row) * 30, to: CGFloat(row + 1) * 30, by: 0.5).contains { near(try drawing.pixel(x, $0), outline) }
+            }
+        }
+        #expect(try boxes(at: 8) == [true, false, true], "a task's box at the row's inset")
+        #expect(try boxes(at: 34) == [false, true, false], "a subtask's box 26 points further in")
+        #expect(near(try drawing.pixel(0, 15), raised), "nothing before the inset")
     }
 }

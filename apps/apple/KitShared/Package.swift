@@ -84,7 +84,7 @@ let package = Package(
         // The Mermaid parsers and graphical layout, apart from either app.
         .testTarget(name: "KitMermaidTests", dependencies: ["KitMermaid", "KitMermaidScene"]),
         // Tests of the shared modules that need no app host.
-        .testTarget(name: "KitConversationUITests", dependencies: ["KitConversationUI"]),
+        .testTarget(name: "KitConversationUITests", dependencies: ["KitConversationUI", "KitFigures"]),
         .testTarget(name: "KitFiguresTests", dependencies: ["KitFigures"]),
         .testTarget(name: "KitClientTests", dependencies: ["KitClient"]),
         .testTarget(name: "KitTranscriptTests", dependencies: ["KitTranscript"])

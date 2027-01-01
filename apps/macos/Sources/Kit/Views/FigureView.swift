@@ -17,16 +17,15 @@ struct FigureBlockView: View {
             if compact {
                 FigureView(figure: figure).compactFence()
             } else {
-                FenceCard(label: figure.title.isEmpty ? figure.kind.rawValue.capitalized : figure.title, copy: block.fenced) {
-                    FigureView(figure: figure).modifier(StreamingRichReveal()).padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 20)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                FenceCard(label: FigureView.title(of: figure), copy: block.fenced) {
+                    FigureView(figure: figure).modifier(StreamingRichReveal()).figureInsets()
                 }
             }
         case .failure(let notDrawn):
             VStack(alignment: .leading, spacing: 6) {
                 CodeBlock(language: block.name, source: block.source, offersWrap: false)
                 Text("Figure not drawn: \(notDrawn.reason)")
-                    .font(.kit(size: 12)).italic().foregroundStyle(theme.muted)
+                    .font(.kit(size: 13)).italic().foregroundStyle(theme.muted)
             }
         }
     }

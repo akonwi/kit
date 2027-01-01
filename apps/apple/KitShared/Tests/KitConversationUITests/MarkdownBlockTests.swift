@@ -128,15 +128,4 @@ struct MarkdownBlockTests {
         let bare = try render(MarkdownFence(title: "", copy: {}) { code }, name: "fence-bare", width: width, theme: theme)
         #expect(bare.height == 136 * scale)
     }
-
-    private func markdownTheme(dark: Bool) -> ConversationTheme {
-        var theme = fixtureTheme(dark: dark)
-        func color(_ red: Double, _ green: Double, _ blue: Double) -> Color {
-            Color(.sRGB, red: red / 255, green: green / 255, blue: blue / 255)
-        }
-        theme.success = dark ? color(101, 218, 132) : color(0, 105, 21)
-        theme.warning = dark ? color(255, 154, 89) : color(141, 32, 0)
-        theme.danger = dark ? color(255, 144, 136) : color(152, 24, 31)
-        return theme
-    }
 }

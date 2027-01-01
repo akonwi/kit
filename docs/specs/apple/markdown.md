@@ -117,8 +117,13 @@ colours or a series of unlabelled shapes.
 Show the title or kind in 12 pt muted mono with **Copy**. Inset the body
 14 pt horizontally, 8 above and 10 below. Copy takes the whole figure
 fence, including attributes. Long press offers the same action. Use 14 pt
-labels, 13 pt notes and 15 pt task titles. Reveal truncated labels on hover
-or long press and expose the complete label to VoiceOver.
+labels and 13 pt notes. Task, step and event titles are 15 pt on iPhone and
+14 pt on Mac, so they never exceed its body text. Reveal truncated labels on
+hover and expose the complete label to VoiceOver.
+
+Size columns to what they hold, with labels at least 78 pt wide so charts in
+one reply start together. Where a chart can't keep its track beside its
+label and value, put them over it; the boards don't draw this.
 
 ### Measurements (04)
 

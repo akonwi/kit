@@ -47,38 +47,6 @@ enum Tree {
     }
 }
 
-extension Figure {
-    /// One column of the guides before a tree node, for each level above
-    /// it: a line that runs on to a later sibling, none, or for the node's
-    /// own level, a line that goes on past it or ends at it.
-    public enum Guide: Sendable { case none, through, branch, last }
-
-    /// Whether the node at index has a later sibling: a node at its level
-    /// before any node above it.
-    private static func continues(_ items: [Figure.Item], _ index: Int, _ level: Int) -> Bool {
-        for next in items[(index + 1)...] {
-            if next.level < level { return false }
-            if next.level == level { return true }
-        }
-        return false
-    }
-
-    /// The guides before each node, as the terminal draws them with `│`,
-    /// `├─`, and `└─`.
-    public var guides: [[Guide]] {
-        items.indices.map { index in
-            let level = items[index].level
-            guard level > 1 else { return [] }
-            var columns: [Guide] = (2..<level).map { ancestorLevel in
-                let ancestor = items[..<index].lastIndex { $0.level == ancestorLevel } ?? index
-                return Self.continues(items, ancestor, ancestorLevel) ? .through : .none
-            }
-            columns.append(Self.continues(items, index, level) ? .branch : .last)
-            return columns
-        }
-    }
-}
-
 /// `compare`: a table of options side by side, rows of features against
 /// them, and the bold option as the pick.
 enum Compare {
