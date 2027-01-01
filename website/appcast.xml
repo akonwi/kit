@@ -4,6 +4,47 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
   <channel>
     <title>Kit for Mac</title>
     <item>
+      <title>Kit 0.38.0-beta.1</title>
+      <sparkle:version>1916.1</sparkle:version>
+      <sparkle:shortVersionString>0.38.0-beta.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <pubDate>Fri, 01 Jan 2027 17:28:34 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[# Kit for Mac 0.38.0-beta.1
+
+- **Sign in to MCP servers without pasting an address.** When an MCP server needs you to sign in, approve it in any browser on this Mac and Kit finishes the sign-in itself, then closes the page it opened. You no longer copy the address the browser ends up at. If another app is using the sign-in's address, Kit tells you to finish in its own browser instead.
+- **Requests from the Agent have a new look.** Buttons, option rows and answer fields are redrawn. The option under the keyboard cursor is now distinct from the ones you've checked, and progress shows on the answer you sent.
+- **A waiting Agent stays visible when its tab doesn't fit.** If the Agent has a request for you and its tab is in the overflow menu, the hidden-tab count and the Agent's entry in the menu are marked until it's answered.
+- **A tidier Sessions sidebar.** **New session** comes first in its server's group, and rows, titles and drag targets line up. A new or reset sidebar is slightly wider; one you've resized keeps its width.
+- **Clearer session marks.** The checkmark for a finished reply is gone. In a folded group of sessions, one waiting for you takes priority over the others.
+- **Offline servers are easier to spot and retry.** A server Kit can't reach shows a warning and a single **Retry** in the sidebar.
+
+## Compatibility
+
+Requires Apple Silicon and macOS 15 or newer. Includes **Kit Server 0.80.3**, the same one as Kit for Mac 0.37.1, and uses session protocol **53**, unchanged. It works with the servers 0.37.1 works with and does not update remote servers.
+
+Source commit: `40074de988a16b97c20039fc2fa6fefcca2b1ae3` · Build `1916.1`.
+
+## Install or upgrade
+
+Download `kit_macos-v0.38.0-beta.1_darwin_arm64.zip` below, unzip it, and move `Kit.app` to Applications, replacing the previous copy. Extract with Finder, Archive Utility or `ditto -x -k`; a plain `unzip` drops metadata the signature seals.
+
+Once the update feed offers this beta, copies with **Settings › Updates › Get beta updates** on can install it from there. The Homebrew cask stays on the stable release.
+
+If **Set up Kit** appears, it asks before restarting the local server or replacing Homebrew's `kit` formula with a `~/.local/bin/kit` link. To return to the formula, remove that link and run `brew install akonwi/tap/kit`.
+
+## Known issues
+
+- Kit Server 0.80.3 keeps the address an MCP sign-in returned to, including its one-time code, in the session's history on that server. A later Kit Server release stops saving it.
+
+## Validation scope
+
+This beta is published for hands-on use before the stable release, without its full validation. The full macOS test suite passed three times earlier the same day on a working copy with the same source, and was not rerun for the beta. GitHub's Mac test run for the last commit was cancelled before it started. The release-tooling tests and the separate Release staging build were not run.
+
+The signed app passed its Developer ID signature, notarization, stapled-ticket and Gatekeeper checks, including an extracted, quarantined copy. Its included Kit Server passed the same Gatekeeper check and reported Kit 0.80.3, serving session protocol 53. The signed app was not launched, so upgrading from 0.37.1, keeping settings, drafts and windows, and recovery from an incompatible server were not checked.]]></description>
+      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.38.0-beta.1/kit_macos-v0.38.0-beta.1_darwin_arm64.zip" length="48637873" type="application/octet-stream" sparkle:edSignature="jX/VgPDEEdqC+5r96HBGCwwb9Az7rbypIseLmZWLTYzGRSLUIi48e1af7MB3NsdzHnJ9TPqBNYvVxPRLiRZ3Aw=="></enclosure>
+    </item>
+    <item>
       <title>Kit 0.37.1</title>
       <sparkle:version>1790</sparkle:version>
       <sparkle:shortVersionString>0.37.1</sparkle:shortVersionString>
@@ -43,6 +84,6 @@ Kit's pre-release test suites, generated-client and release-tooling checks and t
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: DJ1kiron8Gg4jTymy9jSa/Ne5LpTkl+NNhuOTqkB7pu6+FlYupSiZinK6oYR++SvQ+mpRNPnLl1JZRzydMi7Dw==
-length: 4193
+edSignature: DNMm2EPZq7e9jF+YiQZ6P4UlhduGlniGvDQDoPqfF9TxhckGOXEBK6ZrwYvke8ClU60VGDAFgJ+k7tTFxGifDQ==
+length: 8279
 -->
