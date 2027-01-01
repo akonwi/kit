@@ -139,14 +139,15 @@ struct FileEditorTests {
             if let value = view.nextResponder as? TextViewController { return value }
             return view.subviews.compactMap(editor).first
         }
-        try await Task.sleep(for: .milliseconds(300))
+        func rows() -> [NSRect] {
+            (editor(host.view)?.textView.subviews ?? []).compactMap { $0 as? LineFragmentView }
+                .filter { $0.lineFragment != nil }.map { $0.convert($0.bounds, to: nil) }
+        }
+        // 80 words of 5 characters wrap onto many rows, and each row ends inside the text area.
+        try await eventually { rows().count > 1 }
         let controller = try #require(editor(host.view))
         let visible = controller.scrollView.contentView.convert(controller.scrollView.contentView.bounds, to: nil)
-        let rows = controller.textView.subviews.compactMap { $0 as? LineFragmentView }
-            .filter { $0.lineFragment != nil }.map { $0.convert($0.bounds, to: nil) }
-        // 80 words of 5 characters wrap onto many rows, and each row ends inside the text area.
-        #expect(rows.count > 1)
-        for row in rows { #expect(row.maxX <= visible.maxX, "row \(row) ends past the editor at \(visible.maxX)") }
+        for row in rows() { #expect(row.maxX <= visible.maxX, "row \(row) ends past the editor at \(visible.maxX)") }
     }
 
     @Test func aLargeDocumentBuildsViewsOnlyForTheLinesOnScreen() {

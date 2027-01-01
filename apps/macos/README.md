@@ -267,8 +267,8 @@ It builds the tests once, runs every suite but those that load real WebKit
 pages, then runs those on their own, one at a time, as CI does: WebKit does its work on the
 main thread, and beside the rest of the suite a page can take longer to load
 than a test waits. A suite that loads real pages belongs in the script's
-list. It caps parallel test workers (`KIT_TEST_WORKERS`, 4 by default), since
-every test shares one app host and main actor, and it writes what the run ran
+list. It runs 16 tests at a time (`KIT_TEST_WIDTH` changes that), since every
+test shares one app host and main actor, and it writes what the run ran
 on (source, Xcode, load, swap, booted simulators) before the tests.
 `xcodebuild -scheme Kit -destination 'platform=macOS' -derivedDataPath
 .build/xcode -skipPackagePluginValidation test` still runs everything at once.

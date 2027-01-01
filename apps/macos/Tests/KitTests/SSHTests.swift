@@ -534,7 +534,7 @@ struct SSHHostTests {
         defer { fake.remove() }
         let host = fake.hosts.host("me@devbox")
         async let connecting: Void = { _ = try? await host.resolve() }()
-        try await Task.sleep(for: .milliseconds(50))
+        try await eventually { !gate.all.isEmpty }
         await host.close()
         await connecting
         let master = try #require(gate.all.first)
