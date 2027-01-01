@@ -16,7 +16,8 @@ struct SessionInteractionDock: View {
             flow: flow, pendingCount: interactions.flows.count, enabled: interactions.live,
             answerBusy: dictation.isActive,
             send: { interactions.send(flow) }, cancel: { interactions.cancel(flow) },
-            collapse: { interactions.collapsed = true }
+            collapse: { interactions.collapsed = true },
+            signingIn: interactions.signingIn(flow), signIn: { interactions.signIn(to: flow) }
         ) { source in
             MarkdownBlocks(source: source)
         } field: { field in

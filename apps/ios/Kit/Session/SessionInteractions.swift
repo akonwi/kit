@@ -20,8 +20,15 @@ final class SessionInteractions {
     private let holdWindow: Duration
     /// Whether the session's stream is live. Nothing is sent without it.
     var live = false
+    /// The open sign-in page of an authorization, if any.
+    private let signIn: AuthorizationSignIn
+    /// A sign-in's redirect until it's sent. One received offline waits for
+    /// the snapshot that says whether its request still does.
+    private var redirect: (flow: InteractionFlow, url: URL)?
 
-    init(session: String, client: any ComposerClient, holdWindow: Duration = InteractionHold.window) {
+    init(session: String, client: any ComposerClient, holdWindow: Duration = InteractionHold.window,
+         signIn: AuthorizationSignIn = AuthorizationSignIn()) {
+        self.signIn = signIn
         self.session = session
         self.client = client
         self.holdWindow = holdWindow
@@ -51,8 +58,33 @@ final class SessionInteractions {
         flows = (snapshot.pendingInteractions ?? []).sorted { $0.createdAt < $1.createdAt }.compactMap { request in
             previous.first { $0.requestID == request.id } ?? (try? InteractionFlow(request: request))
         }
+        // A request settled elsewhere takes its sign-in with it.
+        if let flow = signIn.flow, !flows.contains(where: { $0 === flow }) { signIn.stop() }
+        if let redirect, !flows.contains(where: { $0 === redirect.flow }) { self.redirect = nil }
         if !flows.isEmpty { hold.clear() }
         if let first = flows.first, first !== previous.first { collapsed = !agentVisible }
+        sendRedirect()
+    }
+
+    /// Whether the request's sign-in page is open, or its redirect waits to be sent.
+    func signingIn(_ flow: InteractionFlow) -> Bool { signIn.flow === flow || redirect?.flow === flow }
+
+    /// Opens an authorization's page. Its redirect answers the request;
+    /// closing the page leaves the request waiting.
+    func signIn(to flow: InteractionFlow) {
+        guard live, !flow.submitting, !signingIn(flow), flows.contains(where: { $0 === flow }) else { return }
+        signIn.start(flow) { [weak self] url in
+            self?.redirect = (flow, url)
+            self?.sendRedirect()
+        }
+    }
+
+    /// Sends a received redirect, once, to the request it was for.
+    private func sendRedirect() {
+        guard live, let (flow, url) = redirect else { return }
+        redirect = nil
+        guard flows.contains(where: { $0 === flow }), flow.receiveRedirect(url) else { return }
+        respond(flow, cancelled: false)
     }
 
     /// Runs an answer step, and sends the request once it is answered.
@@ -85,6 +117,8 @@ final class SessionInteractions {
                 // It stays in its sending state until something replaces it.
                 hold.hold(flow, for: holdWindow) {}
             } catch {
+                // A redirect is good for one try; signing in again gets another.
+                if flow.authorizationRedirect != nil { flow.answers[0].text = "" }
                 flow.error = error.localizedDescription
                 flow.submitting = false
             }

@@ -129,7 +129,24 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
                     .id(flow.step)
                     .transition(reduceMotion ? .identity : .push(from: goingBack ? .leading : .trailing))
             }
-            if let url = flow.authorizationURL {
+            if let url = flow.authorizationURL, let signIn = dock.signIn {
+                Button(action: signIn) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "link").font(theme.font(size: 14)).accessibilityHidden(true)
+                        Text(url.absoluteString)
+                            .font(theme.font(size: 15))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    .foregroundStyle(theme.accent)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!enabled || dock.signingIn)
+                Text("Approve access in the browser to return to Kit.")
+                    .font(theme.font(size: 15))
+                    .foregroundStyle(theme.muted)
+            } else if let url = flow.authorizationURL {
                 Link(url.absoluteString, destination: url)
                     .font(theme.font(size: 13))
                     .lineLimit(1)
@@ -138,7 +155,7 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
                     .font(theme.font(size: 13))
                     .foregroundStyle(theme.muted)
             }
-            if !flow.guided { answer }
+            if !flow.guided && dock.signIn == nil { answer }
         }
     }
 
@@ -240,6 +257,10 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
                     let affirmative = !flow.offersChoice || flow.confirming
                     confirmButton(false, primary: !affirmative)
                     confirmButton(true, primary: affirmative)
+                case .text where dock.signIn != nil:
+                    DockButton(title: flow.error == nil ? "Continue" : "Try Again", primary: true,
+                               busy: flow.submitting || dock.signingIn) { dock.signIn?() }
+                        .disabled(!enabled || dock.signingIn)
                 case .text, .choice, .multiple:
                     if let url = flow.authorizationURL {
                         DockButton(title: "Open", primary: false) { openURL(url) }
