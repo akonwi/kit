@@ -18,6 +18,8 @@ struct SelectableText: NSViewRepresentable {
     /// Extra space between lines, as SwiftUI's `lineSpacing` gives.
     var lineSpacing: CGFloat = 0
     var alignment: NSTextAlignment = .natural
+    /// Shows one line, ending in an ellipsis where it doesn't fit.
+    var singleLine = false
 
     /// The field: one that opens a clicked link with the environment's
     /// `openURL`, as SwiftUI's `Text` does, so Kit opens it in a tab, by
@@ -74,10 +76,13 @@ struct SelectableText: NSViewRepresentable {
     func updateNSView(_ field: Field, context: Context) {
         let open = context.environment.openURL
         field.openLink = { open($0) }
+        field.maximumNumberOfLines = singleLine ? 1 : 0
+        field.lineBreakMode = singleLine ? .byTruncatingTail : .byWordWrapping
         field.attributedStringValue = Self.attributedString(
             value, color: color, font: font,
             codeFont: codeFont ?? Typography.shared.font(size: 12, weight: .regular, mono: true),
-            lineSpacing: lineSpacing, alignment: alignment)
+            lineSpacing: lineSpacing, alignment: alignment,
+            lineBreakMode: singleLine ? .byTruncatingTail : .byWordWrapping)
         context.coordinator.width = -1
     }
 
@@ -95,16 +100,28 @@ struct SelectableText: NSViewRepresentable {
     }
 
     /// `value` as AppKit text: the font and colour on every run, then inline
-    /// code's font and the colours, links and underlines the runs carry.
+    /// code's font, strong, emphasised and struck text, and the colours,
+    /// links and underlines the runs carry.
     static func attributedString(_ value: AttributedString, color: NSColor, font: NSFont, codeFont: NSFont,
-                                 lineSpacing: CGFloat = 0, alignment: NSTextAlignment = .natural) -> NSAttributedString {
+                                 lineSpacing: CGFloat = 0, alignment: NSTextAlignment = .natural,
+                                 lineBreakMode: NSLineBreakMode = .byWordWrapping) -> NSAttributedString {
         let text = NSMutableAttributedString()
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = lineSpacing
         paragraph.alignment = alignment
+        paragraph.lineBreakMode = lineBreakMode
         for run in value.runs {
+            let intent = run.inlinePresentationIntent ?? []
+            var runFont = intent.contains(.code) ? codeFont : font
+            // A family without the face keeps the one it has.
+            if intent.contains(.stronglyEmphasized) {
+                runFont = NSFontManager.shared.convert(runFont, toHaveTrait: .boldFontMask)
+            }
+            if intent.contains(.emphasized) {
+                runFont = NSFontManager.shared.convert(runFont, toHaveTrait: .italicFontMask)
+            }
             var attributes: [NSAttributedString.Key: Any] = [
-                .font: run.inlinePresentationIntent?.contains(.code) == true ? codeFont : font,
+                .font: runFont,
                 .foregroundColor: color,
                 .paragraphStyle: paragraph
             ]
@@ -113,6 +130,9 @@ struct SelectableText: NSViewRepresentable {
             }
             if let runColor = run.backgroundColor {
                 attributes[.backgroundColor] = NSColor(runColor)
+            }
+            if intent.contains(.strikethrough) {
+                attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
             }
             if let link = run.link {
                 attributes[.link] = link
@@ -130,10 +150,9 @@ struct SelectableText: NSViewRepresentable {
 }
 
 /// A Markdown text style set from outside, standing in for a parent's
-/// `.font` and `.foregroundStyle`: a resolved SwiftUI `Font` can't be read
-/// back, so a view that styles Markdown passes the AppKit values instead.
+/// `.italic` and `.foregroundStyle`, which `SelectableText` can't read back.
 struct MarkdownTextStyle {
-    var font: NSFont?
+    var italic = false
     var color: NSColor?
 }
 

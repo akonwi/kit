@@ -39,6 +39,17 @@ public struct MarkdownContent: Sendable {
     public struct Item: Equatable, Sendable {
         public let marker: String
         public let blocks: [Block]
+        /// Whether a task (`- [x]`) is done, or nil for an item that isn't
+        /// a task.
+        public var done: Bool? {
+            switch marker {
+            case Self.doneMarker: true
+            case Self.openMarker: false
+            default: nil
+            }
+        }
+        static let doneMarker = "☑"
+        static let openMarker = "☐"
         /// The 1-based source lines the item spans, with its marker. Where
         /// the item came from, not what it shows, so not compared.
         public var lines: ClosedRange<Int>? = nil
@@ -225,13 +236,14 @@ public struct MarkdownContent: Sendable {
             })]
         case let value as UnorderedList:
             return [.list(value.listItems.map { item in
+                var blocks = blocks(in: item, links: links)
                 let marker: String
                 switch item.checkbox {
-                case .checked?: marker = "☑"
-                case .unchecked?: marker = "☐"
-                case nil: marker = "•"
+                case .checked?: marker = Item.doneMarker
+                case .unchecked?: marker = Item.openMarker
+                case nil: marker = isQuoted(item) ? takeTaskMarker(&blocks) ?? "•" : "•"
                 }
-                return Item(marker: marker, blocks: blocks(in: item, links: links), lines: lines(item.range))
+                return Item(marker: marker, blocks: blocks, lines: lines(item.range))
             })]
         case let value as Markdown.Table:
             return [.table(TableContent(
@@ -249,6 +261,31 @@ public struct MarkdownContent: Sendable {
         case let value as HTMLBlock: return [.code("html", value.rawHTML)]
         default: return blocks(in: node, links: links)
         }
+    }
+
+    private static func isQuoted(_ node: any Markup) -> Bool {
+        var parent = node.parent
+        while let value = parent {
+            if value is BlockQuote { return true }
+            parent = value.parent
+        }
+        return false
+    }
+
+    /// Takes the `[x]` or `[ ]` off an item's first paragraph, returning the
+    /// task's marker. cmark looks for a task only where its line starts, so
+    /// it leaves the box of one behind a quote's `>` in the text.
+    private static func takeTaskMarker(_ blocks: inout [Block]) -> String? {
+        guard case .paragraph(var text)? = blocks.first else { return nil }
+        let marker: String
+        switch String(text.characters.prefix(4)) {
+        case "[x] ", "[X] ": marker = Item.doneMarker
+        case "[ ] ": marker = Item.openMarker
+        default: return nil
+        }
+        text.removeSubrange(text.startIndex..<text.index(text.startIndex, offsetByCharacters: 4))
+        blocks[0] = .paragraph(text)
+        return marker
     }
 
     /// A GitHub alert: a quote whose first line is `[!KIND]`, optionally

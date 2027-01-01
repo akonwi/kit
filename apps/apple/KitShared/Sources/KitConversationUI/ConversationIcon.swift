@@ -22,6 +22,8 @@ public enum ConversationIcon: String, CaseIterable, Sendable {
     case files
     case folder
     case image
+    case info
+    case lightbulb
     case magnifyingGlass = "magnifying-glass"
     case note
     case notePencil = "note-pencil"
@@ -38,7 +40,9 @@ public enum ConversationIcon: String, CaseIterable, Sendable {
     case terminalWindow = "terminal-window"
     case timer
     case trash
+    case warning
     case warningCircle = "warning-circle"
+    case warningOctagon = "warning-octagon"
     case wrench
     case x
 

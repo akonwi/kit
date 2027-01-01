@@ -44,7 +44,8 @@ struct TranscriptMarkerRow: View {
                 Text("·").foregroundStyle(theme.muted).fixedSize()
                 Group {
                     if let markdown = detail.markdown {
-                        MarkdownInline(value: markdown, expandsVertically: false)
+                        MarkdownInline(value: markdown, expandsVertically: false, size: 12, color: NSColor(theme.muted),
+                                       singleLine: true)
                     } else {
                         Text(detail.line)
                     }

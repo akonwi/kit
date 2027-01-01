@@ -55,6 +55,29 @@ struct MarkdownContentTests {
         ])
     }
 
+    @Test func onlyTasksSayWhetherTheyAreDone() {
+        func done(_ source: String) -> [Bool?] {
+            guard case .list(let items) = MarkdownContent(source: source, links: .kit).blocks.first else { return [] }
+            return items.map(\.done)
+        }
+        #expect(done("- [x] Done\n- [ ] Next\n- Plain") == [true, false, nil])
+        #expect(done("1. First") == [nil])
+    }
+
+    @Test func tasksInQuotesAndCalloutsAreTasks() {
+        let tasks = MarkdownContent.Block.list([
+            .init(marker: "☑", blocks: [.paragraph(AttributedString("Done"))]),
+            .init(marker: "☐", blocks: [.paragraph(AttributedString("Next")), .list([
+                .init(marker: "☐", blocks: [.paragraph(AttributedString("Part"))])
+            ])]),
+            .init(marker: "•", blocks: [.paragraph(AttributedString("[y] Plain"))])
+        ])
+        let lines = "> - [X] Done\n> - [ ] Next\n>   - [ ] Part\n> - [y] Plain"
+        #expect(MarkdownContent(source: lines, links: .kit).blocks == [.quote([tasks])])
+        #expect(MarkdownContent(source: "> [!NOTE]\n" + lines, links: .kit).blocks
+            == [.callout(Callout(kind: .note, title: "", blocks: [tasks]))])
+    }
+
     @Test func tablesRetainCellsAndColumnAlignment() {
         #expect(MarkdownContent(source: "| Name | Count |\n| :--- | ---: |\n| Kit | 2 |", links: .kit).blocks == [
             .table(.init(alignments: [.leading, .trailing],

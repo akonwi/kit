@@ -93,15 +93,24 @@ struct MarkdownBlockView: View {
             }
             .fixedSize(horizontal: false, vertical: true)
         case .callout(let callout):
-            CalloutView(callout: callout)
+            MarkdownCallout(.init(callout.kind), title: callout.title) {
+                if !callout.blocks.isEmpty { BlockList(blocks: callout.blocks) }
+            }
         case .list(let items):
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(item.marker)
-                            .font(.system(size: 16).monospacedDigit())
-                            .foregroundStyle(Theme.muted)
-                            .frame(minWidth: 14, alignment: .trailing)
+                        Group {
+                            if let done = item.done {
+                                MarkdownCheckbox(done ? .done : .open)
+                                    .markdownCheckboxAlignment(capHeight: Theme.conversation.capHeight(size: 16))
+                            } else {
+                                Text(item.marker)
+                                    .font(.system(size: 16).monospacedDigit())
+                                    .foregroundStyle(Theme.muted)
+                            }
+                        }
+                        .frame(minWidth: MarkdownCheckbox.size, alignment: .trailing)
                         BlockList(blocks: item.blocks)
                     }
                 }
@@ -153,37 +162,6 @@ struct Prose: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier("prose")
-    }
-}
-
-/// A GitHub alert: its kind in its color, then its blocks.
-private struct CalloutView: View {
-    let callout: Callout
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(callout.title.isEmpty ? callout.kind.label : "\(callout.kind.label) · \(callout.title)")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(color)
-            BlockList(blocks: callout.blocks)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
-        .overlay(alignment: .leading) {
-            Rectangle().fill(color).frame(width: 2)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius))
-    }
-
-    private var color: Color {
-        switch callout.kind {
-        case .note, .important: Theme.accent
-        case .tip: Theme.success
-        case .warning: Theme.warning
-        case .caution: Theme.danger
-        }
     }
 }
 
