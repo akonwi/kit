@@ -48,6 +48,10 @@ struct ComposerBar: View {
     // Several composers can be retained on the navigation stack. Only the
     // one on screen should react when Answer expands the shared request.
     @State private var visible = false
+    /// Joins the request's sheet to its pill.
+    @Namespace private var zoom
+    private static let requestZoom = "request"
+    private var showsPill: Bool { interactions.docked.map { interactions.collapsed || !$0.submitting } ?? false }
     private var showsRequest: Bool { interactions.docked != nil && !interactions.collapsed }
 
     /// The session's dictation, shared by its screens' composers so a
@@ -57,8 +61,15 @@ struct ComposerBar: View {
     var body: some View {
         VStack(spacing: 8) {
             statusLine
-            if let flow = interactions.docked, interactions.collapsed {
+            // It stays behind the open sheet, which grows out of it and
+            // shrinks back into it. Once the sheet's answer is on its way
+            // nothing waits, and the sheet shrinks into the composer.
+            if let flow = interactions.docked, showsPill {
                 CollapsedInteractionDock(flow: flow) { interactions.collapsed = false }
+                    .matchedTransitionSource(id: Self.requestZoom, in: zoom) {
+                        $0.clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                    }
+                    .accessibilityHidden(!interactions.collapsed)
                     .transition(.opacity)
             }
             Group {
@@ -136,6 +147,7 @@ struct ComposerBar: View {
                     .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
                     .presentationDragIndicator(.visible)
                     .presentationContentInteraction(.scrolls)
+                    .navigationTransition(.zoom(sourceID: Self.requestZoom, in: zoom))
             }
         }
     }
@@ -255,6 +267,9 @@ struct ComposerBar: View {
         .padding(.vertical, 8)
         .frame(minHeight: 56)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .matchedTransitionSource(id: showsPill ? "composer" : Self.requestZoom, in: zoom) {
+            $0.clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        }
         .modifier(AttachmentPickers(composer: composer, source: $attaching))
         .onChange(of: dictation.isActive) { _, active in
             if active { focused = false }

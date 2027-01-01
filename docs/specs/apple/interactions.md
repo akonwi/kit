@@ -139,6 +139,8 @@ The rules on both apps:
 - Swiping the sheet down, or ⌄, folds it into a bar above the composer:
   **?**, "Waiting for you", the title, and **Answer**. Tapping the bar or
   Answer, or swiping it up, opens the sheet again.
+- The sheet grows out of that bar and shrinks back into it. Once an answer
+  is sent there is nothing to fold, so the sheet shrinks into the composer.
 - A new request opens automatically only while viewing the Agent in Chat,
   even if the last one was folded.
 - The composer's placeholder becomes **Or reply instead…**. Sending a
