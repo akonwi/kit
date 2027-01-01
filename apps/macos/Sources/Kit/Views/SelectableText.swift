@@ -87,7 +87,14 @@ struct SelectableText: NSViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: Field, context: Context) -> CGSize? {
-        guard let width = proposal.width, width > 0 else { return nil }
+        // Offered no width, such as by a table sizing its columns, the text
+        // is as wide as it is unwrapped.
+        guard let width = proposal.width else {
+            let size = nsView.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: CGFloat.greatestFiniteMagnitude,
+                                                               height: .greatestFiniteMagnitude)) ?? .zero
+            return CGSize(width: ceil(size.width), height: ceil(size.height))
+        }
+        guard width > 0 else { return nil }
         let length = nsView.attributedStringValue.length
         let measured = context.coordinator
         if measured.width != width || measured.length != length {

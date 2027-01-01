@@ -600,6 +600,7 @@ struct FilePreviewBlocks: View {
     /// The marks in each piece, while find shows some.
     var marks: ((Int) -> [FindMark])?
     var current: Int?
+    @State private var fenceWraps = FenceWrapState()
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 10) {
@@ -607,6 +608,8 @@ struct FilePreviewBlocks: View {
                 let marked = mark(block, at: index)
                 MarkdownBlockView(block: marked.block)
                     .environment(\.findCodeMarks, marked.code)
+                    .environment(\.fenceWrap, FenceWrapScope(state: fenceWraps, id: "preview"))
+                    .environment(\.fenceWrapPosition, "/\(index)")
                     .overlay(alignment: .leading) {
                         if index == current {
                             Theme.accent.frame(width: 3).offset(x: -12)

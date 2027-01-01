@@ -19,7 +19,7 @@ struct FigureBlockView: View {
             }
         case .failure(let notDrawn):
             VStack(alignment: .leading, spacing: 6) {
-                CodeBlock(language: block.name, source: block.source, labeled: false)
+                CodeBlock(language: block.name, source: block.source, wrapping: .fixed)
                 Text("Figure not drawn: \(notDrawn.reason)")
                     .font(.system(size: 13)).italic().foregroundStyle(Theme.muted)
             }

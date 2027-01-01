@@ -30,7 +30,6 @@ enum UITestScenarios {
         case "dock-overflow": dockOverflowScenario()
         case "long-reply": longReplyScenario()
         case "composer": composerScenario()
-        case "shell": shellScenario()
         case "changes": changesScenario()
         default: nil
         }
@@ -388,28 +387,6 @@ enum UITestScenarios {
             }
         )
         return UITestScenario(servers: [defaultServer], network: StubNetwork(server: server))
-    }
-
-    // MARK: Shell
-
-    /// Idle session for verifying uninterrupted `!command` typing into the shell chip.
-    private static func shellScenario() -> UITestScenario {
-        let now = Date()
-        let session = SessionExcerpt(
-            id: "sess_shell",
-            title: "Shell flow",
-            sourceTitle: "Kit server",
-            model: "stub/fast",
-            thinking: "off",
-            workspace: "kit",
-            cwd: "/Users/demo/kit",
-            date: timestamp(now.addingTimeInterval(-600)),
-            lastActivity: timestamp(now.addingTimeInterval(-30)),
-            messages: [
-                TranscriptMessage(id: "sh1", role: "assistant", text: "Ready for shell commands.", tools: []),
-            ]
-        )
-        return UITestScenario(servers: [defaultServer], network: StubNetwork(server: StubServer(sessions: [session])))
     }
 
     // MARK: Changes & dictation

@@ -43,8 +43,6 @@ behavior genuinely requires the live UIKit/SwiftUI runtime.
 - Native sheet detents and nested scroll views (`DockOverflowUITests`).
 - Real scroll-view anchoring while content loads or streams (`LongReplyUITests`,
   `ComposerUITests`).
-- UIKit/SwiftUI focus, keyboard, or `UITextView` typing-transition races
-  (`ShellUITests` uninterrupted `!command`).
 - Navigation wiring for a new primary screen — **add a step to `SmokeUITests`**
   (reusing its single launch) rather than creating a new test class.
 
@@ -141,8 +139,9 @@ behavior genuinely requires the live UIKit/SwiftUI runtime.
   - `ScratchpadState` enters `.conflict` only on
     `ScratchpadFailure.conflict(latestRecord)`, not generic HTTP errors.
 - **Simulator and CI load flakes.** When running full `KitTests` in parallel,
-  timing/scroll tests (`FileFindTests/aLargeFileCountsToTheLimitQuickly`,
-  `StreamingScrollTests`, `DictationTests`) can fail under machine load. Rerun
+  timing/scroll tests can fail under machine load. Wait for a condition with
+  `eventually`, or hold a fake until the test releases it, rather than
+  sleeping or asserting how long work took. Rerun
   them isolated with `-only-testing:KitTests/<Suite> test-without-building`
   before treating them as regressions. For macOS Xcode suites, run serially
   when parallel clones contend on shared state.

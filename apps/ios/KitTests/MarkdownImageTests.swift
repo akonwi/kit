@@ -81,17 +81,6 @@ struct MarkdownImageTests {
     nonisolated static let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")!
 }
 
-private func eventually(_ condition: @MainActor () async -> Bool) async throws {
-    let deadline = ContinuousClock.now + .seconds(2)
-    while ContinuousClock.now < deadline {
-        if await condition() { return }
-        try await Task.sleep(for: .milliseconds(10))
-    }
-    throw Timeout()
-}
-
-private struct Timeout: Error {}
-
 private actor Calls {
     private(set) var count = 0
     func record(_ value: String) { count += 1 }

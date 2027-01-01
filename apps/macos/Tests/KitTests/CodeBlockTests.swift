@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import SwiftUI
 import Testing
 @testable import Kit
@@ -84,6 +85,6 @@ import Testing
     @Test(arguments: [("├── Sources", true), ("┌─┐\n│a│\n└─┘", true), ("╭╮", true), ("let a = 1", false),
                       ("a → b", false), ("░▒▓", false), ("", false)])
     func boxDrawingKeepsColumns(_ sample: (source: String, keeps: Bool)) {
-        #expect(CodeBlock.keepsColumns(sample.source) == sample.keeps)
+        #expect(FenceWrapCard(position: "", language: "", source: sample.source).wrapsByDefault == !sample.keeps)
     }
 }

@@ -82,7 +82,7 @@ struct MarkdownBlocks: View {
                                     .environment(\.fenceWrapPosition, position + "/\(index).\(number)")
                             }
                         }
-                    case .table(let table): MarkdownTable(table: table, size: size)
+                    case .table(let table): TableBlock(table: table, size: size)
                     case .rule: Rule().padding(.vertical, 4)
                     case .properties(let properties): MarkdownProperties(properties: properties)
                     }
@@ -637,66 +637,26 @@ extension SessionMentions {
     }
 }
 
-private struct MarkdownTable: View {
-    @Environment(\.mica) private var theme
+private struct TableBlock: View {
     let table: MarkdownContent.TableContent
     var size: CGFloat = 14
 
-    /// Columns share the width the table is offered, and a table too narrow
-    /// for readable columns scrolls sideways at their narrowest. The table's
-    /// size depends only on that offered width, never on which container
-    /// encloses it, so a lazy stack measures a table off screen exactly as
-    /// it lays it out on screen.
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            grid
+        MarkdownTable(columns: table.header.indices.map { alignment($0).0 }, rows: table.rows.count) { row, column in
+            let cells = row.map { table.rows[$0] } ?? table.header
+            MarkdownInline(value: cells.indices.contains(column) ? cells[column] : AttributedString(), size: size,
+                           weight: row == nil ? .semibold : .regular, alignment: alignment(column).1, lineSpacing: 3)
+        } scroller: { grid in
             KitScrollView(.horizontal) { grid }
         }
-        .background(theme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.border, lineWidth: 1))
     }
 
-    private var grid: some View {
-        MarkdownTableLayout(columns: table.header.count) {
-            cells(table.header, header: true)
-            Rule()
-            ForEach(Array(table.rows.enumerated()), id: \.offset) { _, cells in
-                self.cells(cells, header: false)
-                Rule()
-            }
-        }
-    }
-
-    private func cells(_ values: [AttributedString], header: Bool) -> some View {
-        ForEach(0..<table.header.count, id: \.self) { index in
-            MarkdownInline(value: values.indices.contains(index) ? values[index] : AttributedString(),
-                           size: size, weight: header ? .semibold : .regular, alignment: textAlignment(index))
-                .frame(maxWidth: .infinity, alignment: alignment(index))
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(10)
-                // Fill the row's height so a row's background is one band
-                // when its cells wrap to different heights.
-                .frame(maxHeight: .infinity, alignment: .top)
-                .background(header ? theme.raised : theme.surface)
-        }
-    }
-
-    private func textAlignment(_ index: Int) -> NSTextAlignment {
-        guard table.alignments.indices.contains(index) else { return .left }
-        switch table.alignments[index] {
-        case .leading: return .left
-        case .center: return .center
-        case .trailing: return .right
-        }
-    }
-
-    private func alignment(_ index: Int) -> Alignment {
-        guard table.alignments.indices.contains(index) else { return .leading }
-        switch table.alignments[index] {
-        case .leading: return .leading
-        case .center: return .center
-        case .trailing: return .trailing
+    private func alignment(_ column: Int) -> (HorizontalAlignment, NSTextAlignment) {
+        guard table.alignments.indices.contains(column) else { return (.leading, .left) }
+        return switch table.alignments[column] {
+        case .leading: (.leading, .left)
+        case .center: (.center, .center)
+        case .trailing: (.trailing, .right)
         }
     }
 }
@@ -803,87 +763,6 @@ struct MarkdownPropertiesLayout: Layout {
     }
 }
 
-/// Padded columns fill the viewport, overflowing only to preserve readable cell widths.
-enum MarkdownTableSizing {
-    static let minimumColumnWidth: CGFloat = 180
-
-    static func columnWidth(viewport: CGFloat, columns: Int) -> CGFloat {
-        max(minimumColumnWidth, viewport / CGFloat(max(1, columns)))
-    }
-}
-
-/// Lays out a Markdown table's rows, each `columns` cells and then a rule,
-/// in equal columns sized by `MarkdownTableSizing` from the offered width:
-/// at their narrowest when no width is offered, as in a horizontal scroll
-/// view. A row is as tall as its tallest cell, and every cell in it is
-/// offered that height.
-struct MarkdownTableLayout: Layout {
-    let columns: Int
-
-    struct Row {
-        var cells: Range<Int>
-        var rule: Int?
-        var height: CGFloat
-        var ruleHeight: CGFloat
-    }
-
-    struct Cache {
-        var columnWidth: CGFloat?
-        var rows: [Row] = []
-    }
-
-    func makeCache(subviews: Subviews) -> Cache { Cache() }
-
-    func updateCache(_ cache: inout Cache, subviews: Subviews) { cache = Cache() }
-
-    func columnWidth(_ proposal: ProposedViewSize) -> CGFloat {
-        let offered = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 0
-        return MarkdownTableSizing.columnWidth(viewport: offered, columns: columns)
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
-        let width = columnWidth(proposal)
-        let rows = measure(subviews, columnWidth: width, cache: &cache)
-        return CGSize(width: width * CGFloat(max(1, columns)), height: rows.reduce(0) { $0 + $1.height + $1.ruleHeight })
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
-        let width = columnWidth(proposal)
-        var y = bounds.minY
-        for row in measure(subviews, columnWidth: width, cache: &cache) {
-            for (column, index) in row.cells.enumerated() {
-                subviews[index].place(at: CGPoint(x: bounds.minX + CGFloat(column) * width, y: y), anchor: .topLeading,
-                                      proposal: ProposedViewSize(width: width, height: row.height))
-            }
-            y += row.height
-            if let rule = row.rule {
-                subviews[rule].place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading,
-                                     proposal: ProposedViewSize(width: width * CGFloat(max(1, columns)), height: row.ruleHeight))
-                y += row.ruleHeight
-            }
-        }
-    }
-
-    private func measure(_ subviews: Subviews, columnWidth width: CGFloat, cache: inout Cache) -> [Row] {
-        if cache.columnWidth == width { return cache.rows }
-        let stride = max(1, columns) + 1
-        var rows: [Row] = []
-        var start = 0
-        while start < subviews.count {
-            let cells = start..<min(start + stride - 1, subviews.count)
-            let rule = cells.upperBound < subviews.count ? cells.upperBound : nil
-            let height = cells.map { subviews[$0].sizeThatFits(ProposedViewSize(width: width, height: nil)).height }.max() ?? 0
-            let ruleHeight = rule.map {
-                subviews[$0].sizeThatFits(ProposedViewSize(width: width * CGFloat(max(1, columns)), height: nil)).height
-            } ?? 0
-            rows.append(Row(cells: cells, rule: rule, height: height, ruleHeight: ruleHeight))
-            start += stride
-        }
-        cache = Cache(columnWidth: width, rows: rows)
-        return rows
-    }
-}
-
 /// Whether Markdown code blocks drop their header and copy button, for short
 /// details inside a card such as the interaction dock.
 private struct CompactCodeBlocksKey: EnvironmentKey { static let defaultValue = false }
@@ -924,37 +803,38 @@ struct CodeBlock: View {
         } else {
             let card = FenceWrapCard(position: position, language: language, source: source)
             // A tree or diagram keeps its columns until the reader wraps it.
-            let wraps = offersWrap ? choice.binding(card, default: !Self.keepsColumns(source)) : .constant(!Self.keepsColumns(source))
-            FenceCard(label: language.isEmpty ? "CODE" : language.uppercased(), copy: source, wrap: offersWrap ? wraps : nil) {
+            let wraps = offersWrap ? choice.binding(card) : .constant(card.wrapsByDefault)
+            FenceCard(copy: source, wrap: offersWrap ? wraps : nil) {
                 if wraps.wrappedValue {
-                    HighlightedCodeText(language: language, source: source, continuationIndent: Self.continuationIndent)
-                        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                    code(continuationIndent: Self.continuationIndent)
                 } else {
-                    KitScrollView(.horizontal) {
-                        HighlightedCodeText(language: language, source: source).padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                    KitScrollView(.horizontal) { code(continuationIndent: nil) }
                 }
             }
         }
     }
 
+    private func code(continuationIndent: Int?) -> some View {
+        HighlightedCodeText(language: language, source: source, continuationIndent: continuationIndent, lineHeight: Self.lineHeight)
+            .padding(.horizontal, 14).padding(.top, 8)
+            // A final line break lays out one more, empty line.
+            .padding(.bottom, source.hasSuffix("\n") ? 8 - Self.lineHeight : 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private static let lineHeight: CGFloat = 18
+
     /// Columns past a wrapped line's indentation that its rest starts at.
     static let continuationIndent = 2
-
-    /// Whether `source` draws with box-drawing characters, as a tree or an
-    /// ASCII diagram does, whose columns wrapping would break: it scrolls
-    /// sideways until the reader turns Wrap on.
-    static func keepsColumns(_ source: String) -> Bool {
-        source.unicodeScalars.contains { (0x2500...0x257F).contains($0.value) }
-    }
 }
 
 /// The card fenced Markdown blocks are shown in: a label and a copy action
 /// above their content, with a Wrap toggle before Copy when given one.
 struct FenceCard<Content: View>: View {
     @Environment(\.mica) private var theme
-    let label: String
-    /// The text the copy action puts on the pasteboard.
+    /// Names a figure or diagram; code goes without.
+    var label = ""
+    /// The text the copy action puts on the pasteboard; empty offers none.
     let copy: String
     /// Where the copy action puts it; tests use a private pasteboard.
     var pasteboard: NSPasteboard = .general
@@ -966,44 +846,24 @@ struct FenceCard<Content: View>: View {
     /// before Copy; nil offers no button.
     var wrap: Binding<Bool>? = nil
     @ViewBuilder let content: Content
-    @State private var copied = false
 
-    /// How far the copy button's hit area reaches past its icon and title.
-    /// It fills the header's height, and the header's padding gives up the
-    /// same space so the button stays where it's drawn.
+    /// How far a header button's hit area reaches past its icon and title.
     static var copyMargin: CGFloat { 8 }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                MetaLabel(text: label)
-                Spacer()
-                if let accessory { accessory }
-                if let open {
-                    Button("Open", icon: .arrowsOutSimple, size: 10, margin: Self.copyMargin, action: open)
-                        .buttonStyle(HoverFillButtonStyle(margin: Self.copyMargin))
-                        .font(.kit(size: 10)).foregroundStyle(theme.muted)
-                }
-                if let wrap {
-                    // On keeps the fill and takes the text colour; hovering
-                    // an off button fills it but leaves it muted.
-                    Button("Wrap", icon: .arrowUDownLeft, size: 10, margin: Self.copyMargin) { wrap.wrappedValue.toggle() }
-                        .buttonStyle(HoverFillButtonStyle(margin: Self.copyMargin, selected: wrap.wrappedValue))
-                        .font(.kit(size: 10)).foregroundStyle(wrap.wrappedValue ? theme.text : theme.muted)
-                        .accessibilityValue(wrap.wrappedValue ? "On" : "Off")
-                        .accessibilityAddTraits(wrap.wrappedValue ? .isSelected : [])
-                }
-                Button(copied ? "Copied" : "Copy", icon: copied ? .check : .copy, size: 10, margin: Self.copyMargin) {
-                    pasteboard.clearContents()
-                    pasteboard.setString(copy, forType: .string)
-                    copied = true
-                }.buttonStyle(HoverFillButtonStyle(margin: Self.copyMargin))
+        MarkdownFence(title: label, copy: copy.isEmpty ? nil : {
+            pasteboard.clearContents()
+            pasteboard.setString(copy, forType: .string)
+        }, wrap: wrap) {
+            if let accessory { accessory }
+            if let open {
+                Button("Open", icon: .arrowsOutSimple, size: 10, margin: Self.copyMargin, action: open)
+                    .buttonStyle(HoverFillButtonStyle(margin: Self.copyMargin))
                     .font(.kit(size: 10)).foregroundStyle(theme.muted)
-            }.padding(.leading, 12).padding(.trailing, 12 - Self.copyMargin).padding(.vertical, 8 - Self.copyMargin)
-            Rule()
+            }
+        } content: {
             content
-        }.background(theme.raised).clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.border, lineWidth: 1))
+        }
     }
 }
 
@@ -1035,6 +895,8 @@ struct HighlightedCodeText: View {
     /// Columns past a wrapped line's indentation that its rest starts at;
     /// see `CodeTextView`.
     var continuationIndent: Int? = nil
+    /// The height of each laid-out line; nil for the font's own.
+    var lineHeight: CGFloat? = nil
     @State private var spans: [SyntaxSpan] = []
     @State private var highlightRequest: CodeHighlightRequest?
     private var request: CodeHighlightRequest { .init(source: source, language: language) }
@@ -1068,7 +930,7 @@ struct HighlightedCodeText: View {
         // A text view, not `Text`: see `CodeTextView`.
         CodeTextView(source: source, font: Typography.shared.font(size: fontSize, mono: true),
                      color: NSColor(theme.syntax("text", fallback: theme.text)), overlays: overlays,
-                     continuationIndent: continuationIndent)
+                     continuationIndent: continuationIndent, lineHeight: lineHeight)
             .task(id: request) {
                 let current = request
                 do {

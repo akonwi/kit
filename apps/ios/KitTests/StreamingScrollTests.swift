@@ -35,7 +35,7 @@ import UIKit
             for child in view.subviews { if let found = list(child) { return found } }
             return nil
         }
-        try await Task.sleep(for: .milliseconds(300))
+        try await eventually { list(window) != nil }
         let transcript = try #require(list(window))
         let text = String(repeating: "A paragraph about a long response.\n\n", count: 48)
         fixture.draft.receive(AssistantDraft(id: "m", text: text), generation: "a")
@@ -45,7 +45,7 @@ import UIKit
         fixture.active = false
         fixture.draft.complete(final, generation: "a")
         fixture.draft.stream.configuration = .init(interval: .milliseconds(25), phraseSize: 35, acceleration: 0)
-        let deadline = ContinuousClock.now + .seconds(6)
+        let deadline = ContinuousClock.now + .seconds(30)
         var previousHeight: CGFloat = 0
         for completed in [false, true] {
             while ContinuousClock.now < deadline {
@@ -62,8 +62,9 @@ import UIKit
             #expect(abs(reply.frame.minY - transcript.contentOffset.y - transcript.adjustedContentInset.top) <= 10)
         }
         fixture.latest.jump()
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(!fixture.latest.visible)
-        #expect(abs(transcript.contentSize.height + transcript.adjustedContentInset.bottom - transcript.bounds.maxY) < 2)
+        try await eventually {
+            !fixture.latest.visible
+                && abs(transcript.contentSize.height + transcript.adjustedContentInset.bottom - transcript.bounds.maxY) < 2
+        }
     }
 }

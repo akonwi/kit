@@ -67,7 +67,7 @@ struct MermaidBlock: View {
     }
 
     private func card<Picture: View>(zoomable: Bool = false, @ViewBuilder _ picture: () -> Picture) -> some View {
-        FenceCard(label: "MERMAID", copy: diagram.source,
+        FenceCard(label: "Mermaid", copy: diagram.source,
                   open: openDiagram.map { open in { [source = diagram.source] in open(source) } },
                   accessory: AnyView(HStack(spacing: 0) {
                       if zoomable {

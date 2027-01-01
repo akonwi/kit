@@ -1,4 +1,6 @@
 import AppKit
+import KitConversationUI
+import KitPresentation
 import SwiftUI
 import Testing
 @testable import Kit
@@ -64,7 +66,7 @@ import Testing
         return result
     }
 
-    /// In a 400-point fence, the long added line wraps into rows 18 points
+    /// In a 400-point fence, the long added line wraps into rows 20 points
     /// tall: its first at its indentation as written, the rest ten columns
     /// in, two past its eight. Its text view is exactly those rows tall, so
     /// the row and its fill hold every continuation. The fence doesn't
@@ -81,13 +83,13 @@ import Testing
         let added = try fragments(texts[3])
         #expect(added.count >= 3)
         #expect(added.map(\.column) == [0] + Array(repeating: 10, count: added.count - 1))
-        #expect(added.allSatisfy { $0.height == 18 })
+        #expect(added.allSatisfy { $0.height == 20 })
         #expect(added.map(\.text).joined() == Self.added)
-        #expect(texts[3].frame.height == 18 * CGFloat(added.count))
+        #expect(texts[3].frame.height == 20 * CGFloat(added.count))
 
         // A short line is one row, as before.
-        #expect(try fragments(texts[5]).map(\.height) == [18])
-        #expect(texts[5].frame.height == 18)
+        #expect(try fragments(texts[5]).map(\.height) == [20])
+        #expect(texts[5].frame.height == 20)
     }
 
     /// The hunk line wraps two columns in, as it has no indentation.

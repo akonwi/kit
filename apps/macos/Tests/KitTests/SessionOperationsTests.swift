@@ -292,12 +292,13 @@ private actor MutationStub: SessionMutationClient {
         await client.acknowledge(queued: true)
         try await wait { state.operations.submission == .acknowledged("Queued") }
         #expect(state.ui.draft == "")
-        #expect(state.operations.queue?.previews == ["Queued prompt"])
+        // The session stream shows the queue, apart from the responses.
+        try await wait { state.operations.queue?.previews == ["Queued prompt"] }
         state.changeQueue(.edit)
         try await wait { !state.operations.queuePending }
         #expect(state.ui.draft == "Restored")
         #expect(state.ui.serverAttachmentIDs == ["attachment"])
-        #expect(state.operations.queue?.count == 0)
+        try await wait { state.operations.queue?.count == 0 }
     }
     @Test func returnInAnEmptyComposerSendsTheQueueToTheRunningTurn() async throws {
         let client = MutationStub()
