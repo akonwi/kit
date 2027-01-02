@@ -88,8 +88,9 @@ enum DiffComments {
     }
 
     /// The composer's placeholder: `Comment on lines 1671–1673`. `named`
-    /// says which file, for a screen that shows another.
-    static func prompt(_ anchor: WireAnnotationAnchor, named: Bool = false) -> String {
+    /// says which file, for a screen that shows another. `rows` are the
+    /// numbers a table shows beside the lines: `Comment on rows 4–6`.
+    static func prompt(_ anchor: WireAnnotationAnchor, named: Bool = false, rows: ClosedRange<Int>? = nil) -> String {
         let path: String, lines: ClosedRange<Int>
         if let file = anchor.workspaceFile {
             (path, lines) = (file.path, file.startLine...file.endLine)
@@ -100,9 +101,11 @@ enum DiffComments {
         } else {
             return "Comment"
         }
+        let unit = rows == nil ? "line" : "row", numbers = rows ?? lines
         let file = named ? ChangesFormat.split(path).name + " " : ""
         let removed = anchor.workingTreeDiff?.side == "old" ? "removed " : ""
-        let range = lines.count == 1 ? "line \(lines.lowerBound)" : "lines \(lines.lowerBound)–\(lines.upperBound)"
+        let range = numbers.count == 1 ? "\(unit) \(numbers.lowerBound)"
+            : "\(unit)s \(numbers.lowerBound)–\(numbers.upperBound)"
         return "Comment on \(file)\(removed)\(range)"
     }
 
@@ -123,10 +126,12 @@ struct LineCommentComposer: View {
     let editor: AnnotationState.Editor
     /// Whether the screen shows the lines; if not, the file is named.
     let shown: Bool
+    /// The row numbers of the lines, when a table shows them.
+    var rows: ClosedRange<Int>?
     let save: () -> Void
 
     var body: some View {
-        CommentComposer(prompt: DiffComments.prompt(editor.anchor, named: !shown), text: $annotations.draft,
+        CommentComposer(prompt: DiffComments.prompt(editor.anchor, named: !shown, rows: rows), text: $annotations.draft,
                         error: annotations.error, dismissError: annotations.acknowledgeUncertainty,
                         // After an unclear answer, the error is read before another try.
                         canSave: FileAnnotation.validBody(annotations.draft) && !annotations.uncertain,

@@ -111,7 +111,9 @@ struct FileScreen: View {
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {
                 if let editor = annotations.editor {
-                    LineCommentComposer(annotations: annotations, editor: editor, shown: commentLines(editor) != nil) { save(editor) }
+                    let lines = commentLines(editor)
+                    LineCommentComposer(annotations: annotations, editor: editor, shown: lines != nil,
+                                        rows: showsTable ? lines.flatMap { table.table?.rowNumbers(on: $0) } : nil) { save(editor) }
                 } else {
                     if find.isOpen {
                         FileFindBar(find: find, close: closeFind)
