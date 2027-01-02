@@ -66,6 +66,22 @@ and reads `KIT_DEV_HOME` instead of `KIT_HOME`, which every agent shell
 inherits from its server. See `.agents/skills/worktree-development/SKILL.md`
 before starting a daemon.
 
+`kit` links the terminal library, `libghostty-vt`. Build it once in each
+checkout, and point `pkg-config` at it in every shell that builds or tests
+`kit`. The script needs the Zig version it names, and does nothing when the
+library is current:
+
+```sh
+../../scripts/build_libghostty_vt.sh
+export PKG_CONFIG_PATH="$(cd ../.. && pwd)/.build/libghostty-vt/lib/pkgconfig"
+```
+
+Go's build cache can keep the path of a library from a checkout that has since
+been deleted. If linking fails because `libghostty-vt.a` is missing there, run
+`go clean -cache`, which every Go project on the machine shares.
+
+Then:
+
 ```sh
 ard deps fetch
 ard format --check .
