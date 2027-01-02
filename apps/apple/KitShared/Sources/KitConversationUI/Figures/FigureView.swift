@@ -14,6 +14,8 @@ enum FigureType {
     #else
     static let title: CGFloat = 15
     #endif
+    /// The space either side of a figure in its card.
+    static let inset: CGFloat = 14
     /// The widest a timeline's dates are drawn.
     #if os(macOS)
     static let maxLane: CGFloat = 128
@@ -60,7 +62,7 @@ extension View {
 
     /// The space around a figure in its card.
     public func figureInsets() -> some View {
-        padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 10)
+        padding(.horizontal, FigureType.inset).padding(.top, 8).padding(.bottom, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -668,7 +670,10 @@ private struct CompareFigure: View {
             }
             HStack(alignment: .top, spacing: 0) {
                 criteria.frame(maxWidth: 140, alignment: .leading).fixedSize(horizontal: true, vertical: false)
-                chrome.scrollHorizontally(HStack(alignment: .top, spacing: 0) { options }.fixedSize())
+                // The options scroll out at the card's edge, not its inset.
+                chrome.scrollHorizontally(HStack(alignment: .top, spacing: 0) { options }.fixedSize()
+                    .padding(.trailing, FigureType.inset))
+                    .padding(.trailing, -FigureType.inset)
             }
         }
     }

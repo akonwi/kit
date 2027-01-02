@@ -31,7 +31,42 @@ public struct ConversationChrome: Sendable {
     /// The asset catalog's icons and SwiftUI's scroll views.
     public static let system = ConversationChrome(
         icon: { $0.image },
-        horizontalScroll: { content in AnyView(ScrollView(.horizontal) { content }) })
+        horizontalScroll: { content in AnyView(ShadedScrollView { content }) })
+}
+
+/// Content that scrolls sideways, with a shadow at each edge that has more
+/// past it. The shadow shows even where the edge falls in a gap between
+/// columns and nothing looks cut off.
+private struct ShadedScrollView<Content: View>: View {
+    @Environment(\.conversationTheme) private var theme
+    @State private var hidden = HiddenEdges()
+    @ViewBuilder let content: Content
+
+    private struct HiddenEdges: Equatable {
+        var leading = false
+        var trailing = false
+    }
+
+    var body: some View {
+        ScrollView(.horizontal) { content }
+            .scrollIndicators(.hidden)
+            .onScrollGeometryChange(for: HiddenEdges.self) { scroll in
+                HiddenEdges(leading: scroll.visibleRect.minX > 1, trailing: scroll.visibleRect.maxX < scroll.contentSize.width - 1)
+            } action: { hidden = $1 }
+            .overlay(alignment: .leading) { shadow(from: .leading, to: .trailing).opacity(hidden.leading ? 1 : 0) }
+            .overlay(alignment: .trailing) { shadow(from: .trailing, to: .leading).opacity(hidden.trailing ? 1 : 0) }
+            .animation(.easeOut(duration: 0.15), value: hidden)
+    }
+
+    private func shadow(from edge: UnitPoint, to inside: UnitPoint) -> some View {
+        LinearGradient(colors: [theme.text.opacity(0.13), theme.text.opacity(0)], startPoint: edge, endPoint: inside)
+            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.25),
+                                         .init(color: .black, location: 0.75), .init(color: .clear, location: 1)],
+                                 startPoint: .top, endPoint: .bottom))
+            .frame(width: 14)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
 }
 
 extension EnvironmentValues {
