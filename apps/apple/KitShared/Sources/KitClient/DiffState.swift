@@ -83,7 +83,10 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
 
     /// Files keep independent pagination and native editor identity within one observed revision.
     public func loadFile(_ file: WireDiffFileSummary, client: any DiffClient, session: String) async {
-        guard fileStates[file.path] == nil, let observation else { return }
+        guard let observation else { return }
+        // A first read under way may yet be cancelled, as when its view goes
+        // away, which drops the file: wait behind it, and load it then.
+        if let reader = fileStates[file.path], reader.document != nil || !reader.loading { return }
         let previous = fileReadTail
         let task = Task { @MainActor [weak self] in
             await previous?.value
