@@ -147,5 +147,9 @@ struct MarkdownBlockTests {
         }
         #expect(try render(toolbar, name: "toolbar", width: 220, theme: theme).width == 220 * scale)
         #expect(try render(toolbar, name: "toolbar-more", width: 219, theme: theme).width == 88 * scale)
+        // Opened alone, a diagram has no Open and always has More.
+        let viewer = DiagramToolbar(zoomOut: {}, zoomIn: {}, fit: {}, annotate: {}, open: nil) { Button("Copy Image") {} }
+        #expect(try render(viewer, name: "toolbar-viewer", width: 220, theme: theme).width == 220 * scale)
+        #expect(try render(viewer, name: "toolbar-viewer-more", width: 219, theme: theme).width == 44 * scale)
     }
 }

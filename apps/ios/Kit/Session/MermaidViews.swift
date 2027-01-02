@@ -184,11 +184,9 @@ struct MermaidScreen: View {
             .toolbar {
                 if annotations != nil {
                     ToolbarItem(placement: .topBarLeading) {
-                        Toggle(isOn: Binding(get: { annotator.annotating }, set: { $0 ? annotator.start() : annotator.stop() })) {
-                            Label("Annotate", systemImage: "text.bubble")
-                        }
-                        .toggleStyle(.button)
-                        .accessibilityIdentifier("mermaid-annotate")
+                        Toggle("Annotate", isOn: Binding(get: { annotator.annotating }, set: { $0 ? annotator.start() : annotator.stop() }))
+                            .toggleStyle(AnnotateToggleStyle())
+                            .accessibilityIdentifier("mermaid-annotate")
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -198,6 +196,21 @@ struct MermaidScreen: View {
             }
         }
         .accessibilityIdentifier("mermaid-screen")
+    }
+}
+
+/// Annotate as the title bar shows it: the icon diagrams' cards use, in the
+/// accent on a round fill while it's on.
+private struct AnnotateToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            ConversationIcon.chatCircle.image.resizable().frame(width: 20, height: 20)
+                .foregroundStyle(configuration.isOn ? Theme.accent : Theme.text)
+                .frame(width: 36, height: 36)
+                .background(Theme.text.opacity(configuration.isOn ? 0.08 : 0), in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

@@ -209,6 +209,10 @@ the diagram kind, title when present, source and named controls to VoiceOver.
   Wheel scrolling and one-finger swipes stay with the transcript.
 - Open the original direction in a tab beside Agent or a full-screen
   viewer in Chat. Offer image copy and PNG export from the viewer.
+- Give the Mac viewer the card's toolbar without Open, and a More menu with
+  **Actual Size**, **Copy Image** and **Save As…**. Put it on the header
+  beside the diagram's kind and size, without the glass group board 08
+  draws, as in the other panes.
 
 ### Inspect a part (08)
 
