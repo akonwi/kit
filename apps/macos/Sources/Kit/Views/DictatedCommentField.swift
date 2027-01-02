@@ -13,7 +13,7 @@ import SwiftUI
 struct DictatedCommentField: View {
     @Environment(\.mica) private var theme
     @Binding var text: String
-    /// Whether the field has focus; it shows in the field's border.
+    /// Whether the field has focus.
     @Binding var focused: Bool
     /// Changing it puts focus in the field.
     var focusRequest: Int
@@ -65,10 +65,6 @@ struct DictatedCommentField: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
             if !dictationListening { fieldHeight = height }
         }
-        .padding(.leading, 10).padding(.trailing, DictationSupport.available ? 4 : 10).padding(.vertical, 6)
-        .background(theme.raised, in: RoundedRectangle(cornerRadius: 4))
-        .overlay(RoundedRectangle(cornerRadius: 4)
-            .strokeBorder(focused || dictating ? theme.accent.opacity(0.6) : theme.border, lineWidth: 1))
         .onChange(of: text) {
             if #available(macOS 26, *) { dictation.dismissProblem() }
         }
@@ -109,4 +105,24 @@ struct DictatedCommentField: View {
     /// The editor is remade as the strip goes, and a remade editor takes
     /// only an at-end request.
     private func focusAtEnd() { ownFocus += 1 }
+}
+
+/// The surface every comment box shares: one rounded card around the words
+/// and their buttons.
+enum CommentBoxStyle {
+    static let cornerRadius: CGFloat = 16
+    static let padding = EdgeInsets(top: 12, leading: 14, bottom: 10, trailing: 10)
+    static let spacing: CGFloat = 10
+}
+
+extension View {
+    /// A comment box drawn over content, rather than in a popover of its own.
+    func commentBoxCard(_ theme: MicaTheme) -> some View {
+        let shape = RoundedRectangle(cornerRadius: CommentBoxStyle.cornerRadius, style: .continuous)
+        return background {
+            shape.fill(theme.dark ? theme.raised : theme.surface)
+                .shadow(color: .black.opacity(theme.dark ? 0.4 : 0.1), radius: 12, y: 4)
+        }
+        .overlay(shape.strokeBorder(theme.border))
+    }
 }

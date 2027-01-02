@@ -200,34 +200,36 @@ struct BrowserAnnotationCommentBox: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             crumbs.disabled(dictating)
-            DictatedCommentField(text: $session.comment, focused: $focused, focusRequest: focusRequest,
-                                 prompt: "Comment on this element…",
-                                 accessibilityLabel: "Comment on the selected element", submit: add, cancel: cancel,
-                                 up: { stepIfEmpty(.parent) }, down: { stepIfEmpty(.child) })
-                .environment(\.dictationSlot, dictationSlot)
-            if #available(macOS 26, *), dictation.hasNotice { DictationNotice(dictation: dictation) }
-            if let error = session.error {
-                Text(error).font(.kit(size: 11)).foregroundStyle(theme.danger)
-                    .fixedSize(horizontal: false, vertical: true)
+            Toggle("Attach screenshot", isOn: $session.attachScreenshot)
+                .toggleStyle(.checkbox)
+                .font(.kit(size: 13)).foregroundStyle(theme.text)
+                .lineLimit(1).fixedSize()
+            VStack(alignment: .leading, spacing: CommentBoxStyle.spacing) {
+                DictatedCommentField(text: $session.comment, focused: $focused, focusRequest: focusRequest,
+                                     prompt: "Comment on this element…",
+                                     accessibilityLabel: "Comment on the selected element", submit: add, cancel: cancel,
+                                     up: { stepIfEmpty(.parent) }, down: { stepIfEmpty(.child) })
+                    .environment(\.dictationSlot, dictationSlot)
+                if #available(macOS 26, *), dictation.hasNotice { DictationNotice(dictation: dictation) }
+                if let error = session.error {
+                    Text(error).font(.kit(size: 11)).foregroundStyle(theme.danger)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                HStack(spacing: 8) {
+                    Spacer(minLength: 4)
+                    if session.adding { KitSpinner() }
+                    Button("Cancel", action: cancel).buttonStyle(MicaActionStyle(kind: .secondary))
+                    Button("Comment", action: add)
+                        .buttonStyle(MicaActionStyle(kind: .primary))
+                        .disabled(session.comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || session.adding
+                                  || dictating)
+                }
             }
-            HStack(spacing: 8) {
-                Toggle("Attach screenshot", isOn: $session.attachScreenshot)
-                    .toggleStyle(.checkbox)
-                    .font(.kit(size: 12)).foregroundStyle(theme.muted)
-                    .lineLimit(1).fixedSize()
-                Spacer(minLength: 4)
-                if session.adding { KitSpinner() }
-                Button("Cancel", action: cancel).buttonStyle(MicaActionStyle(kind: .secondary))
-                Button("Save", action: add)
-                    .buttonStyle(MicaActionStyle(kind: .primary))
-                    .disabled(session.comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || session.adding
-                              || dictating)
-            }
+            .padding(CommentBoxStyle.padding)
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.border))
         }
-        .padding(.horizontal, 12).padding(.vertical, 10)
-        .background(theme.surface, in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(theme.strongBorder, lineWidth: 1))
-        .shadow(color: .black.opacity(0.14), radius: 12, y: 4)
+        .padding(12)
+        .commentBoxCard(theme)
         .onAppear { focusRequest += 1 }
         .onDisappear { dictationSlot.reset() }
         // Words said about one element don't go to another.
