@@ -4,7 +4,10 @@ import PackageDescription
 let package = Package(
     name: "Kit",
     platforms: [.macOS(.v15)],
-    products: [.executable(name: "Kit", targets: ["Kit"])],
+    products: [
+        .executable(name: "Kit", targets: ["Kit"]),
+        .library(name: "KitTerminal", targets: ["KitTerminal"])
+    ],
     dependencies: [
         .package(path: "../apple/KitShared"),
         .package(path: "Vendor/CodeEditTextView"),
@@ -18,6 +21,11 @@ let package = Package(
         .package(url: "https://github.com/sparkle-project/Sparkle.git", exact: "2.10.1")
     ],
     targets: [
+        // The terminal: libghostty-vt's grid, the view that draws it, and the
+        // PTYs and logs that feed it. It takes its colors and font from the app.
+        .target(name: "KitTerminal", dependencies: [
+            "GhosttyVt", .product(name: "KitClient", package: "KitShared")
+        ]),
         .executableTarget(name: "Kit", dependencies: [
             .product(name: "KitStreamingMarkdown", package: "KitShared"),
             .product(name: "CodeEditTextView", package: "CodeEditTextView"),
@@ -28,7 +36,7 @@ let package = Package(
             .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
             .product(name: "HTTPTypes", package: "swift-http-types"),
             .product(name: "HTTPTypesFoundation", package: "swift-http-types"),
-            "GhosttyVt",
+            "KitTerminal",
             .product(name: "KitClient", package: "KitShared"),
             .product(name: "KitMermaid", package: "KitShared"),
             .product(name: "KitMermaidScene", package: "KitShared"),
@@ -57,7 +65,7 @@ let package = Package(
         // at a pinned Ghostty commit.
         .binaryTarget(name: "GhosttyVt", path: "Vendor/GhosttyVt/GhosttyVt.xcframework"),
         .testTarget(name: "KitTests", dependencies: [
-            "Kit", .product(name: "KitStreamingMarkdown", package: "KitShared"),
+            "Kit", "KitTerminal", .product(name: "KitStreamingMarkdown", package: "KitShared"),
             .product(name: "KitClient", package: "KitShared"),
             .product(name: "KitMermaid", package: "KitShared"),
             .product(name: "KitMermaidScene", package: "KitShared"),
@@ -67,6 +75,9 @@ let package = Package(
             .product(name: "KitHighlighting", package: "KitShared"),
             .product(name: "KitDictation", package: "KitShared"),
             .product(name: "KitConversationUI", package: "KitShared")
+        ]),
+        .testTarget(name: "KitTerminalTests", dependencies: [
+            "KitTerminal", .product(name: "KitClient", package: "KitShared")
         ])
     ]
 )

@@ -1,4 +1,5 @@
 import AppKit
+import KitTerminal
 import SwiftUI
 
 /// The bundle's principal class.

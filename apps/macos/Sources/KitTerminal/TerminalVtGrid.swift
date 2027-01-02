@@ -34,12 +34,12 @@ struct VtMouseEvent: Equatable, Sendable {
 }
 
 /// RGB color used by the process-free VT grid.
-struct VtRGB: Equatable, Sendable {
-    let r: UInt8
-    let g: UInt8
-    let b: UInt8
+public struct VtRGB: Equatable, Sendable {
+    public let r: UInt8
+    public let g: UInt8
+    public let b: UInt8
 
-    init(r: UInt8, g: UInt8, b: UInt8) {
+    public init(r: UInt8, g: UInt8, b: UInt8) {
         self.r = r
         self.g = g
         self.b = b
@@ -154,22 +154,22 @@ struct VtSearchMatch: Equatable, Sendable {
 }
 
 /// Summary of the active terminal search.
-struct VtSearchState: Equatable, Sendable {
-    let total: Int
-    let selectedIndex: Int?
+public struct VtSearchState: Equatable, Sendable {
+    public let total: Int
+    public let selectedIndex: Int?
 
     static let empty = VtSearchState(total: 0, selectedIndex: nil)
 }
 
 /// Default palette colors applied to the VT grid.
-struct VtPalette: Equatable, Sendable {
-    let foreground: VtRGB
-    let background: VtRGB
-    let cursor: VtRGB
+public struct VtPalette: Equatable, Sendable {
+    public let foreground: VtRGB
+    public let background: VtRGB
+    public let cursor: VtRGB
     /// Optional 16 standard/bright ANSI colors (indices 0...15).
-    let ansi16: [VtRGB]?
+    public let ansi16: [VtRGB]?
 
-    init(foreground: VtRGB, background: VtRGB, cursor: VtRGB, ansi16: [VtRGB]? = nil) {
+    public init(foreground: VtRGB, background: VtRGB, cursor: VtRGB, ansi16: [VtRGB]? = nil) {
         self.foreground = foreground
         self.background = background
         self.cursor = cursor

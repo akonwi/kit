@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 import Testing
-@testable import Kit
+@testable import KitTerminal
 
 @MainActor private final class MockTerminalTransport: TerminalTransport {
     private(set) var isRunning = false
@@ -58,7 +58,7 @@ import Testing
     @Test func interactiveEffectsRouteTitlePwdBellAndWritePty() throws {
         let transport = MockTerminalTransport()
         let owner = MockOwner()
-        let view = try InteractiveTerminalView(theme: MicaTheme(dark: true), transport: transport)
+        let view = try InteractiveTerminalView(theme: .test, transport: transport)
         view.owner = owner
         try view.start()
 
@@ -76,7 +76,7 @@ import Testing
 
     @Test func sendTextRespectsBracketedPasteMode() throws {
         let transport = MockTerminalTransport()
-        let view = try InteractiveTerminalView(theme: MicaTheme(dark: true), transport: transport)
+        let view = try InteractiveTerminalView(theme: .test, transport: transport)
         try view.start()
 
         // Without bracketed paste, newline normalizes to CR.
@@ -107,7 +107,7 @@ import Testing
 
     @Test func encodesSGRMouseEventsOnlyWhenReportingEnabled() throws {
         let transport = MockTerminalTransport()
-        let view = try InteractiveTerminalView(theme: MicaTheme(dark: true), transport: transport)
+        let view = try InteractiveTerminalView(theme: .test, transport: transport)
         try view.start()
 
         let click = VtMouseEvent(kind: .press, button: .left, point: VtGridPoint(column: 9, row: 4), modifiers: [])

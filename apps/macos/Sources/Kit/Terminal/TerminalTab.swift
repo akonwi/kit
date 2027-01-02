@@ -1,5 +1,6 @@
 import AppKit
 import KitClient
+import KitTerminal
 import Observation
 
 /// Something a terminal tab asks of the workspace holding it.
@@ -67,7 +68,7 @@ final class TerminalTab: Identifiable {
         do {
             if client != nil {
                 let transport = RemotePtyTransport()
-                let interactive = try InteractiveTerminalView(theme: theme, transport: transport)
+                let interactive = try Self.interactiveView(theme: theme, transport: transport)
                 interactive.owner = self
                 try interactive.start()
                 remoteTransport = transport
@@ -76,7 +77,7 @@ final class TerminalTab: Identifiable {
             } else {
                 let cwd = Self.startingDirectory(directory)
                 let transport = LocalPtyTransport(directory: cwd, initialInput: initialInput)
-                let interactive = try InteractiveTerminalView(theme: theme, transport: transport)
+                let interactive = try Self.interactiveView(theme: theme, transport: transport)
                 interactive.owner = self
                 terminalView = interactive
                 return interactive
@@ -84,6 +85,12 @@ final class TerminalTab: Identifiable {
         } catch {
             return nil
         }
+    }
+
+    private static func interactiveView(theme: MicaTheme, transport: any TerminalTransport) throws -> InteractiveTerminalView {
+        let typography = Typography.shared
+        return try InteractiveTerminalView(theme: TerminalTheme(theme), fontFamily: typography.monoFamily,
+                                           fontSize: typography.monoSize, transport: transport)
     }
 
     /// The terminal's view, starting a local PTY shell synchronously on first
@@ -118,7 +125,7 @@ final class TerminalTab: Identifiable {
 
     /// Applies Kit theme/font updates to the running terminal view.
     func update(theme: MicaTheme, fontFamily: String? = nil, fontSize: CGFloat? = nil) {
-        terminalView?.update(theme: theme, fontFamily: fontFamily, fontSize: fontSize)
+        terminalView?.update(theme: TerminalTheme(theme), fontFamily: fontFamily, fontSize: fontSize)
     }
 
     /// Whether closing the tab would interrupt a foreground command.
@@ -156,13 +163,13 @@ final class TerminalTab: Identifiable {
         defer { remoteConnecting = false }
 
         // Yield once so LiveViewHost finishes laying out the Frame-0 view and
-        // grid.columns / grid.lines reflect the actual tile dimensions.
+        // gridSize reflects the actual tile dimensions.
         if interactive.window == nil || interactive.bounds.size == NSSize(width: 800, height: 600) {
             await Task.yield()
         }
         guard !Task.isCancelled else { return interactive }
 
-        let initialSize = transport.desiredSize ?? (columns: interactive.grid.columns, lines: interactive.grid.lines)
+        let initialSize = transport.desiredSize ?? interactive.gridSize
         do {
             let termID: String
             let serverCols: UInt16

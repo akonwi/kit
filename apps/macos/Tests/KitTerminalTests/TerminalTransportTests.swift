@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 import Testing
-@testable import Kit
+@testable import KitTerminal
 
 /// Exercise the real dispatch I/O lifetime using anonymous pipes, not a shell,
 /// PTY device, daemon, or application launch.

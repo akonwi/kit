@@ -1,6 +1,6 @@
 import AppKit
 import Testing
-@testable import Kit
+@testable import KitTerminal
 
 @MainActor private final class IMETerminalTransport: TerminalTransport {
     var isRunning = false
@@ -31,7 +31,7 @@ import Testing
 
     @Test func markedTextStaysLocalAndAttributedCommitIsWrittenOnceWithoutPasteWrapping() throws {
         let transport = IMETerminalTransport()
-        let terminal = try InteractiveTerminalView(theme: MicaTheme(dark: true), transport: transport)
+        let terminal = try InteractiveTerminalView(theme: .test, transport: transport)
         defer { terminal.close() }
         let view = terminal.vtView
         terminal.grid.write(Array("\u{1B}[?2004h".utf8))
@@ -57,7 +57,7 @@ import Testing
 
     @Test func replacementAndSelectionUseUTF16AndCancellationSendsNothing() throws {
         let transport = IMETerminalTransport()
-        let terminal = try InteractiveTerminalView(theme: MicaTheme(dark: true), transport: transport)
+        let terminal = try InteractiveTerminalView(theme: .test, transport: transport)
         defer { terminal.close() }
         let view = terminal.vtView
         view.setMarkedText("🙂a", selectedRange: NSRange(location: 3, length: 0), replacementRange: noReplacement)
@@ -72,7 +72,7 @@ import Testing
 
     @Test func ordinaryTypingAndTerminalControlKeysReachTransport() throws {
         let transport = IMETerminalTransport()
-        let terminal = try InteractiveTerminalView(theme: MicaTheme(dark: true), transport: transport)
+        let terminal = try InteractiveTerminalView(theme: .test, transport: transport)
         defer { terminal.close() }
         let view = terminal.vtView
         view.keyDown(with: try key(0, "a"))
@@ -87,13 +87,13 @@ import Testing
     }
 
     @Test func readOnlyRejectsCompositionAndCloseDiscardsPendingInput() throws {
-        let readOnly = TerminalVtView(theme: MicaTheme(dark: true))
+        let readOnly = TerminalVtView(theme: .test)
         readOnly.setMarkedText("仮", selectedRange: NSRange(location: 1, length: 0), replacementRange: noReplacement)
         readOnly.insertText("確定", replacementRange: noReplacement)
         #expect(!readOnly.hasMarkedText())
 
         let transport = IMETerminalTransport()
-        let terminal = try InteractiveTerminalView(theme: MicaTheme(dark: true), transport: transport)
+        let terminal = try InteractiveTerminalView(theme: .test, transport: transport)
         terminal.vtView.setMarkedText("仮", selectedRange: NSRange(location: 1, length: 0), replacementRange: noReplacement)
         terminal.close()
         #expect(!terminal.vtView.hasMarkedText())
@@ -103,7 +103,7 @@ import Testing
 
     @Test func focusLossDiscardsPreeditWithoutCommittingIt() throws {
         let transport = IMETerminalTransport()
-        let terminal = try InteractiveTerminalView(theme: MicaTheme(dark: true), transport: transport)
+        let terminal = try InteractiveTerminalView(theme: .test, transport: transport)
         defer { terminal.close() }
         let view = terminal.vtView
         view.setMarkedText("仮", selectedRange: NSRange(location: 1, length: 0), replacementRange: noReplacement)
@@ -115,7 +115,7 @@ import Testing
 
     @Test func preeditCommandsNeverLeakReturnOrEscapeToTransport() throws {
         let transport = IMETerminalTransport()
-        let terminal = try InteractiveTerminalView(theme: MicaTheme(dark: true), transport: transport)
+        let terminal = try InteractiveTerminalView(theme: .test, transport: transport)
         defer { terminal.close() }
         let view = terminal.vtView
         view.setMarkedText("仮", selectedRange: NSRange(location: 1, length: 0), replacementRange: noReplacement)
@@ -128,7 +128,7 @@ import Testing
 
     @Test func candidateAnchorTracksLiveCursorWithoutDrawing() throws {
         let transport = IMETerminalTransport()
-        let terminal = try InteractiveTerminalView(theme: MicaTheme(dark: true), transport: transport)
+        let terminal = try InteractiveTerminalView(theme: .test, transport: transport)
         defer { terminal.close() }
         let first = terminal.vtView.firstRect(forCharacterRange: NSRange(location: 0, length: 0), actualRange: nil)
         terminal.grid.write(Array("abc\r\n".utf8))

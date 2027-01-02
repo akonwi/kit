@@ -34,7 +34,6 @@ webkit_suites=(
 # into their 60-second waits; alone and serialized they pass. A new suite
 # that waits like this belongs here.
 timing_suites=(
-  InteractiveTerminalTests
   NativeTranscriptTests
   OfflineSessionTests
   SubagentTests

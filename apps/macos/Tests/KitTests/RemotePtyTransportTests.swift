@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import Testing
 @testable import Kit
+@testable import KitTerminal
 
 @MainActor
 @Suite struct RemotePtyTransportTests {
@@ -136,7 +137,7 @@ import Testing
         marker.pane = pane
         content.addSubview(marker)
 
-        let terminal = try InteractiveTerminalView(theme: MicaTheme(dark: true), transport: RemotePtyTransport())
+        let terminal = try InteractiveTerminalView(theme: TerminalTheme(MicaTheme(dark: true)), transport: RemotePtyTransport())
         terminal.frame = .zero
         content.addSubview(terminal)
         bridge.sync()
