@@ -26,9 +26,10 @@ A session has one status at a time, and both apps mark it the same way:
   it's open in a tab. Listing a session never opens it; clicking its row
   does.
 - The sidebar sits on the window frame, not in a panel of its own. As in
-  Workspace, the toggle is a round glass button after the traffic lights.
+  Workspace, the toggle is a round button after the traffic lights.
+  Use the [glass standard](../../../.agents/skills/design/SKILL.md#glass-surfaces) for frame controls.
   With one server, a matching **+** sits at the top right. The placement
-  switch at the foot groups two icons in one glass capsule.
+  switch at the foot groups two icons in one capsule.
 - Use Mica’s single-line `MacRow` with a capsule highlight. The selected
   row keeps its selection fill; hovering another row gives it the lighter
   hover fill. Each row has a title and at most one mark: a small
@@ -120,7 +121,7 @@ A session has one status at a time, and both apps mark it the same way:
   window's full height, with a hairline and a shadow at its edge. It goes
   when the pointer leaves it.
 - The placement switch at the sidebar's foot, or Session ▸ Session Tabs ▸
-  On Top, puts session tabs in one glass `MacToolbarTabs` group. Each
+  On Top, puts session tabs in one `MacToolbarTabs` group. Each
   `MacToolbarTab` is 220 points wide, with room for a leading status mark
   and a close button on the selected tab. No dividers separate the tabs.
 - One selection capsule slides between tabs. Titles and marks stay in

@@ -63,17 +63,19 @@ spacing and rendering of prose, code, tables, figures and Mermaid diagrams.
   apply to loading old messages. Within 8 pt of the bottom counts as at
   the end. At either vertical edge of a scrollable result, pass further
   scrolling that way to the conversation.
-- Centre the glass **↓ Latest** button above the composer when the last
+- Follow the [glass standard](../../../.agents/skills/design/SKILL.md#glass-surfaces) for floating controls.
+  Centre the **↓ Latest** button above the composer when the last
   row is out of sight, the end of a tall reply is below the window, or
   the completed reply is still catching up. Hide it on arrival.
 - While reading a completed reply taller than the visible conversation,
-  float a glass pill at the top trailing edge of the reading column. It
+  float a pill at the top trailing edge of the reading column. It
   shows the current section, position (“2 / 3”) and up and down buttons.
   Use the rendered headings in order, with **Overview** for text before
   the first heading. Hide the pill when the reply leaves view or there's
   nowhere else to jump.
-- The pill is an overlay, never a row below the tabs. Showing or hiding
-  it leaves the first line, scroll position and available height unchanged.
+- Use Panel only for the overlay. A chooser in a fixed header stays plain.
+  Showing or hiding the pill leaves the first line, scroll position and
+  available height unchanged.
   If it would cover text, shorten its title first, then collapse it to a
   section menu button in the trailing gutter. Keep the full titles in the
   menu.
@@ -94,7 +96,7 @@ spacing and rendering of prose, code, tables, figures and Mermaid diagrams.
   its first line. Don't go back past a question, a tool call or a message
   you just sent to find a long reply.
 - When scrolling settles less than 48 pt from the end, follow again.
-  Otherwise show a round glass **↓** above the bottom controls, labelled
+  Otherwise show a round **↓** above the bottom controls, labelled
   **Jump to latest** for VoiceOver. Use it for a reply that's still
   catching up, too. Sending a new message brings you back to the end.
 
@@ -141,7 +143,8 @@ spacing and rendering of prose, code, tables, figures and Mermaid diagrams.
 ### A row and its output
 
 - Use plain rows without a surrounding card or separators. Hover on the
-  Mac fills a grey capsule without moving the text. Show the icon, verb,
+  Mac fills a capsule at 4% of the text colour without moving the text.
+  Show the icon, verb,
   plugin source if any, argument and a short trailing result. Shorten a
   long path or argument before cutting a count or exit code. Keep the
   full value available in the detail.
@@ -186,7 +189,7 @@ spacing and rendering of prose, code, tables, figures and Mermaid diagrams.
 ### Mac
 
 - Hover over a completed reply or focus its actions from the keyboard for
-  a small glass group at its trailing edge. **Copy** takes the original
+  a small group at its trailing edge. **Copy** takes the original
   Markdown. **More** and a secondary click on unselected message text
   offer **Copy Message as Markdown** and **Copy Message as Plain Text**.
   Showing the actions doesn't move the next message.

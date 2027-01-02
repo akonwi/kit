@@ -1,0 +1,905 @@
+{
+ "vellum": 2,
+ "uses": ["mica-forward.json"],
+ "tokens": {},
+ "themes": {},
+ "components": {},
+ "boards": [
+  {
+   "id": "n7i",
+   "name": "01 · Choose the surface",
+   "style": {"layout": "column", "width": 1184, "fill": "$color-surface", "gap": 22, "padding": 44},
+   "children": [
+    {
+     "id": "n7j",
+     "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 13, "weight": 600},
+     "text": "KIT   /   GLASS SURFACES                                        01   /   DECISION TEST                         ADR 0105"
+    },
+    {
+     "id": "n7k",
+     "style": {"color": "$color-text", "size": 42, "weight": 700},
+     "text": "Does anything actually pass behind it?"
+    },
+    {
+     "id": "n7l",
+     "style": {"color": "$color-text-muted", "size": 20},
+     "text": "Look at the layout, not the name of the component."
+    },
+    {
+     "id": "n7m",
+     "children": [
+      {
+       "id": "n1bf",
+       "children": [
+        {
+         "id": "n1bg",
+         "style": {"color": "$color-text", "size": 20, "weight": 600, "width": 261},
+         "text": "OS draws it"
+        },
+        {
+         "id": "n1bh",
+         "style": {"color": "$color-text-muted", "size": 18, "width": 505},
+         "text": "Menu, toolbar, alert or sheet"
+        },
+        {"id": "n1bi", "style": {"color": "$color-text", "size": 19, "weight": 600}, "text": "Leave it to the OS"}
+       ],
+       "style": {"align": "center", "fill": "$color-surface-raised", "gap": 20, "padding": 22, "radius": 12}
+      },
+      {
+       "id": "n1bj",
+       "children": [
+        {"id": "n1bk", "style": {"color": "$color-text", "size": 20, "weight": 600, "width": 261}, "text": "Content"},
+        {
+         "id": "n1bl",
+         "style": {"color": "$color-text-muted", "size": 18, "width": 505},
+         "text": "Tile, document, saved note or form"
+        },
+        {"id": "n1bm", "style": {"color": "$color-text", "size": 19, "weight": 600}, "text": "Keep opaque"}
+       ],
+       "style": {"align": "center", "fill": "$color-surface-raised", "gap": 20, "padding": 22, "radius": 12}
+      },
+      {
+       "id": "n1bn",
+       "children": [
+        {
+         "id": "n1bo",
+         "style": {"color": "$color-text", "size": 20, "weight": 600, "width": 261},
+         "text": "Desktop behind it"
+        },
+        {
+         "id": "n1bp",
+         "style": {"color": "$color-text-muted", "size": 18, "width": 505},
+         "text": "Mac sidebar and window navigation"
+        },
+        {"id": "n1bq", "style": {"color": "$color-text", "size": 19, "weight": 600}, "text": "Share Frame"}
+       ],
+       "style": {"align": "center", "fill": "$color-surface-raised", "gap": 20, "padding": 22, "radius": 12}
+      },
+      {
+       "id": "n1br",
+       "children": [
+        {
+         "id": "n1bs",
+         "style": {"color": "$color-text", "size": 20, "weight": 600, "width": 261},
+         "text": "Content behind it"
+        },
+        {
+         "id": "n1bt",
+         "style": {"color": "$color-text-muted", "size": 18, "width": 505},
+         "text": "Selected-text popover over a document"
+        },
+        {"id": "n1bu", "style": {"color": "$color-text", "size": 19, "weight": 600}, "text": "Floating Panel"}
+       ],
+       "style": {"align": "center", "fill": "$color-surface-raised", "gap": 20, "padding": 22, "radius": 12}
+      },
+      {
+       "id": "n1bv",
+       "children": [
+        {
+         "id": "n1bw",
+         "style": {"color": "$color-surface", "size": 20, "weight": 600, "width": 261},
+         "text": "Nothing behind it"
+        },
+        {
+         "id": "n1bx",
+         "style": {"color": "$color-surface", "size": 18, "width": 505},
+         "text": "Line editor in a gap or composer in a Mac dock"
+        },
+        {"id": "n1by", "style": {"color": "$color-surface", "size": 19, "weight": 600}, "text": "Solid Panel fallback"}
+       ],
+       "style": {"align": "center", "fill": "$color-text", "gap": 20, "padding": 22, "radius": 12}
+      }
+     ],
+     "style": {"align": "stretch", "gap": 10, "layout": "column", "width": "full"}
+    },
+    {
+     "id": "nmj",
+     "style": {"color": "$color-text-muted", "size": 18},
+     "text": "Switch a docked control to glass only when the layout lets content scroll underneath."
+    }
+   ],
+   "at": [0, 0],
+   "theme": "light"
+  },
+  {
+   "id": "nmk",
+   "name": "02 · Mac recipes",
+   "style": {"layout": "column", "width": 1184, "fill": "$color-surface", "gap": 22, "padding": 44},
+   "children": [
+    {
+     "id": "n1bz",
+     "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 13, "weight": 600},
+     "text": "KIT   /   GLASS SURFACES                                        02   /   MAC                                   ADR 0105"
+    },
+    {
+     "id": "n1c0",
+     "style": {"color": "$color-text", "size": 40, "weight": 700},
+     "text": "Two recipes. One solid fallback."
+    },
+    {
+     "id": "n1c1",
+     "style": {"color": "$color-text-muted", "size": 19},
+     "text": "macOS 26+  /  Put the colour over regular glass, not into its tint. Keep the foreground at full strength."
+    },
+    {
+     "id": "n1c2",
+     "children": [
+      {
+       "id": "n1c3",
+       "children": [
+        {"id": "n1c4", "style": {"color": "$color-text", "size": 22, "weight": 600}, "text": "Frame"},
+        {"id": "n1c5", "style": {"color": "$color-text", "size": 54, "weight": 700}, "text": "50%"},
+        {"id": "n1c6", "style": {"color": "$color-text", "font": "$font-mono", "size": 16}, "text": "theme.frame"},
+        {
+         "id": "n1c7",
+         "style": {"color": "$color-text-muted", "line_height": 24, "size": 17, "wrap": true},
+         "text": "One rectangular sheet. Use raised in Settings. Keep the desktop visible behind navigation."
+        }
+       ],
+       "style": {
+        "align": "stretch",
+        "fill": "$color-surface-raised",
+        "gap": 12,
+        "layout": "column",
+        "padding": 22,
+        "radius": 14,
+        "width": 352
+       }
+      },
+      {
+       "id": "n1c8",
+       "children": [
+        {"id": "n1c9", "style": {"color": "$color-text", "size": 22, "weight": 600}, "text": "Floating Panel"},
+        {"id": "n1ca", "style": {"color": "$color-text", "size": 54, "weight": 700}, "text": "70%"},
+        {
+         "id": "n1cb",
+         "style": {"color": "$color-text", "font": "$font-mono", "size": 15},
+         "text": "light: surface  /  dark: raised"
+        },
+        {
+         "id": "n1cc",
+         "style": {"color": "$color-text-muted", "line_height": 24, "size": 17, "wrap": true},
+         "text": "16 pt continuous corners. Soften moving detail behind text. No extra outline or app shadow."
+        }
+       ],
+       "style": {
+        "align": "stretch",
+        "fill": "$color-surface-raised",
+        "gap": 12,
+        "layout": "column",
+        "padding": 22,
+        "radius": 14,
+        "width": 352
+       }
+      },
+      {
+       "id": "n1cd",
+       "children": [
+        {"id": "n1ce", "style": {"color": "$color-text", "size": 22, "weight": 600}, "text": "Panel fallback"},
+        {"id": "n1cf", "style": {"color": "$color-text", "size": 54, "weight": 700}, "text": "100%"},
+        {
+         "id": "n1cg",
+         "style": {"color": "$color-text", "font": "$font-mono", "size": 15},
+         "text": "same colour  /  no material"
+        },
+        {
+         "id": "n1ch",
+         "style": {"color": "$color-text-muted", "line_height": 24, "size": 17, "wrap": true},
+         "text": "Same shape, one 0.5 pt border. Use for docked panels, glass off, macOS 15 or Reduce Transparency."
+        }
+       ],
+       "style": {
+        "align": "stretch",
+        "fill": "$color-surface-raised",
+        "gap": 12,
+        "layout": "column",
+        "padding": 22,
+        "radius": 14,
+        "width": 352
+       }
+      }
+     ],
+     "style": {"gap": 20}
+    },
+    {
+     "id": "n1ci",
+     "style": {"color": "$color-text", "size": 17, "weight": 500},
+     "text": "Do  /  Group plain or filled actions on one backing.    Don’t  /  Put another glass control on it or frame the draft twice."
+    },
+    {
+     "id": "n1cj",
+     "style": {"color": "$color-text-muted", "size": 16},
+     "text": "Check Panel and solid text at 4.5:1 and icons and focus at 3:1. With Increase Contrast use solid and a strong 1 pt edge."
+    }
+   ],
+   "at": [1264, 0],
+   "theme": "light"
+  },
+  {
+   "id": "nnr",
+   "name": "03 · iPhone",
+   "style": {"layout": "column", "width": 1184, "fill": "$color-surface", "gap": 22, "padding": 44},
+   "children": [
+    {
+     "id": "n1ck",
+     "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 13, "weight": 600},
+     "text": "KIT   /   GLASS SURFACES                                        03   /   IPHONE                               ILLUSTRATION"
+    },
+    {
+     "id": "n1cl",
+     "style": {"color": "$color-text", "size": 40, "weight": 700},
+     "text": "Let the transcript scroll underneath."
+    },
+    {
+     "id": "n1cm",
+     "children": [
+      {
+       "id": "n1cn",
+       "children": [
+        {"id": "n1co", "style": {"color": "$color-text", "size": 21, "weight": 600}, "text": "Check the axis labels"},
+        {
+         "id": "n1cp",
+         "style": {"color": "$color-text", "line_height": 23, "size": 17, "wrap": true},
+         "text": "The values are in milliseconds. The label still says seconds."
+        },
+        {
+         "id": "n1cq",
+         "children": [
+          {"id": "n1cr", "style": {"fill": "#276a52", "height": 102, "width": 60}},
+          {"id": "n1cs", "style": {"fill": "#276a52", "height": 150, "width": 60}},
+          {"id": "n1ct", "style": {"fill": "#924e1f", "height": 170, "width": 60}},
+          {"id": "n1cu", "style": {"fill": "#276a52", "height": 115, "width": 60}},
+          {"id": "n1cv", "style": {"fill": "#276a52", "height": 152, "width": 60}}
+         ],
+         "style": {"align": "end", "gap": 14, "height": 182}
+        },
+        {
+         "id": "n1cw",
+         "component": "PhoneComposer",
+         "props": {"state": "typing", "text": "Fix the label."},
+         "style": {"pin": {"bottom": 22, "left": 14, "right": 14}}
+        }
+       ],
+       "style": {
+        "align": "stretch",
+        "clip": true,
+        "fill": "$color-surface-raised",
+        "gap": 18,
+        "height": 332,
+        "layout": "column",
+        "padding": 22,
+        "radius": 22,
+        "width": 400
+       }
+      },
+      {
+       "id": "n1cx",
+       "children": [
+        {"id": "n1cy", "style": {"color": "$color-text", "size": 22, "weight": 600}, "text": "iPhone  /  Native"},
+        {
+         "id": "n1cz",
+         "style": {"color": "$color-text-muted", "line_height": 25, "size": 18, "wrap": true},
+         "text": "The composer sits in a bottom safe-area inset. Give the field regular glass without a colour overlay. Keep the text and its actions on one backing."
+        },
+        {
+         "id": "n1d0",
+         "style": {"color": "$color-text", "margin": [16, 0, 0, 0], "size": 22, "weight": 600},
+         "text": "Mac  /  Solid"
+        },
+        {
+         "id": "n1d1",
+         "style": {"color": "$color-text-muted", "line_height": 25, "size": 18, "wrap": true},
+         "text": "The transcript ends above the composer, queue and approval dock. The band behind them is opaque."
+        }
+       ],
+       "style": {"align": "stretch", "gap": 14, "layout": "column", "width": 596}
+      }
+     ],
+     "style": {"align": "center", "gap": 42}
+    },
+    {
+     "id": "n1d2",
+     "style": {"color": "$color-text-muted", "size": 17},
+     "text": "Don’t put another layer of glass on system tabs or sheets. Keep a detached accessory separate from the bar."
+    }
+   ],
+   "at": [2528, 0],
+   "theme": "dark"
+  },
+  {
+   "id": "nso",
+   "name": "04 · Floating panels · Light",
+   "style": {"layout": "column", "width": 1184, "fill": "$color-surface", "gap": 18, "padding": 44},
+   "children": [
+    {
+     "id": "n1al",
+     "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 13, "weight": 600},
+     "text": "KIT   /   GLASS SURFACES                       04   /   LIGHT                       native test render, not the running app"
+    },
+    {
+     "id": "n1am",
+     "style": {"color": "$color-text", "size": 40, "weight": 700},
+     "text": "Floating panels  /  70% surface"
+    },
+    {
+     "id": "n1an",
+     "style": {"color": "$color-text-muted", "size": 18},
+     "text": "Browser and selected-text editors above. Menu and toast below use sample content on the same card."
+    },
+    {"id": "n1ao", "image": "reference/glass/final-panels-light@2x.png", "style": {"height": 797, "width": 1096}},
+    {
+     "id": "n1ap",
+     "style": {"color": "$color-text", "size": 17, "weight": 500},
+     "text": "Cancel: 8% ink. Menu highlight: 12%. For the browser path, use that highlight on the selected chip and remove the arrow borders."
+    }
+   ],
+   "at": [0, 755],
+   "theme": "light"
+  },
+  {
+   "id": "n11e",
+   "name": "05 · Floating panels · Dark",
+   "style": {"layout": "column", "width": 1184, "fill": "$color-surface", "gap": 18, "padding": 44},
+   "children": [
+    {
+     "id": "n1aq",
+     "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 13, "weight": 600},
+     "text": "KIT   /   GLASS SURFACES                       05   /   DARK                        native test render, not the running app"
+    },
+    {
+     "id": "n1ar",
+     "style": {"color": "$color-text", "size": 40, "weight": 700},
+     "text": "Floating panels  /  70% raised"
+    },
+    {
+     "id": "n1as",
+     "style": {"color": "$color-text-muted", "size": 18},
+     "text": "Browser and selected-text editors above. Menu and toast below use sample content on the same card."
+    },
+    {"id": "n1at", "image": "reference/glass/final-panels-dark@2x.png", "style": {"height": 797, "width": 1096}},
+    {
+     "id": "n1au",
+     "style": {"color": "$color-text", "size": 17, "weight": 500},
+     "text": "Cancel: 12% ink. Menu highlight: 18%. For the browser path, use that highlight on the selected chip and remove the arrow borders."
+    }
+   ],
+   "at": [1264, 755],
+   "theme": "dark"
+  },
+  {
+   "id": "n170",
+   "name": "06 · Docked panels",
+   "style": {"layout": "column", "width": 1184, "fill": "$color-surface", "gap": 16, "padding": 44},
+   "children": [
+    {
+     "id": "n1av",
+     "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 13, "weight": 600},
+     "text": "KIT   /   GLASS SURFACES                       06   /   DOCKED                      native test render, not the running app"
+    },
+    {"id": "n1aw", "style": {"color": "$color-text", "size": 40, "weight": 700}, "text": "In a line gap, use solid."},
+    {
+     "id": "n1ax",
+     "style": {"color": "$color-text-muted", "size": 18},
+     "text": "Code moves aside. Glass has only the tile colour behind it, so the two versions look nearly identical."
+    },
+    {
+     "id": "n1ay",
+     "children": [
+      {
+       "id": "n1az",
+       "style": {"color": "$color-text-muted", "size": 17, "weight": 600, "width": 536},
+       "text": "Left  /  Glass over an empty gap"
+      },
+      {
+       "id": "n1b0",
+       "style": {"color": "$color-text", "size": 17, "weight": 600},
+       "text": "Right  /  Solid panel · standard"
+      }
+     ],
+     "style": {"gap": 12}
+    },
+    {"id": "n1b1", "image": "reference/glass/pat-docked-light@2x.png", "style": {"height": 398.5, "width": 1096}},
+    {"id": "n1b2", "image": "reference/glass/pat-docked-dark@2x.png", "style": {"height": 398.5, "width": 1096}},
+    {
+     "id": "n1b3",
+     "style": {"color": "$color-text", "size": 17, "weight": 500},
+     "text": "Use the same solid panel for the Mac composer, queue and approval dock. For the Cancel fill, see 09 D."
+    }
+   ],
+   "at": [2528, 755],
+   "theme": "light"
+  },
+  {
+   "id": "n18e",
+   "name": "07 · Fallbacks",
+   "style": {"layout": "column", "width": 1184, "fill": "$color-surface", "gap": 16, "padding": 44},
+   "children": [
+    {
+     "id": "n1b4",
+     "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 13, "weight": 600},
+     "text": "KIT   /   GLASS SURFACES                       07   /   FALLBACKS                   native test render, not the running app"
+    },
+    {
+     "id": "n1b5",
+     "style": {"color": "$color-text", "size": 40, "weight": 700},
+     "text": "Turn off tint or turn off glass?"
+    },
+    {
+     "id": "n1b6",
+     "style": {"color": "$color-text-muted", "size": 17},
+     "text": "Stand-in backdrop, not a desktop. First row selected (12% light, 18% dark), second hovered (4% in both)."
+    },
+    {
+     "id": "n1b7",
+     "children": [
+      {
+       "id": "n1b8",
+       "style": {"color": "$color-text", "size": 18, "weight": 600, "width": 350},
+       "text": "Frame  /  50%"
+      },
+      {
+       "id": "n1b9",
+       "style": {"color": "$color-text", "size": 18, "weight": 600, "width": 350},
+       "text": "Tint off  /  No overlay"
+      },
+      {"id": "n1ba", "style": {"color": "$color-text", "size": 18, "weight": 600}, "text": "Glass off  /  Solid"}
+     ],
+     "style": {"gap": 15}
+    },
+    {"id": "n1bb", "image": "reference/glass/final-frame-light@2x.png", "style": {"height": 316.5, "width": 1096}},
+    {"id": "n1bc", "image": "reference/glass/final-frame-dark@2x.png", "style": {"height": 316.5, "width": 1096}},
+    {
+     "id": "n1bd",
+     "style": {"color": "$color-text", "size": 17, "weight": 600},
+     "text": "Tint only changes Frame. Window glass off makes Frame and floating panels solid. Docked panels stay solid."
+    },
+    {
+     "id": "n1be",
+     "style": {"color": "$color-text-muted", "size": 17},
+     "text": "Muted frame text may miss 4.5:1. Turn off Window glass or enable Reduce Transparency or Increase Contrast."
+    }
+   ],
+   "at": [0, 1950],
+   "theme": "light"
+  },
+  {
+   "id": "n19j",
+   "name": "08 · Client map",
+   "style": {"layout": "column", "width": 1184, "fill": "$color-surface", "gap": 17, "padding": 44},
+   "at": [1264, 1950],
+   "theme": "light",
+   "children": [
+    {
+     "id": "n19k",
+     "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 13, "weight": 600},
+     "text": "KIT   /   GLASS SURFACES                                        08   /   CLIENTS                               ADR 0105"
+    },
+    {
+     "id": "n19l",
+     "style": {"color": "$color-text", "size": 40, "weight": 700},
+     "text": "Pick the client before the material."
+    },
+    {
+     "id": "n19m",
+     "style": {"color": "$color-text-muted", "size": 19},
+     "text": "Tiles, code, transcripts, saved comments and forms have a solid reading surface on every client."
+    },
+    {
+     "id": "n19n",
+     "children": [
+      {
+       "id": "n19o",
+       "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 14, "weight": 600, "width": 180},
+       "text": "CLIENT"
+      },
+      {
+       "id": "n19p",
+       "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 14, "weight": 600, "width": 228},
+       "text": "USE"
+      },
+      {
+       "id": "n19q",
+       "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 14, "weight": 600},
+       "text": "EXAMPLE"
+      }
+     ],
+     "style": {"fill": "$color-surface-raised", "gap": 20, "padding": [14, 18], "radius": 10, "width": "full"}
+    },
+    {
+     "id": "n19r",
+     "children": [
+      {"id": "n19s", "style": {"color": "$color-text", "size": 18, "weight": 600, "width": 180}, "text": "macOS 26+"},
+      {"id": "n19t", "style": {"color": "$color-text", "size": 18, "width": 228}, "text": "Frame  /  50%"},
+      {
+       "id": "n19u",
+       "style": {"color": "$color-text-muted", "size": 17},
+       "text": "Sidebar, top tabs, toolbar groups, gutters, Settings list."
+      }
+     ],
+     "style": {"gap": 20, "padding": [6, 18]}
+    },
+    {
+     "id": "n19v",
+     "children": [
+      {"id": "n19w", "style": {"color": "$color-text", "size": 18, "weight": 600, "width": 180}, "text": "macOS 26+"},
+      {"id": "n19x", "style": {"color": "$color-text", "size": 18, "width": 228}, "text": "Panel  /  70%"},
+      {
+       "id": "n19y",
+       "style": {"color": "$color-text-muted", "size": 17},
+       "text": "Floating comments, palette, custom menus, toasts and Latest."
+      }
+     ],
+     "style": {"gap": 20, "padding": [6, 18]}
+    },
+    {
+     "id": "n1d3",
+     "children": [
+      {
+       "id": "n1d4",
+       "style": {"color": "$color-text", "size": 18, "weight": 600, "width": 180},
+       "text": "Mac  /  Docked"
+      },
+      {"id": "n1d5", "style": {"color": "$color-text", "size": 18, "width": 228}, "text": "Solid  /  100%"},
+      {
+       "id": "n1d6",
+       "style": {"color": "$color-text-muted", "size": 17},
+       "text": "Composer, queue, approval dock and line editor in a gap."
+      }
+     ],
+     "style": {"gap": 20, "padding": [6, 18]}
+    },
+    {
+     "id": "n19z",
+     "children": [
+      {"id": "n1a0", "style": {"color": "$color-text", "size": 18, "weight": 600, "width": 180}, "text": "macOS 15"},
+      {"id": "n1a1", "style": {"color": "$color-text", "size": 18, "width": 228}, "text": "Solid"},
+      {
+       "id": "n1a2",
+       "style": {"color": "$color-text-muted", "size": 17},
+       "text": "Same layout. No substitute blur or glass switches."
+      }
+     ],
+     "style": {"gap": 20, "padding": [6, 18]}
+    },
+    {
+     "id": "n1a3",
+     "children": [
+      {"id": "n1a4", "style": {"color": "$color-text", "size": 18, "weight": 600, "width": 180}, "text": "iPhone"},
+      {"id": "n1a5", "style": {"color": "$color-text", "size": 18, "width": 228}, "text": "Native"},
+      {
+       "id": "n1a6",
+       "style": {"color": "$color-text-muted", "size": 17},
+       "text": "Composer over the transcript, queue, find and recording."
+      }
+     ],
+     "style": {"gap": 20, "padding": [6, 18]}
+    },
+    {
+     "id": "n1a7",
+     "children": [
+      {
+       "id": "n1a8",
+       "style": {"color": "$color-text", "size": 18, "weight": 600, "width": 180},
+       "text": "Mac + iPhone"
+      },
+      {"id": "n1a9", "style": {"color": "$color-text", "size": 18, "width": 228}, "text": "System controls"},
+      {
+       "id": "n1aa",
+       "style": {"color": "$color-text-muted", "size": 17},
+       "text": "System menus, sheets, alerts and tabs own their material."
+      }
+     ],
+     "style": {"gap": 20, "padding": [6, 18]}
+    },
+    {
+     "id": "n1ab",
+     "children": [
+      {
+       "id": "n1ac",
+       "style": {"color": "$color-text", "size": 18, "weight": 600, "width": 180},
+       "text": "Terminal client"
+      },
+      {"id": "n1ad", "style": {"color": "$color-text", "size": 18, "width": 228}, "text": "No imitation glass"},
+      {
+       "id": "n1ae",
+       "style": {"color": "$color-text-muted", "size": 17},
+       "text": "Use semantic cell fills and separators for a command picker."
+      }
+     ],
+     "style": {"gap": 20, "padding": [6, 18]}
+    },
+    {
+     "id": "n1af",
+     "children": [
+      {"id": "n1ag", "style": {"color": "$color-text", "size": 18, "weight": 600, "width": 180}, "text": "Web + HTML"},
+      {"id": "n1ah", "style": {"color": "$color-text", "size": 18, "width": 228}, "text": "Solid"},
+      {
+       "id": "n1ai",
+       "style": {"color": "$color-text-muted", "size": 17},
+       "text": "Website, preview and sign-in page. Leave third-party pages alone."
+      }
+     ],
+     "style": {"gap": 20, "padding": [6, 18]}
+    },
+    {
+     "id": "n1aj",
+     "children": [
+      {
+       "id": "n1ak",
+       "style": {"color": "$color-text", "size": 17, "weight": 600},
+       "text": "Section chooser: plain in a fixed header. Use a Panel only when the pill floats over the transcript."
+      }
+     ],
+     "style": {"fill": "$color-surface-raised", "padding": 18, "radius": 10, "width": "full"}
+    }
+   ]
+  },
+  {
+   "id": "n1d7",
+   "name": "09 · Cancel on glass",
+   "style": {"layout": "column", "width": 1588, "fill": "$color-surface", "gap": 16, "padding": 44},
+   "children": [
+    {
+     "id": "n1d8",
+     "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 14, "weight": 600},
+     "text": "KIT   /   GLASS SURFACES                           09   /   MAC BUTTONS                                   native test render, not the running app"
+    },
+    {
+     "id": "n1d9",
+     "style": {"color": "$color-text", "size": 40, "weight": 700},
+     "text": "Use a translucent fill behind Cancel."
+    },
+    {
+     "id": "n1da",
+     "style": {"color": "$color-text-muted", "size": 18},
+     "text": "Light above, dark below. Compare Cancel over a chart and over code. D shows the browser and selected-text editors. Only B removes the 70% overlay."
+    },
+    {
+     "id": "n1db",
+     "children": [
+      {
+       "id": "n1dc",
+       "children": [
+        {"id": "n1dd", "style": {"color": "$color-text", "size": 18, "weight": 600}, "text": "A   /   Current fill"},
+        {"id": "n1de", "style": {"color": "$color-text-muted", "size": 15}, "text": "Solid grey Cancel, ink Comment"}
+       ],
+       "style": {"fill": "$color-surface-raised", "gap": 6, "layout": "column", "padding": 12, "width": 300}
+      },
+      {
+       "id": "n1df",
+       "children": [
+        {"id": "n1dg", "style": {"color": "$color-text", "size": 18, "weight": 600}, "text": "B   /   All Apple"},
+        {"id": "n1dh", "style": {"color": "$color-text-muted", "size": 15}, "text": "Glass and prominent glass"}
+       ],
+       "style": {"fill": "$color-surface-raised", "gap": 6, "layout": "column", "padding": 12, "width": 300}
+      },
+      {
+       "id": "n1di",
+       "children": [
+        {"id": "n1dj", "style": {"color": "$color-text", "size": 18, "weight": 600}, "text": "C   /   Apple Cancel"},
+        {"id": "n1dk", "style": {"color": "$color-text-muted", "size": 15}, "text": "Glass Cancel, ink Comment"}
+       ],
+       "style": {"fill": "$color-surface-raised", "gap": 6, "layout": "column", "padding": 12, "width": 300}
+      },
+      {
+       "id": "n1dl",
+       "children": [
+        {"id": "n1dm", "style": {"color": "$color-surface", "size": 18, "weight": 600}, "text": "D   /   Standard"},
+        {"id": "n1dn", "style": {"color": "$color-surface", "size": 15}, "text": "Ink fill at 8% light, 12% dark"}
+       ],
+       "style": {"fill": "$color-text", "gap": 6, "layout": "column", "padding": 12, "radius": 10, "width": 300}
+      },
+      {
+       "id": "n1do",
+       "children": [
+        {"id": "n1dp", "style": {"color": "$color-text", "size": 18, "weight": 600}, "text": "E   /   Apple bordered"},
+        {"id": "n1dq", "style": {"color": "$color-text-muted", "size": 15}, "text": "Bordered and prominent capsules"}
+       ],
+       "style": {"fill": "$color-surface-raised", "gap": 6, "layout": "column", "padding": 12, "width": 300}
+      }
+     ]
+    },
+    {
+     "id": "n1dr",
+     "style": {"height": 968, "width": 1500, "clip": true},
+     "children": [
+      {
+       "id": "n1en",
+       "image": "reference/glass/opt-buttons@2x.png",
+       "style": {"height": 968, "pin": {"left": 0, "top": 0}, "width": 1500}
+      },
+      {
+       "id": "n1eo",
+       "children": [
+        {
+         "id": "n1ep",
+         "image": "reference/glass/final-panels-light@2x.png",
+         "style": {"height": 480, "pin": {"left": -15, "top": 0}, "width": 660}
+        }
+       ],
+       "style": {"clip": true, "height": 240, "pin": {"left": 900, "top": 0}, "width": 300}
+      },
+      {
+       "id": "n1eq",
+       "children": [
+        {
+         "id": "n1er",
+         "image": "reference/glass/final-panels-light@2x.png",
+         "style": {"height": 480, "pin": {"left": -345, "top": 0}, "width": 660}
+        }
+       ],
+       "style": {"clip": true, "height": 240, "pin": {"left": 900, "top": 240}, "width": 300}
+      },
+      {
+       "id": "n1es",
+       "children": [
+        {
+         "id": "n1et",
+         "image": "reference/glass/final-panels-dark@2x.png",
+         "style": {"height": 480, "pin": {"left": -15, "top": 0}, "width": 660}
+        }
+       ],
+       "style": {"clip": true, "height": 240, "pin": {"left": 900, "top": 488}, "width": 300}
+      },
+      {
+       "id": "n1eu",
+       "children": [
+        {
+         "id": "n1ev",
+         "image": "reference/glass/final-panels-dark@2x.png",
+         "style": {"height": 480, "pin": {"left": -345, "top": 0}, "width": 660}
+        }
+       ],
+       "style": {"clip": true, "height": 240, "pin": {"left": 900, "top": 728}, "width": 300}
+      }
+     ]
+    },
+    {
+     "id": "n1ds",
+     "style": {"color": "$color-text", "size": 18, "weight": 600},
+     "text": "D  /  Secondary fill at rest → hover → press: 8 → 12 → 16% in light, 12 → 18 → 24% in dark. Keep the label at full strength."
+    },
+    {
+     "id": "n1dt",
+     "style": {"color": "$color-text-muted", "size": 17},
+     "text": "B  /  The grey prominent button may reflect the test window’s focus state. Check the small labels over the chart, not just the buttons."
+    }
+   ],
+   "at": [0, 3040],
+   "theme": "light"
+  },
+  {
+   "id": "n1du",
+   "name": "10 · Sidebar selection",
+   "style": {"layout": "column", "width": 1588, "fill": "$color-surface", "gap": 16, "padding": 44},
+   "children": [
+    {
+     "id": "n1dv",
+     "style": {"color": "$color-text-muted", "font": "$font-mono", "size": 14, "weight": 600},
+     "text": "KIT   /   GLASS SURFACES                           10   /   SIDEBAR                                      native test render, not the running app"
+    },
+    {
+     "id": "n1dw",
+     "style": {"color": "$color-text", "size": 40, "weight": 700},
+     "text": "Keep the wallpaper in the selection."
+    },
+    {
+     "id": "n1dx",
+     "style": {"color": "$color-text-muted", "size": 18},
+     "text": "First row selected, second hovered. Light above, dark below. Compare each selection on a quiet and a busy stand-in wallpaper."
+    },
+    {
+     "id": "n1dy",
+     "children": [
+      {
+       "id": "n1dz",
+       "children": [
+        {"id": "n1e0", "style": {"color": "$color-text", "size": 18, "weight": 600}, "text": "A   /   Current fill"},
+        {"id": "n1e1", "style": {"color": "$color-text-muted", "size": 15}, "text": "Solid frameHover"}
+       ],
+       "style": {"fill": "$color-surface-raised", "gap": 6, "layout": "column", "padding": 12, "width": 300}
+      },
+      {
+       "id": "n1e2",
+       "children": [
+        {"id": "n1e3", "style": {"color": "$color-text", "size": 18, "weight": 600}, "text": "B   /   Light ink"},
+        {"id": "n1e4", "style": {"color": "$color-text-muted", "size": 15}, "text": "8% light, 12% dark"}
+       ],
+       "style": {"fill": "$color-surface-raised", "gap": 6, "layout": "column", "padding": 12, "width": 300}
+      },
+      {
+       "id": "n1e5",
+       "children": [
+        {"id": "n1e6", "style": {"color": "$color-text", "size": 18, "weight": 600}, "text": "C   /   Tinted glass"},
+        {
+         "id": "n1e7",
+         "style": {"color": "$color-text-muted", "size": 15},
+         "text": "Black tint at 15% light, 35% dark"
+        }
+       ],
+       "style": {"fill": "$color-surface-raised", "gap": 6, "layout": "column", "padding": 12, "width": 300}
+      },
+      {
+       "id": "n1e8",
+       "children": [
+        {"id": "n1e9", "style": {"color": "$color-surface", "size": 18, "weight": 600}, "text": "D   /   Standard"},
+        {"id": "n1ea", "style": {"color": "$color-surface", "size": 15}, "text": "Ink fill at 12% light, 18% dark"}
+       ],
+       "style": {"fill": "$color-text", "gap": 6, "layout": "column", "padding": 12, "radius": 10, "width": 300}
+      },
+      {
+       "id": "n1eb",
+       "children": [
+        {"id": "n1ec", "style": {"color": "$color-text", "size": 18, "weight": 600}, "text": "E   /   Apple sidebar"},
+        {"id": "n1ed", "style": {"color": "$color-text-muted", "size": 15}, "text": "List on untinted glass"}
+       ],
+       "style": {"fill": "$color-surface-raised", "gap": 6, "layout": "column", "padding": 12, "width": 300}
+      }
+     ]
+    },
+    {"id": "n1ee", "image": "reference/glass/opt-rows@2x.png", "style": {"height": 968, "width": 1500}},
+    {
+     "id": "n1ef",
+     "style": {"color": "$color-text-muted", "size": 17},
+     "text": "E  /  The test window may have been inactive. This does not establish how Apple draws a focused selection."
+    },
+    {
+     "id": "n1eg",
+     "children": [
+      {
+       "id": "n1eh",
+       "children": [
+        {
+         "id": "n1ei",
+         "style": {"color": "$color-text", "size": 16, "weight": 600},
+         "text": "Solid frame    /    A  ·  Current                                  B  ·  8% / 12%                                            D  ·  12% / 18%"
+        },
+        {"id": "n1ej", "image": "reference/glass/opt-solidrows@2x.png", "style": {"height": 408, "width": 900}}
+       ],
+       "style": {"gap": 10, "layout": "column"}
+      },
+      {
+       "id": "n1ek",
+       "children": [
+        {
+         "id": "n1el",
+         "style": {"color": "$color-text", "size": 24, "weight": 600},
+         "text": "Keep the states distinct."
+        },
+        {
+         "id": "n1em",
+         "style": {"color": "$color-text-muted", "line_height": 26, "size": 18, "wrap": true},
+         "text": "Use 12% of the text colour in light and 18% in dark. Hover uses 4% in both. Selection replaces hover. The stronger fill separates the two even on a solid frame."
+        }
+       ],
+       "style": {"align": "stretch", "gap": 16, "layout": "column", "width": 520}
+      }
+     ],
+     "style": {"align": "center", "gap": 36}
+    }
+   ],
+   "at": [1668, 3040],
+   "theme": "light"
+  }
+ ]
+}

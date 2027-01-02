@@ -35,7 +35,8 @@ sheet. The frame is the region around the tiles: the session sidebar or top
 tab strip, the session bar, and the gaps between tiles. In the Settings
 window the section list is glass too. The desktop shows through.
 
-- Tiles, dialogs, the composer, and every content surface stay opaque.
+- Tiles, dialog bodies and the docked composer stay opaque. For floating
+  controls see [ADR 0105](0105-choose-glass-by-surface.md).
 - The layout, spacing, and tokens are unchanged. Glass needs no new theme
   tokens.
 - An inactive window keeps the same look, and the system dims its glass.
@@ -68,12 +69,13 @@ beyond what the standard glass does on its own.
 Settings › Appearance has a **Window glass** switch beneath Appearance mode,
 stored as the app preference `windowGlass` and on by default. Indented
 beneath it, **Tint with theme** is stored as `windowGlassThemeTint` and on
-by default; it is dimmed while Window glass is off or Reduce Transparency is
-on. Both apply to every session window and the Settings window. The frame
-is opaque, exactly as on macOS 15, when:
+by default. Both apply to every session window and the Settings window.
+Window glass controls the frame and floating panels. Tint affects only the
+frame; disable it without clearing its value while the frame is opaque.
+The frame and floating panels are solid when:
 
 - Window glass is off,
-- Reduce Transparency is on in System Settings, or
+- Reduce Transparency or Increase Contrast is on in System Settings, or
 - the Mac runs macOS 15, where neither switch is shown.
 
 While the frame is glass its window is non-opaque with a clear background;
