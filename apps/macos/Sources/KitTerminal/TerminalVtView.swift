@@ -14,7 +14,7 @@ import SwiftUI
 /// follow behavior, and full `GhosttyStyle` text attributes.
 @MainActor final class TerminalVtView: NSView, @preconcurrency NSTextInputClient {
     private(set) var grid: TerminalVtGrid?
-    private var theme: MicaTheme
+    private var theme: TerminalTheme
     private var fontFamily: String
     private var fontSize: CGFloat
     private var padding = NSEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
@@ -67,7 +67,7 @@ import SwiftUI
     private var trackingArea: NSTrackingArea?
     nonisolated(unsafe) private var windowObservers: [NSObjectProtocol] = []
 
-    init(theme: MicaTheme, fontFamily: String? = nil, fontSize: CGFloat? = nil, grid: TerminalVtGrid? = nil) {
+    init(theme: TerminalTheme, fontFamily: String? = nil, fontSize: CGFloat? = nil, grid: TerminalVtGrid? = nil) {
         self.theme = theme
         self.fontFamily = fontFamily ?? "Menlo"
         self.fontSize = fontSize ?? 12
@@ -81,7 +81,7 @@ import SwiftUI
         wantsLayer = true
         recomputeFontMetrics()
         if let grid {
-            grid.apply(palette: Self.palette(from: theme))
+            grid.apply(palette: theme.palette)
         }
         setAccessibilityElement(true)
         setAccessibilityRole(.textArea)
@@ -99,12 +99,12 @@ import SwiftUI
         guard self.grid !== grid else { return }
         discardComposition()
         self.grid = grid
-        grid.apply(palette: Self.palette(from: theme))
+        grid.apply(palette: theme.palette)
         updateGridSize()
         refresh()
     }
 
-    func update(theme: MicaTheme, fontFamily: String? = nil, fontSize: CGFloat? = nil) {
+    func update(theme: TerminalTheme, fontFamily: String? = nil, fontSize: CGFloat? = nil) {
         var fontChanged = false
         if let fontFamily, fontFamily != self.fontFamily {
             self.fontFamily = fontFamily
@@ -122,7 +122,7 @@ import SwiftUI
         let themeChanged = theme != self.theme
         if themeChanged {
             self.theme = theme
-            grid?.apply(palette: Self.palette(from: theme))
+            grid?.apply(palette: theme.palette)
             refresh()
         } else if fontChanged {
             requestDisplay()
@@ -981,58 +981,5 @@ import SwiftUI
 
     private static func cgColor(_ rgb: VtRGB) -> CGColor {
         CGColor(srgbRed: CGFloat(rgb.r) / 255, green: CGFloat(rgb.g) / 255, blue: CGFloat(rgb.b) / 255, alpha: 1)
-    }
-
-    static func palette(from theme: MicaTheme) -> VtPalette {
-        VtPalette(
-            foreground: rgb(NSColor(theme.text), fallback: VtRGB(r: 230, g: 230, b: 230)),
-            background: rgb(NSColor(theme.surface), fallback: VtRGB(r: 24, g: 24, b: 24)),
-            cursor: rgb(NSColor(theme.token("cursor", fallback: theme.text)), fallback: VtRGB(r: 230, g: 230, b: 230)),
-            ansi16: ansi16(from: theme)
-        )
-    }
-
-    /// Derives the 16-color ANSI palette directly from the active `MicaTheme`
-    /// so custom `~/.kit/themes/` overrides apply consistently inside terminal tabs.
-    static func ansi16(from theme: MicaTheme) -> [VtRGB] {
-        let dark = theme.dark
-        let black = dark ? theme.hover : theme.text
-        let red = theme.danger
-        let green = theme.success
-        let yellow = theme.warning
-        let blue = theme.accent
-        let magenta = theme.token(
-            "subagentText",
-            fallback: theme.syntax("keyword", fallback: MicaTheme.oklch(dark ? 0.78 : 0.46, 0.16, 315))
-        )
-        let cyan = theme.token(
-            "reviewText",
-            fallback: theme.syntax("type", fallback: MicaTheme.oklch(dark ? 0.79 : 0.45, 0.13, 200))
-        )
-        let white = dark
-            ? theme.text.mix(with: theme.surface, by: 0.15)
-            : theme.muted.mix(with: theme.surface, by: 0.15)
-
-        func brighten(_ color: Color) -> Color {
-            color.mix(with: dark ? .white : theme.text, by: 0.22)
-        }
-
-        let colors: [Color] = [
-            black, red, green, yellow, blue, magenta, cyan, white,
-            theme.muted,
-            brighten(red), brighten(green), brighten(yellow),
-            brighten(blue), brighten(magenta), brighten(cyan),
-            theme.text,
-        ]
-        return colors.map { rgb(NSColor($0), fallback: VtRGB(r: 200, g: 200, b: 200)) }
-    }
-
-    private static func rgb(_ color: NSColor, fallback: VtRGB) -> VtRGB {
-        guard let converted = color.usingColorSpace(.sRGB) else { return fallback }
-        return VtRGB(
-            r: UInt8(clamping: Int(round(converted.redComponent * 255))),
-            g: UInt8(clamping: Int(round(converted.greenComponent * 255))),
-            b: UInt8(clamping: Int(round(converted.blueComponent * 255)))
-        )
     }
 }

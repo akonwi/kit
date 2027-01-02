@@ -5,14 +5,16 @@ import SwiftUI
 /// Observable bridge for the find bar in `TaskLogPane`, backed by
 /// `libghostty-vt`'s native full-scrollback `GhosttySearch`.
 @MainActor @Observable
-final class TaskTerminalSearchController {
-    var isPresented = false
-    var query = ""
-    private(set) var focusRequest: UInt64 = 0
-    private(set) var state = VtSearchState.empty
+public final class TaskTerminalSearchController {
+    public var isPresented = false
+    public var query = ""
+    public private(set) var focusRequest: UInt64 = 0
+    public private(set) var state = VtSearchState.empty
     @ObservationIgnored weak var view: TerminalVtView?
 
-    func open() {
+    public init() {}
+
+    public func open() {
         isPresented = true
         focusRequest &+= 1
         if !query.isEmpty {
@@ -20,29 +22,29 @@ final class TaskTerminalSearchController {
         }
     }
 
-    func close() {
+    public func close() {
         isPresented = false
         query = ""
         state = .empty
         view?.clearSearch()
     }
 
-    func updateQuery(_ value: String) {
+    public func updateQuery(_ value: String) {
         query = value
         state = view?.search(for: value) ?? .empty
     }
 
-    func next() {
+    public func next() {
         guard !query.isEmpty else { return }
         state = view?.searchNext() ?? .empty
     }
 
-    func previous() {
+    public func previous() {
         guard !query.isEmpty else { return }
         state = view?.searchPrevious() ?? .empty
     }
 
-    func useSelection() {
+    public func useSelection() {
         guard let text = view?.grid?.selectedText(), !text.isEmpty else { return }
         isPresented = true
         focusRequest &+= 1
@@ -55,7 +57,7 @@ final class TaskTerminalSearchController {
         }
     }
 
-    var countLabel: String {
+    public var countLabel: String {
         guard !query.isEmpty else { return "" }
         guard state.total > 0 else { return "No matches" }
         let current = (state.selectedIndex ?? 0) + 1
@@ -63,13 +65,40 @@ final class TaskTerminalSearchController {
     }
 }
 
+/// A background task's log in a terminal grid, with no process behind it.
+public struct TaskTerminalView: View {
+    let follower: TaskLogByteFollower
+    let search: TaskTerminalSearchController
+    let theme: TerminalTheme
+    let fontFamily: String
+    let fontSize: CGFloat
+    let accessibilityLabel: String
+
+    public init(follower: TaskLogByteFollower, search: TaskTerminalSearchController, theme: TerminalTheme,
+                fontFamily: String, fontSize: CGFloat, accessibilityLabel: String) {
+        self.follower = follower
+        self.search = search
+        self.theme = theme
+        self.fontFamily = fontFamily
+        self.fontSize = fontSize
+        self.accessibilityLabel = accessibilityLabel
+    }
+
+    public var body: some View {
+        TaskTerminalGrid(follower: follower, search: search, theme: theme, fontFamily: fontFamily,
+                         fontSize: fontSize, accessibilityLabel: accessibilityLabel)
+    }
+}
+
 /// Narrow SwiftUI bridge around the reusable `TerminalVtView` + `TerminalVtGrid`.
 /// Owns a single `TerminalVtGrid` instance per representable coordinator and
 /// resets its display when `follower.generation` advances.
-struct TaskTerminalView: NSViewRepresentable {
+private struct TaskTerminalGrid: NSViewRepresentable {
     let follower: TaskLogByteFollower
     let search: TaskTerminalSearchController
-    let theme: MicaTheme
+    let theme: TerminalTheme
+    let fontFamily: String
+    let fontSize: CGFloat
     let accessibilityLabel: String
 
     func makeCoordinator() -> Coordinator {
@@ -77,11 +106,10 @@ struct TaskTerminalView: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> TerminalVtView {
-        let typography = Typography.shared
         let view = TerminalVtView(
             theme: theme,
-            fontFamily: typography.monoFamily,
-            fontSize: typography.monoSize,
+            fontFamily: fontFamily,
+            fontSize: fontSize,
             grid: context.coordinator.grid
         )
         view.setAccessibilityDescription(accessibilityLabel)
@@ -102,8 +130,7 @@ struct TaskTerminalView: NSViewRepresentable {
     }
 
     func updateNSView(_ view: TerminalVtView, context: Context) {
-        let typography = Typography.shared
-        view.update(theme: theme, fontFamily: typography.monoFamily, fontSize: typography.monoSize)
+        view.update(theme: theme, fontFamily: fontFamily, fontSize: fontSize)
         view.setAccessibilityDescription(accessibilityLabel)
         search.view = view
         context.coordinator.sync(generation: follower.generation)
@@ -121,11 +148,11 @@ struct TaskTerminalView: NSViewRepresentable {
         private var buffered: [UInt8] = []
         var onDetach: (() -> Void)?
 
-        init(theme: MicaTheme) {
+        init(theme: TerminalTheme) {
             self.grid = try? TerminalVtGrid(
                 columns: 80,
                 lines: 24,
-                palette: TerminalVtView.palette(from: theme)
+                palette: theme.palette
             )
         }
 

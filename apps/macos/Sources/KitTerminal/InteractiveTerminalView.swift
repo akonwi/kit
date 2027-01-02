@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 
 /// Events emitted by an `InteractiveTerminalView` back to its owning tab.
-@MainActor protocol InteractiveTerminalOwner: AnyObject {
+@MainActor public protocol InteractiveTerminalOwner: AnyObject {
     func interactiveTerminal(_ view: InteractiveTerminalView, titleChanged title: String)
     func interactiveTerminal(_ view: InteractiveTerminalView, directoryChanged directory: String)
     func interactiveTerminalRangBell(_ view: InteractiveTerminalView)
@@ -12,29 +12,31 @@ import Foundation
 /// Interactive terminal view powered by `TerminalVtGrid` (`libghostty-vt`),
 /// `TerminalVtView` (Kit-native Core Text / Core Graphics renderer), and any
 /// `TerminalTransport` (local PTY today, remote server PTY later).
-@MainActor final class InteractiveTerminalView: NSView {
-    weak var owner: InteractiveTerminalOwner?
+@MainActor public final class InteractiveTerminalView: NSView {
+    public weak var owner: InteractiveTerminalOwner?
     let grid: TerminalVtGrid
     let vtView: TerminalVtView
-    let transport: any TerminalTransport
+    public let transport: any TerminalTransport
+    /// How many columns and lines fit the view.
+    public var gridSize: (columns: UInt16, lines: UInt16) { (grid.columns, grid.lines) }
 
     private var started = false
     private var themeObserver: Any?
     private var lastColorSchemeDark: Bool
 
-    init(theme: MicaTheme, typography: Typography = .shared, transport: any TerminalTransport) throws {
+    public init(theme: TerminalTheme, fontFamily: String? = nil, fontSize: CGFloat? = nil, transport: any TerminalTransport) throws {
         self.transport = transport
         self.lastColorSchemeDark = theme.dark
         self.grid = try TerminalVtGrid(
             columns: 80,
             lines: 24,
-            palette: TerminalVtView.palette(from: theme)
+            palette: theme.palette
         )
         self.grid.setColorScheme(dark: theme.dark)
         self.vtView = TerminalVtView(
             theme: theme,
-            fontFamily: typography.monoFamily,
-            fontSize: typography.monoSize,
+            fontFamily: fontFamily,
+            fontSize: fontSize,
             grid: grid
         )
         self.vtView.showsCursor = true
@@ -46,9 +48,9 @@ import Foundation
         wire()
     }
 
-    required init?(coder: NSCoder) { fatalError("unsupported") }
+    public required init?(coder: NSCoder) { fatalError("unsupported") }
 
-    func start() throws {
+    public func start() throws {
         guard !started else { return }
         started = true
         let scale = window?.backingScaleFactor ?? 2
@@ -59,7 +61,7 @@ import Foundation
         try transport.start(columns: cols, lines: rows, widthPx: wPx, heightPx: hPx)
     }
 
-    func update(theme: MicaTheme, fontFamily: String? = nil, fontSize: CGFloat? = nil) {
+    public func update(theme: TerminalTheme, fontFamily: String? = nil, fontSize: CGFloat? = nil) {
         let darkChanged = theme.dark != lastColorSchemeDark
         lastColorSchemeDark = theme.dark
         grid.setColorScheme(dark: theme.dark)
@@ -72,7 +74,7 @@ import Foundation
         }
     }
 
-    func sendText(_ text: String) {
+    public func sendText(_ text: String) {
         guard !text.isEmpty else { return }
         if grid.modeEnabled(2004) {
             var payload = Array("\u{1B}[200~".utf8)
@@ -85,7 +87,7 @@ import Foundation
         }
     }
 
-    func close() {
+    public func close() {
         grid.disableInteractiveEffects()
         vtView.onTextInput = nil
         vtView.onKeyDown = nil

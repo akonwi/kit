@@ -49,7 +49,7 @@ struct RemoteTerminalClientMessage: Codable, Equatable, Sendable {
 /// Supports two-phase connection (`init()` followed by `connect(...)`) so the
 /// terminal view can mount and accept focus/type-ahead keystrokes on Frame 0
 /// while `createTerminal` and the WebSocket handshake complete asynchronously.
-@MainActor final class RemotePtyTransport: TerminalTransport {
+@MainActor public final class RemotePtyTransport: TerminalTransport {
     private static let maxPendingWriteBytes = 64 * 1024
 
     let request: URLRequest?
@@ -61,24 +61,24 @@ struct RemoteTerminalClientMessage: Codable, Equatable, Sendable {
     private var closed = false
     private var pendingWrites: [[UInt8]] = []
     private var pendingWriteBytes = 0
-    private(set) var desiredSize: (columns: UInt16, lines: UInt16)?
+    public private(set) var desiredSize: (columns: UInt16, lines: UInt16)?
     private var serverSize: (columns: UInt16, lines: UInt16)?
 
-    private(set) var isRunning = false
-    private(set) var hasForegroundProcess = false
+    public private(set) var isRunning = false
+    public private(set) var hasForegroundProcess = false
     private(set) var metadata: RemoteTerminalMetadata?
 
-    var onOutput: (([UInt8]) -> Void)?
+    public var onOutput: (([UInt8]) -> Void)?
     var onSnapshot: (([UInt8], RemoteTerminalMetadata?) -> Void)?
     var onMetadata: ((RemoteTerminalMetadata) -> Void)?
-    var onExit: ((Int32) -> Void)?
+    public var onExit: ((Int32) -> Void)?
     /// Optional test seam intercepting outgoing client messages.
     var sendHook: ((RemoteTerminalClientMessage) -> Void)?
 
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
-    init() {
+    public init() {
         self.request = nil
         self.session = .shared
     }
@@ -114,7 +114,7 @@ struct RemoteTerminalClientMessage: Codable, Equatable, Sendable {
         return components.url
     }
 
-    func start(columns: UInt16, lines: UInt16, widthPx _: UInt16, heightPx _: UInt16) throws {
+    public func start(columns: UInt16, lines: UInt16, widthPx _: UInt16, heightPx _: UInt16) throws {
         guard !isRunning, !closed else { return }
         isRunning = true
         if columns > 0 && lines > 0 && desiredSize == nil {
@@ -128,7 +128,7 @@ struct RemoteTerminalClientMessage: Codable, Equatable, Sendable {
     /// Attaches an active `URLSessionWebSocketTask` created after `createTerminal`
     /// resolves, syncing dimensions only if the pane resized while connecting and
     /// flushing any type-ahead input in FIFO order.
-    func connect(task wsTask: URLSessionWebSocketTask?, initialColumns: UInt16, initialLines: UInt16) {
+    public func connect(task wsTask: URLSessionWebSocketTask?, initialColumns: UInt16, initialLines: UInt16) {
         guard !closed, !attached else {
             wsTask?.cancel(with: .normalClosure, reason: nil)
             return
@@ -163,7 +163,7 @@ struct RemoteTerminalClientMessage: Codable, Equatable, Sendable {
         }
     }
 
-    func write(_ bytes: [UInt8]) {
+    public func write(_ bytes: [UInt8]) {
         guard isRunning, !closed, !bytes.isEmpty else { return }
         guard attached else {
             let remaining = Self.maxPendingWriteBytes - pendingWriteBytes
@@ -176,7 +176,7 @@ struct RemoteTerminalClientMessage: Codable, Equatable, Sendable {
         send(RemoteTerminalClientMessage(type: .input, data: Data(bytes)))
     }
 
-    func resize(columns: UInt16, lines: UInt16, widthPx _: UInt16, heightPx _: UInt16) {
+    public func resize(columns: UInt16, lines: UInt16, widthPx _: UInt16, heightPx _: UInt16) {
         guard !closed, columns > 0, lines > 0 else { return }
         desiredSize = (columns, lines)
         guard isRunning, attached else { return }
@@ -192,7 +192,7 @@ struct RemoteTerminalClientMessage: Codable, Equatable, Sendable {
         send(RemoteTerminalClientMessage(type: .snapshot))
     }
 
-    func close() {
+    public func close() {
         guard !closed else { return }
         closed = true
         isRunning = false

@@ -8,18 +8,18 @@ import Observation
 /// Kept in `apps/macos` rather than `KitShared` so the iPhone app is unaffected.
 /// Addresses session/task reset semantics and bounded transient retry backoff.
 @MainActor @Observable
-final class TaskLogByteFollower {
+public final class TaskLogByteFollower {
     /// Incremented whenever the follower resets for a different session/task
     /// or clears when task/client becomes nil.
     private(set) var generation: UInt64 = 0
     /// Whether earlier output was omitted because the log exceeded `tailBytes`.
-    private(set) var clipped = false
+    public private(set) var clipped = false
     /// Why the last read failed, cleared on the next successful read.
-    private(set) var failure: String?
+    public private(set) var failure: String?
     /// Whether the task has settled and all bytes through EOF have been read.
-    private(set) var complete = false
+    public private(set) var complete = false
     /// Whether any displayable bytes have been delivered for the current task.
-    private(set) var hasOutput = false
+    public private(set) var hasOutput = false
 
     private(set) var sessionID: String?
     private(set) var taskID: String?
@@ -44,7 +44,7 @@ final class TaskLogByteFollower {
         .seconds(5)
     ]
 
-    init() {}
+    public init() {}
 
     func attachConsumer(_ consumer: @escaping ([UInt8], UInt64) -> Void) {
         onBytes = consumer
@@ -59,7 +59,7 @@ final class TaskLogByteFollower {
 
     /// Follows a task's log bytes. Passing a `nil` task or client cancels any
     /// active read and clears all stale output.
-    func follow(_ task: BackgroundTaskRecord?, session: String?, client: (any BackgroundTaskClient)?) {
+    public func follow(_ task: BackgroundTaskRecord?, session: String?, client: (any BackgroundTaskClient)?) {
         guard let task, let session, let client else {
             reset()
             return
@@ -171,7 +171,7 @@ final class TaskLogByteFollower {
 
     /// Stops polling without discarding accumulated state so the same task can
     /// resume from the retained offset.
-    func stop() {
+    public func stop() {
         reading?.cancel()
         reading = nil
     }

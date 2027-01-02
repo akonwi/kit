@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 import Testing
-@testable import Kit
+@testable import KitTerminal
 
 struct TerminalVtBoxDrawingTests {
     @Test func adjacentHalfBlocksHaveNoHorizontalOrVerticalSeam() throws {

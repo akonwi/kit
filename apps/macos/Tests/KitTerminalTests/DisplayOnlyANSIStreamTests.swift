@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Kit
+@testable import KitTerminal
 
 struct DisplayOnlyANSIStreamTests {
     @Test func normalizesBareLFAndPreservesCRLFAcrossEverySplit() {

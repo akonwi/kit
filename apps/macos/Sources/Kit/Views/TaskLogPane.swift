@@ -1,6 +1,7 @@
 import KitClient
 import KitConversationUI
 import KitPresentation
+import KitTerminal
 import SwiftUI
 
 /// A background task's Log tab (ADR 0091): the command, its clock and Stop
@@ -158,7 +159,9 @@ struct TaskLogPane: View {
                     TaskTerminalView(
                         follower: follower,
                         search: search,
-                        theme: theme,
+                        theme: TerminalTheme(theme),
+                        fontFamily: Typography.shared.monoFamily,
+                        fontSize: Typography.shared.monoSize,
                         accessibilityLabel: "Task output · \(key)"
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -3,6 +3,7 @@ import KitConversationUI
 import Observation
 @preconcurrency import CodeEditSourceEditor
 import KitMermaidScene
+import KitTerminal
 
 struct WorkspaceFixture: Decodable {
     let files: [PreviewFile]

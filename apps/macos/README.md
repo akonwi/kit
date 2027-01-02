@@ -281,6 +281,14 @@ while Kit.app catches up
 ([#349](https://github.com/akonwi/kit/issues/349)): that is the compatibility
 work, not a reason to test another Xcode.
 
+The terminal is its own module, `Sources/KitTerminal`, and the app hands it
+its colors and font. Its tests build and run without the app's:
+
+```sh
+xcodebuild -scheme KitTerminal -destination 'platform=macOS' \
+  -derivedDataPath .build/xcode -skipPackagePluginValidation test
+```
+
 The suite runs under `xcodebuild` only, not `swift test`. Window and WebKit
 tests rely on AppKit's event loop, and `swift test` runs the main run loop
 once and exits when AppKit stops it to deliver events: the process can end

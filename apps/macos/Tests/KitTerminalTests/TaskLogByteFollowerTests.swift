@@ -2,7 +2,7 @@ import Foundation
 import KitClient
 import Synchronization
 import Testing
-@testable import Kit
+@testable import KitTerminal
 
 private actor MockTaskLogClient: BackgroundTaskClient {
     nonisolated let serverID = "byte-follower-test"

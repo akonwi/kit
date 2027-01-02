@@ -4,7 +4,7 @@ import Foundation
 /// Byte-stream transport connecting an interactive `TerminalVtView` to a PTY
 /// process — either a local login shell (`LocalPtyTransport`) or a future
 /// remote server PTY stream.
-@MainActor protocol TerminalTransport: AnyObject {
+@MainActor public protocol TerminalTransport: AnyObject {
     var isRunning: Bool { get }
     /// Whether a foreground command other than the login shell itself is active.
     var hasForegroundProcess: Bool { get }
@@ -33,7 +33,7 @@ enum LocalPtyError: LocalizedError {
 }
 
 /// Runs the user's login shell attached to a local POSIX pseudo-terminal.
-@MainActor final class LocalPtyTransport: TerminalTransport {
+@MainActor public final class LocalPtyTransport: TerminalTransport {
     private let directory: String
     private let shell: String
     private let initialInput: String?
@@ -44,9 +44,9 @@ enum LocalPtyError: LocalizedError {
     private let writeQueue = DispatchQueue(label: "com.akonwi.kit.pty.write", qos: .userInteractive)
     private var descriptor: PtyDescriptor?
     private var generation = UUID()
-    private(set) var isRunning = false
+    public private(set) var isRunning = false
 
-    var hasForegroundProcess: Bool {
+    public var hasForegroundProcess: Bool {
         guard isRunning, let descriptor, childPID > 0 else { return false }
         return descriptor.withOpenDescriptor { fd in
             var fgGroup: pid_t = 0
@@ -55,10 +55,10 @@ enum LocalPtyError: LocalizedError {
         } ?? false
     }
 
-    var onOutput: (([UInt8]) -> Void)?
-    var onExit: ((Int32) -> Void)?
+    public var onOutput: (([UInt8]) -> Void)?
+    public var onExit: ((Int32) -> Void)?
 
-    init(directory: String, shell: String? = nil, initialInput: String? = nil) {
+    public init(directory: String, shell: String? = nil, initialInput: String? = nil) {
         self.directory = directory
         let envShell = ProcessInfo.processInfo.environment["SHELL"]
         self.shell = shell ?? ((envShell?.isEmpty == false) ? envShell! : "/bin/zsh")
@@ -71,7 +71,7 @@ enum LocalPtyError: LocalizedError {
         readSource?.cancel()
     }
 
-    func start(columns: UInt16, lines: UInt16, widthPx: UInt16, heightPx: UInt16) throws {
+    public func start(columns: UInt16, lines: UInt16, widthPx: UInt16, heightPx: UInt16) throws {
         guard !isRunning else { return }
 
         var master: Int32 = -1
@@ -217,14 +217,14 @@ enum LocalPtyError: LocalizedError {
         return source
     }
 
-    func write(_ bytes: [UInt8]) {
+    public func write(_ bytes: [UInt8]) {
         guard isRunning, let descriptor, !bytes.isEmpty else { return }
         writeQueue.async {
             descriptor.write(bytes)
         }
     }
 
-    func resize(columns: UInt16, lines: UInt16, widthPx: UInt16, heightPx: UInt16) {
+    public func resize(columns: UInt16, lines: UInt16, widthPx: UInt16, heightPx: UInt16) {
         guard isRunning, let descriptor else { return }
         var ws = winsize(
             ws_row: max(1, lines),
@@ -235,7 +235,7 @@ enum LocalPtyError: LocalizedError {
         _ = descriptor.withOpenDescriptor { ioctl($0, UInt(TIOCSWINSZ), &ws) }
     }
 
-    func close() {
+    public func close() {
         generation = UUID()
         let wasRunning = isRunning
         isRunning = false
