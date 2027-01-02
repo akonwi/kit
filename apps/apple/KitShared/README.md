@@ -174,8 +174,9 @@ position of a row within the app.
 
 ### Markdown blocks
 
-`MarkdownBlockTests` renders callouts, tables, fence cards and task boxes the
-same way. Compare them on `Kit/apple/flows/markdown`; text wraps at the board's 556 pt on Mac
+`MarkdownBlockTests` renders callouts, tables, fence cards, diagram toolbars
+and task boxes the same way, and `FigureTests` renders every figure with the
+content boards 04 to 06 show. Compare them on `Kit/apple/flows/markdown`; text wraps at the board's 556 pt on Mac
 and 370 pt on iPhone.
 
 | PNG | Mac ref | iPhone ref |
@@ -187,6 +188,11 @@ and 370 pt on iPhone.
 
 Table columns are sized to their text, so the last two sit 13 to 23 pt further
 right than on the boards, whose columns are fixed shares of the width.
+
+Figure columns are sized to their text, so tracks are longer than on the
+boards. Titles on Mac are 14 pt, not the boards' 15. The offscreen renderer
+can't draw scroll views, so a comparison too wide for its card shows no
+options there.
 
 Task boxes are parts of `MarkdownTask`, 16 pt square, 4 pt below the row's
 top in `n17p` (done) and `n17q` (open). Headings measure half a point taller

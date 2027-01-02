@@ -1,5 +1,6 @@
 import AppKit
 import CoreText
+import KitConversationUI
 import KitMermaid
 import KitMermaidScene
 import KitTranscript
@@ -26,7 +27,7 @@ enum MermaidInks {
         case .tagFill: theme.raised.mix(with: theme.accent, by: 0.14)
         case .text: theme.text
         case .secondary: theme.muted
-        case .card: theme.raised
+        case .card: theme.card
         }
     }
 }
@@ -39,6 +40,8 @@ struct MermaidBlock: View {
     @Environment(\.openMermaidDiagram) private var openDiagram
     @Environment(\.diagramAnnotations) private var annotations
     @Environment(\.streamingPulse) private var streamingPulse
+    /// The session's server can't take comments now.
+    @Environment(\.sessionReadOnly) private var readOnly
     let diagram: MermaidDiagram
     @State private var annotator = DiagramAnnotator()
     @State private var zoom = ImageZoom()
@@ -68,32 +71,16 @@ struct MermaidBlock: View {
 
     private func card<Picture: View>(zoomable: Bool = false, @ViewBuilder _ picture: () -> Picture) -> some View {
         FenceCard(label: "Mermaid", copy: diagram.source,
-                  open: openDiagram.map { open in { [source = diagram.source] in open(source) } },
-                  accessory: AnyView(HStack(spacing: 0) {
-                      if zoomable {
-                          zoomButton("Zoom out", symbol: "minus") { zoom.step(by: 1 / 1.5) }
-                          zoomButton("Zoom in", symbol: "plus") { zoom.step(by: 1.5) }
-                          Button("Fit") { zoom.fit() }
-                              .padding(.horizontal, 8)
-                              .buttonStyle(HoverFillButtonStyle())
-                              .font(.kit(size: 10)).foregroundStyle(theme.muted)
-                              .help("Zoom to fit").accessibilityLabel("Zoom to fit")
-                      }
-                      if annotations != nil {
-                          DiagramAnnotateButton(annotator: annotator, margin: FenceCard<EmptyView>.copyMargin)
-                      }
-                  })) {
+                  accessory: zoomable ? AnyView(toolbar) : nil) {
             picture()
         }
     }
 
-    private func zoomButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 10, weight: .medium)).frame(width: 24, height: 22)
-        }
-        .buttonStyle(HoverFillButtonStyle())
-        .foregroundStyle(theme.muted)
-        .help(title).accessibilityLabel(title)
+    private var toolbar: some View {
+        DiagramToolbar(annotating: annotator.annotating,
+                       zoomOut: { zoom.step(by: 1 / 1.5) }, zoomIn: { zoom.step(by: 1.5) }, fit: { zoom.fit() },
+                       annotate: annotations != nil && (!readOnly || annotator.annotating) ? { annotator.toggle() } : nil,
+                       open: openDiagram.map { open in { [source = diagram.source] in open(source) } })
     }
 
     @ViewBuilder private func graphicCard(_ graphic: MermaidGraphic, fonts: MermaidGraphic.Fonts) -> some View {
@@ -135,7 +122,7 @@ struct MermaidBlock: View {
         VStack(alignment: .leading, spacing: 6) {
             CodeBlock(language: "mermaid", source: diagram.source, offersWrap: false)
             Text("Diagram not drawn: \(notDrawn.reason)")
-                .font(.kit(size: 12)).italic().foregroundStyle(theme.muted)
+                .font(.kit(size: 13)).italic().foregroundStyle(theme.muted)
         }
     }
 }
@@ -164,9 +151,9 @@ private struct InlineDiagramCanvas: View {
             : zoom.scale
         let render = Render(picture: picture, scale: picture.renderScale(zoom: scale, inline: true))
         ZStack {
-            picture.theme.raised
+            picture.theme.card
             if let image {
-                ImageCanvas(image: image, size: picture.size, zoom: zoom, checker: (picture.theme.raised, picture.theme.raised),
+                ImageCanvas(image: image, size: picture.size, zoom: zoom, checker: (picture.theme.card, picture.theme.card),
                             smoothsEnlarged: true, overlay: overlay,
                             overlayTakesPointer: { annotator.annotating && !readOnly }, inline: true)
             }
@@ -194,7 +181,7 @@ extension MermaidGraphic.Fonts {
     /// The app's interface font, as a diagram's text is set in a transcript:
     /// node text at size, edge text a point smaller, the title semibold and
     /// a point larger.
-    @MainActor static func app(size: CGFloat = 12) -> MermaidGraphic.Fonts {
+    @MainActor static func app(size: CGFloat = 13) -> MermaidGraphic.Fonts {
         MermaidGraphic.Fonts(node: Typography.shared.font(size: size) as CTFont,
                              label: Typography.shared.font(size: size - 1) as CTFont,
                              title: Typography.shared.font(size: size + 1, weight: .semibold) as CTFont)

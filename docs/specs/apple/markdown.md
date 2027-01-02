@@ -117,8 +117,13 @@ colours or a series of unlabelled shapes.
 Show the title or kind in 12 pt muted mono with **Copy**. Inset the body
 14 pt horizontally, 8 above and 10 below. Copy takes the whole figure
 fence, including attributes. Long press offers the same action. Use 14 pt
-labels, 13 pt notes and 15 pt task titles. Reveal truncated labels on hover
-or long press and expose the complete label to VoiceOver.
+labels and 13 pt notes. Task, step and event titles are 15 pt on iPhone and
+14 pt on Mac, so they never exceed its body text. Reveal truncated labels on
+hover and expose the complete label to VoiceOver.
+
+Size columns to what they hold, with labels at least 78 pt wide so charts in
+one reply start together. Where a chart can't keep its track beside its
+label and value, put them over it; the boards don't draw this.
 
 ### Measurements (04)
 
@@ -197,7 +202,7 @@ the diagram kind, title when present, source and named controls to VoiceOver.
   then tighter spacing and earlier label wraps, then scale to fit. Keep
   sequences vertical. Cap the inline drawing viewport at 440 pt.
 - Keep zoom, Fit, Annotate, Open and Copy in the same order. Use 44 pt
-  touch targets. If the toolbar cannot fit, move secondary actions into
+  targets. If the toolbar cannot fit, keep Open and move the rest into
   More. Pinch to zoom. Pan with Space-drag or two fingers on a touchscreen.
   Wheel scrolling and one-finger swipes stay with the transcript.
 - Open the original direction in a tab beside Agent or a full-screen
@@ -206,7 +211,8 @@ the diagram kind, title when present, source and named controls to VoiceOver.
 ### Inspect a part (08)
 
 In a session that accepts comments, offer **Annotate** both inline and
-in the viewer. Preview a part on hover. Click or tap to select the smallest
+in the viewer. On iPhone the inline button opens the viewer ready to pick a
+part, since taps and swipes on the card belong to the transcript. Preview a part on hover. Click or tap to select the smallest
 enclosing part or an unambiguous nearby line. Keep the accent outline attached through pan and zoom. Show
 the target summary before the comment field. Typing and dictation share
 that field. **Cancel** discards the draft; **Comment** queues it above the

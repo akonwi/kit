@@ -58,6 +58,7 @@ enum Icon: String, CaseIterable, Sendable {
     case magnifyingGlass = "magnifying-glass"
     case microphone
     case microphoneFill = "microphone-fill"
+    case minus
     case minusCircle = "minus-circle"
     case moon
     case note

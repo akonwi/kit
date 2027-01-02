@@ -54,6 +54,19 @@ func fixtureTheme(dark: Bool) -> ConversationTheme {
     return theme
 }
 
+/// The theme the Markdown boards are drawn in.
+func markdownTheme(dark: Bool) -> ConversationTheme {
+    var theme = fixtureTheme(dark: dark)
+    func color(_ red: Double, _ green: Double, _ blue: Double) -> Color {
+        Color(.sRGB, red: red / 255, green: green / 255, blue: blue / 255)
+    }
+    theme.success = dark ? color(101, 218, 132) : color(0, 105, 21)
+    theme.warning = dark ? color(255, 154, 89) : color(141, 32, 0)
+    theme.danger = dark ? color(255, 144, 136) : color(152, 24, 31)
+    theme.strongBorder = Color(.sRGB, white: (dark ? 92 : 161) / 255)
+    return theme
+}
+
 func attach(_ image: CGImage, name: String) throws {
     let data = NSMutableData()
     let destination = try #require(CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil))

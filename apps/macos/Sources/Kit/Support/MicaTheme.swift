@@ -10,6 +10,8 @@ struct MicaTheme: Equatable {
     var surface: Color { token("bg", fallback: neutral(1, 0.14)) }
     var raised: Color { token("bgSurface", fallback: neutral(0.973, 0.17)) }
     var hover: Color { token("bgMuted", fallback: neutral(0.952, 0.20)) }
+    /// The fill of a code, figure or diagram card, as one opaque color.
+    var card: Color { ConversationTheme.card(surface: surface, text: text) }
     /// The window frame behind tiles: session tabs and the session bar.
     var frame: Color { raised.mix(with: hover, by: 0.7) }
     var frameHover: Color { hover.mix(with: border, by: 0.3) }

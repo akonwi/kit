@@ -129,7 +129,7 @@ struct DiagramAnnotationLayer: View {
     /// right.
     private func mark(_ highlight: MermaidHighlight) -> some View {
         Circle().fill(theme.accent)
-            .overlay(Circle().strokeBorder(theme.raised, lineWidth: 1.5))
+            .overlay(Circle().strokeBorder(theme.card, lineWidth: 1.5))
             .frame(width: 9, height: 9)
             .offset(x: highlight.bounds.maxX - 5, y: highlight.bounds.minY - 4)
             .allowsHitTesting(false)
@@ -311,13 +311,12 @@ struct DiagramAnnotateButton: View {
     /// The session's server can't take comments now.
     @Environment(\.sessionReadOnly) private var readOnly
     let annotator: DiagramAnnotator
-    var margin: CGFloat = 0
 
     var body: some View {
-        Button(annotator.annotating ? "Done" : "Annotate", icon: .cursorClick, size: 10, margin: margin) {
+        Button(annotator.annotating ? "Done" : "Annotate", icon: .cursorClick, size: 10) {
             annotator.toggle()
         }
-        .buttonStyle(HoverFillButtonStyle(margin: margin))
+        .buttonStyle(HoverFillButtonStyle())
         .disabled(readOnly && !annotator.annotating)
         .font(.kit(size: 10))
         .foregroundStyle(annotator.annotating ? theme.accent : theme.muted)
