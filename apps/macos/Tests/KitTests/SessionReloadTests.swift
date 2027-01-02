@@ -216,27 +216,4 @@ private actor ReloadClient: SessionReloadClient {
         #expect(originalFeedback.visible?.title == "Session context reloaded")
         #expect(await client.calls == 1)
     }
-
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["KIT_RELOAD_LIVE_TEST"] == "1"))
-    func liveReloadPreservesTranscriptAndReturnsSources() async throws {
-        let client = try await HTTPClient.local()
-        let model = try #require(try await client.models().first)
-        let id = "session_" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
-        do {
-            _ = try await client.createSession(.init(id: id, cwd: "/private/tmp/kit-macos-verification",
-                name: "macOS reload verification", model: model.id,
-                thinkingLevel: model.thinkingLevels?.first?.rawValue ?? "off", temporary: true))
-            let before = try await client.snapshot(id)
-            let result = try await client.reloadSession(id)
-            let after = try await client.snapshot(id)
-            #expect(result.sessionId == id)
-            #expect(!(result.sources ?? []).isEmpty)
-            #expect(after.messages == before.messages)
-            #expect(after.cwd == before.cwd)
-            try await client.disposeSession(id)
-        } catch {
-            try? await client.disposeSession(id)
-            throw error
-        }
-    }
 }

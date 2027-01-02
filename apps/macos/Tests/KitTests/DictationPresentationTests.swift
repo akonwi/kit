@@ -5,6 +5,20 @@ import SwiftUI
 import Testing
 @testable import Kit
 
+/// Dictation that stays getting ready until the test ends `preparing`'s sleep.
+@available(macOS 26, *)
+private struct HeldDictationEngine: DictationEngine {
+    let preparing: ManualSleeper
+
+    func requestAccess() async -> DictationAccess { .granted }
+
+    func prepare(installing: @escaping @Sendable () -> Void,
+                 level: @escaping @Sendable (Double) -> Void) async throws -> any DictationRecording {
+        try await preparing.sleep(for: .zero)
+        return try await ScriptedDictationEngine(transcript: "", delay: .zero).prepare(installing: installing, level: level)
+    }
+}
+
 /// Dictating into the composer: where the mic sits, the recording strip in
 /// the editor's place, and the words landing in the draft. Set
 /// KIT_SNAPSHOT_DIR to write the renders there for review.
@@ -101,7 +115,8 @@ import Testing
     @Test func returnAndEscWhileGettingReadyActOnDictationNotTheAnswer() async throws {
         guard #available(macOS 26, *) else { return }
         for key in [Rendered.Key.return, .escape] {
-            let slot = DictationSlot(engine: ScriptedDictationEngine(transcript: Self.said, delay: .seconds(2)))
+            let preparing = ManualSleeper()
+            let slot = DictationSlot(engine: HeldDictationEngine(preparing: preparing))
             let flow = InteractionFlow(title: "Release notes", questions: [
                 .init(prompt: "What should the release note say?", kind: .text),
             ])
@@ -113,13 +128,15 @@ import Testing
             let field = try #require(dock.answerField)
             try await eventually { field.currentEditor() != nil }
             let starting = Task { await slot.dictation.start() }
-            try await eventually { slot.dictation.isPreparing }
+            try await preparing.waitForSleeps(1)
+            #expect(slot.dictation.isPreparing)
             try dock.press(key)
             try await dock.settle()
             #expect(finished == [])
             #expect(flow.submitting == false)
             #expect(slot.dictation.isPreparing == (key == .return))
             slot.reset()
+            preparing.elapse()
             #expect(await starting.value == false)
         }
     }
@@ -345,14 +362,16 @@ import Testing
     @Test func keysWhileABrowserCommentGetsDictationReadyActOnDictationNotTheBox() async throws {
         guard #available(macOS 26, *) else { return }
         for key in [Rendered.Key.return, .escape, .up, .down] {
-            let slot = DictationSlot(engine: ScriptedDictationEngine(transcript: Self.said, delay: .seconds(2)))
+            let preparing = ManualSleeper()
+            let slot = DictationSlot(engine: HeldDictationEngine(preparing: preparing))
             let page = try await BrowserComment()
             if key == .return { page.session.comment = "Too loud." }
             let box = try await Rendered(page.box, slot: slot, dark: false, width: BrowserAnnotationOverlay.boxWidth + 40)
             defer { box.close() }
             try await eventually { box.window.firstResponder === box.commentEditor }
             let starting = Task { await slot.dictation.start() }
-            try await eventually { slot.dictation.isPreparing }
+            try await preparing.waitForSleeps(1)
+            #expect(slot.dictation.isPreparing)
             try box.press(key)
             try await box.settle()
             #expect(page.added == 0)
@@ -360,6 +379,7 @@ import Testing
             #expect(page.steps == 0)
             #expect(slot.dictation.isPreparing == (key != .escape))
             slot.reset()
+            preparing.elapse()
             #expect(await starting.value == false)
             if key == .up {
                 // Once dictation stops, the arrow steps out to the parent again.

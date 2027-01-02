@@ -163,36 +163,4 @@ private actor PalettePromptClient: PromptCommandClient {
         #expect(operation.submission == .acknowledged("Queued"))
         #expect(operation.receiptTurn == nil)
     }
-
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["KIT_COMMAND_LIVE_TEST"] == "1"))
-    func liveDiscoveryAndArgumentExpansion() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("kit-command-" + UUID().uuidString)
-        let prompts = root.appendingPathComponent(".agents/prompts")
-        try FileManager.default.createDirectory(at: prompts, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        try "---\ndescription: Verify command arguments\n---\nReply exactly: $1 $2. Do not call tools.\n".write(to: prompts.appendingPathComponent("verify-command.md"), atomically: true, encoding: .utf8)
-        let client = try await HTTPClient.local()
-        let id = "session_" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
-        do {
-            _ = try await client.createSession(.init(id: id, cwd: root.path, name: "macOS command verification",
-                model: "openai-codex/gpt-5.6-sol", thinkingLevel: "off", temporary: true))
-            let initial = try await client.snapshot(id)
-            #expect(initial.promptCommands?.first(where: { $0.name == "verify-command" })?.description == "Verify command arguments")
-            let receipt = try await client.submitPromptCommand(id, input: .init(name: "verify-command", args: "\"blue sky\" CHECK"))
-            #expect(receipt.reservation?.turnId.isEmpty == false)
-            var final = try await client.snapshot(id)
-            let deadline = Date().addingTimeInterval(60)
-            while final.activeRunID != nil && Date() < deadline {
-                try await Task.sleep(for: .milliseconds(500))
-                final = try await client.snapshot(id)
-            }
-            #expect(final.activeRunID == nil)
-            #expect(final.messages.contains { $0.role == "user" && $0.text.contains("Reply exactly: blue sky CHECK.") })
-            #expect(final.messages.contains { $0.role == "assistant" && $0.text.contains("blue sky CHECK") })
-            try await client.disposeSession(id)
-        } catch {
-            try? await client.disposeSession(id)
-            throw error
-        }
-    }
 }

@@ -692,12 +692,9 @@ note, and briefly highlights it. No block is attached to a different revision.
 Stale evidence is available through an inline warning or chip in a bounded sheet;
 replacement retains the body until a new range is saved successfully.
 
-`AnnotationDesignPreview` is the isolated design specimen; rendered
-`InlineAnnotationEditorTests` cover the production adapter in both appearances.
-Live temporary-session checks cover CRUD, stale previews, and cross-client SSE.
-The user manually verified annotation-only prompt acceptance on September 18, 2026.
-Automated agent-run acceptance verification is separately opt-in through
-`KIT_ANNOTATION_SEND_LIVE_TEST`; it requires explicit authorization to start a run.
+Rendered `InlineAnnotationEditorTests` cover the production adapter in both
+appearances. The user manually verified annotation-only prompt acceptance on
+September 18, 2026.
 
 Diff annotation projections retain the source side, target ID, target revision,
 file revision, and optional pinned committed endpoints in live and submitted
@@ -761,6 +758,4 @@ explicit reselection. Saved notes use the Agent composer's submission contract.
 
 `DiffTests` cover source-side projection, pinned pagination, cancelled/stale reads,
 and annotation-authorized reveal. `InlineAnnotationEditorTests` exercise the rendered native
-rail and inline editor in both appearances. `KIT_DIFF_LIVE_TEST=1` opts into a
-disposable Git repository/session test for all three target kinds, paging, stale
-reads, and annotation CRUD; this check never starts an agent run.
+rail and inline editor in both appearances.

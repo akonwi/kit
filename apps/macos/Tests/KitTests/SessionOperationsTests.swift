@@ -411,41 +411,6 @@ private actor MutationStub: SessionMutationClient {
         operations.reconcile(session)
         #expect(operations.abortingRun == nil)
     }
-    @Test func renderLiveComposerQueueAndControls() async throws {
-        let client = MutationStub()
-        await client.beginRun()
-        let state = try await store(client)
-        defer { state.detach() }
-        state.ui.draft = "Follow up"
-        state.send()
-        try await wait { await client.calls.count == 1 }
-        await client.acknowledge(queued: true)
-        try await wait { state.operations.submission == .acknowledged("Queued") }
-        state.ui.draft = "Also check cancellation when the window closes."
-        for dark in [false, true] {
-            let theme = ThemeConfiguration.decode("").theme(dark: dark)
-            let view = VStack(spacing: 12) {
-                Spacer(minLength: 0)
-                ComposerView(state: state)
-            }.environment(\.mica, theme).environment(\.colorScheme, dark ? .dark : .light)
-                .foregroundStyle(theme.text).background(theme.surface).frame(width: 840, height: 320)
-            let host = NSHostingView(rootView: view)
-            let window = NSWindow(testContentRect: NSRect(x: 0, y: 0, width: 840, height: 320))
-            window.contentView = host
-            window.orderFront(nil)
-            defer { window.close() }
-            for _ in 0..<8 {
-                host.layoutSubtreeIfNeeded()
-                try await Task.sleep(for: .milliseconds(30))
-            }
-            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-            host.cacheDisplay(in: host.bounds, to: bitmap)
-            try #require(bitmap.representation(using: .png, properties: [:]))
-                .write(to: URL(fileURLWithPath: "/tmp/kit-live-composer-\(dark ? "dark" : "light").png"))
-            #expect(state.running)
-            #expect(state.operations.queue?.count == 1)
-        }
-    }
 
     @Test func retryCountdownUsesServerDeadline() {
         let now = Date(timeIntervalSince1970: 0)

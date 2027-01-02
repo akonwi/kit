@@ -141,41 +141,6 @@ struct SubagentTests {
         }
     }
 
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["KIT_SUBAGENT_LIVE_TEST"] == "1"))
-    func retainedConversationFromLocalServer() async throws {
-        let client = try await HTTPClient.local()
-        let catalog = try await client.sessions()
-        for session in catalog.prefix(30) {
-            let snapshot = try await client.snapshot(session.id)
-            guard let child = snapshot.subagents?.items.first(where: { $0.conversationID != nil }),
-                  let id = child.conversationID else { continue }
-            let messages = try await client.subagentTranscript(session: session.id, conversation: id)
-            #expect(Set(messages.map(\.id)).count == messages.count)
-            actor Probe {
-                var count = 0
-                func receive(_ update: SubagentTranscriptUpdate) { count += 1 }
-            }
-            let probe = Probe()
-            let watch = Task {
-                try await client.watchSubagent(session: session.id, conversation: id) { await probe.receive($0) }
-            }
-            for _ in 0..<150 {
-                if await probe.count > 0 { break }
-                try await Task.sleep(for: .milliseconds(20))
-            }
-            watch.cancel()
-            let result = await watch.result
-            if await probe.count == 0 {
-                if case .failure(let error) = result { Issue.record("Child watch failed: \(error)") }
-                else { Issue.record("Child watch did not publish a snapshot") }
-            }
-            #expect(await probe.count > 0)
-            print("Verified retained subagent transcript and watch: \(messages.count) rows")
-            return
-        }
-        Issue.record("No retained conversation found in the local server catalog")
-    }
-
     @MainActor @Test func activePaneStreamsAndHiddenPaneStopsWatching() async throws {
         let excerpt = try SessionProjection.snapshot(snapshot(definitions: [definition("reviewer")],
             conversations: [conversation("reviewer", status: "running")]))

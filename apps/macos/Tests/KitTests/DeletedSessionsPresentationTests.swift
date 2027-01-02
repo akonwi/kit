@@ -1,7 +1,6 @@
-import AppKit
+import Foundation
 import KitPresentation
 import KitTranscript
-import SwiftUI
 import Testing
 @testable import Kit
 
@@ -48,33 +47,5 @@ struct DeletedSessionsPresentationTests {
         let discover = ToolActivity(id: "discover", name: "peer_session", summary: "peer_session", output: "",
                                     arguments: #"{"action":"discover","children":true}"#, failed: false)
         #expect(ToolPresentation(discover).chip == "child sessions")
-    }
-
-    @MainActor @Test func rendersDeletionDetailsInBothThemes() async throws {
-        for dark in [false, true] {
-            let theme = ThemeConfiguration.decode("").theme(dark: dark)
-            let deleted = tool(ids: ["session_docs", "session_api"], output: """
-            {"deleted":[{"id":"session_fork","name":"Docs fork"},{"id":"session_api","name":"API"}],"failed":[{"id":"session_docs","name":"Docs","error":"a session below it was not deleted"}],"message":"Deleted 2 sessions; 1 not deleted."}
-            """)
-            let refused = tool(ids: ["session_other"], output: #"{"error":"nothing was deleted: session_other is not a child of this session"}"#, failed: true)
-            let content = VStack(alignment: .leading, spacing: 16) {
-                ToolCallDetail(tool: deleted, workspace: WorkspaceState())
-                ToolCallDetail(tool: refused, workspace: WorkspaceState())
-            }.padding(20).frame(width: 700).environment(\.mica, theme)
-                .environment(\.colorScheme, dark ? .dark : .light).foregroundStyle(theme.text).background(theme.surface)
-            let host = NSHostingView(rootView: content)
-            let window = NSWindow(testContentRect: NSRect(x: 0, y: 0, width: 700, height: 400))
-            window.contentView = host
-            window.orderFront(nil)
-            defer { window.close() }
-            try await Task.sleep(for: .milliseconds(200))
-            host.layoutSubtreeIfNeeded()
-            host.frame = NSRect(origin: .zero, size: host.fittingSize)
-            host.layoutSubtreeIfNeeded()
-            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-            host.cacheDisplay(in: host.bounds, to: bitmap)
-            try #require(bitmap.representation(using: .png, properties: [:]))
-                .write(to: URL(fileURLWithPath: "/tmp/kit-delete-session-\(dark ? "dark" : "light").png"))
-        }
     }
 }

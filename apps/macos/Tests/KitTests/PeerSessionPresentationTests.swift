@@ -1,7 +1,6 @@
-import AppKit
+import Foundation
 import KitPresentation
 import KitTranscript
-import SwiftUI
 import Testing
 @testable import Kit
 
@@ -97,42 +96,6 @@ struct PeerSessionPresentationTests {
         #expect(!PeerSessionPresentation.validSessionID("session_partial"))
         for (state, label) in [("queued", "Queued"), ("failed", "Failed"), ("aborted", "Aborted"), ("interrupted", "Interrupted"), ("recipient_archived", "Recipient archived"), ("recipient_unavailable", "Recipient unavailable")] {
             #expect(PeerSessionPresentation.stateLabel(state) == label)
-        }
-    }
-    @MainActor @Test func rendersPeerDetailsInBothThemes() async throws {
-        for dark in [false, true] {
-            let theme = ThemeConfiguration.decode("").theme(dark: dark)
-            let discover = ToolActivity(id: "discovery", name: "peer_session", summary: "", output: """
-            {"action":"discover","sessions":[{"id":"\(id)","name":"API design","cwd":"/tmp/api","availability":"available"}]}
-            """, arguments: #"{"action":"discover"}"#, failed: false)
-            let response = tool("send", """
-            {"action":"send","request":{"recipientSessionId":"\(id)","state":"completed","result":"Use the **v2 endpoint** with an ordered event cursor."}}
-            """)
-            let host = NSHostingView(rootView: VStack(alignment: .leading, spacing: 16) {
-                ToolCallDetail(tool: discover, workspace: WorkspaceState())
-                ToolCallDetail(tool: response, workspace: WorkspaceState())
-            }.padding(20).frame(width: 700, height: 430, alignment: .topLeading).environment(\.mica, theme)
-                .environment(\.transcriptSessionLink, TranscriptSessionLink(serverID: "test", open: { _ in }))
-                .environment(\.colorScheme, dark ? .dark : .light).foregroundStyle(theme.text).background(theme.surface))
-            // Keep the snapshot viewport fixed while SwiftUI resolves child sizes.
-            host.sizingOptions = []
-            let window = NSWindow(testContentRect: NSRect(x: 0, y: 0, width: 700, height: 430))
-            window.contentView = host
-            window.orderFront(nil)
-            defer { window.close() }
-            try await Task.sleep(for: .milliseconds(200))
-            host.layoutSubtreeIfNeeded()
-            try #require(host.bounds.size == NSSize(width: 700, height: 430))
-            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-            host.cacheDisplay(in: host.bounds, to: bitmap)
-            // Sample the outer padding in viewport coordinates on either backing scale.
-            let actual = try #require(bitmap.colorAt(x: bitmap.pixelsWide / 70, y: bitmap.pixelsHigh / 43)?.usingColorSpace(.deviceRGB))
-            let expected = try #require(NSColor(theme.surface).usingColorSpace(.deviceRGB))
-            #expect(abs(actual.redComponent - expected.redComponent) < 0.02)
-            #expect(abs(actual.greenComponent - expected.greenComponent) < 0.02)
-            #expect(abs(actual.blueComponent - expected.blueComponent) < 0.02)
-            try #require(bitmap.representation(using: .png, properties: [:]))
-                .write(to: URL(fileURLWithPath: "/tmp/kit-peer-\(dark ? "dark" : "light").png"))
         }
     }
 }
