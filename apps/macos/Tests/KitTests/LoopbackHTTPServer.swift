@@ -70,6 +70,19 @@ final class LoopbackHTTPServer: @unchecked Sendable {
 
     func stop() { listener.cancel() }
 
+    /// Stops listening, and returns once the port refuses connections.
+    /// Cancelling a listener returns while it can still accept one.
+    func stopAndWait() async {
+        await withCheckedContinuation { continuation in
+            listener.stateUpdateHandler = { [listener] state in
+                guard case .cancelled = state else { return }
+                listener.stateUpdateHandler = nil
+                continuation.resume()
+            }
+            listener.cancel()
+        }
+    }
+
     private func serve(_ connection: NWConnection) {
         connection.start(queue: queue)
         connection.receive(minimumIncompleteLength: 1, maximumLength: 64 * 1024) { [weak self, respond] data, _, _, _ in
