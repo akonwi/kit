@@ -4585,7 +4585,7 @@
        "id": "n1c6",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "⌘S hides the sidebar. The toggle and + stay after the traffic lights. A dot on the toggle means a session is waiting on you. Hover to peek at the full sidebar until the pointer leaves. The placement switch moves open sessions into one glass toolbar group. A single selection capsule slides between tabs, or moves instantly with Reduce Motion. A faded edge means there are more tabs in that direction. Scroll horizontally to reach them. Selecting a tab brings it fully into view. The launcher still lists every session."
+       "text": "⌘S hides the sidebar. The toggle and + stay after the traffic lights. A dot on the toggle means a session is waiting on you. Hover to peek at the full sidebar until the pointer leaves. The placement switch moves open sessions into one toolbar group on the shared frame. A single selection capsule slides between tabs, or moves instantly with Reduce Motion. A faded edge means there are more tabs in that direction. Scroll horizontally to reach them. Selecting a tab brings it fully into view. The launcher still lists every session."
       }
      ],
      "name": "Heading",

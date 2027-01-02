@@ -31,8 +31,9 @@ components. See the [Vellum export](../../../design/apple/flows/palette.json).
 ## Mac search (01)
 
 - Open with ⌘P, **+ → Commands** or `/` in an empty composer. Center the
-  glass card horizontally, its top about a quarter of the way down the
+  card horizontally, its top about a quarter of the way down the
   window. Keep the workspace undimmed but route keys to the palette.
+  For both clients use the [glass standard](../../../.agents/skills/design/SKILL.md#glass-surfaces).
 - Align the command name, argument hint, description and right-aligned
   source in separate columns. Use 12-point monospace for names and hints,
   13-point text for descriptions and 11-point monospace for sources. Measure
@@ -101,9 +102,9 @@ Return or a click commits the highlighted or clicked row and closes the list.
   `/name` in a message doesn't open search. Sending it invokes the
   [prompt](../../features/prompt-commands.md) with the words that follow.
 - The command mark leads the search field. Replace mic and Send with a
-  separate **×** to close. Grow the glass list upward, with 26-point
-  corners and a maximum height of 308 points. Keep the field above the
-  keyboard. Shorten and scroll the list before sacrificing the field.
+  separate **×** to close. Grow the list upward to at most 308 points.
+  Keep the field above the keyboard. Shorten and scroll the list before
+  sacrificing the field.
   Command rows are 44 points tall at the default text size, with 3 points
   of vertical padding per edge. Let rows grow for larger text.
 - In narrow layouts, stack the description and argument hint under the

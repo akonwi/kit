@@ -4,8 +4,8 @@
 
 Accepted. Applies to the macOS app of
 [ADR 0013](0013-native-macos-client.md) and the iPhone app of
-[ADR 0056](0056-build-a-native-ios-client.md). Window glass remains as
-[ADR 0064](0064-draw-the-macos-window-frame-on-liquid-glass.md) decides it.
+[ADR 0056](0056-build-a-native-ios-client.md). [ADR 0064](0064-draw-the-macos-window-frame-on-liquid-glass.md)
+and [ADR 0105](0105-choose-glass-by-surface.md) govern glass surfaces.
 
 ## Context
 
@@ -33,7 +33,7 @@ PaneTab, ToolRow, ToolCard, ToolWell, Composer and Participant.
 
 - Every control, tab and row highlight is a capsule. Cards have 12 pt
   corners; the window, menus and the composer have 16 pt corners.
-- Controls are filled, with no outlines.
+- Controls use plain or filled styles without decorative outlines.
 - Accent marks focus, selection, a checked item, unread, and the user's
   turn, which keeps an accent tint so it stands out from the agent's
   prose. Primary actions are ink, not accent.
@@ -58,17 +58,15 @@ PaneTab, ToolRow, ToolCard, ToolWell, Composer and Participant.
 
 ### Glass
 
-- Window glass is the setting of ADR 0064. With it on, the desktop shows
-  through the sidebar, the toolbar and the gutters between tiles. Tiles stay
-  opaque, so code and prose never sit on glass.
-- The composer, toolbar groups, menus and toasts are always glass, as
-  macOS 26 draws them.
+- The window frame follows [ADR 0064](0064-draw-the-macos-window-frame-on-liquid-glass.md).
+  Control surfaces follow the [glass standard](../../.agents/skills/design/SKILL.md#glass-surfaces)
+  in [ADR 0105](0105-choose-glass-by-surface.md).
 
 ### Transcript
 
 - Tool calls are plain rows under their disclosure, with no card or
-  separators, so the transcript reads as continuous prose. A row's hover
-  highlight is a grey capsule.
+  separators, so the transcript reads as continuous prose. On Mac, a row’s hover
+  capsule uses 4% of the text colour.
 - A row shows its verb, its argument and a short trailing detail. A
   successful command shows only its duration; a failed one shows its exit
   code in the danger colour. A plugin's call carries its source capsule.
@@ -80,11 +78,12 @@ PaneTab, ToolRow, ToolCard, ToolWell, Composer and Participant.
 
 ### Overlays
 
-- The command palette is a Mica glass menu: capsule rows with an ink tint on
-  hover and accent only on the checked row.
-- An approval sits above the composer as a glass card of the composer's
-  shape. It takes neither the composer's place nor its focus.
-- Every toast, Kit's or a plugin's, goes in one stack of glass cards in the
+- On Mac the palette, Kit menus and toasts use the floating Panel recipe.
+  Highlight the active row with the selection fill. Keep the saved value’s
+  checkmark independent of the highlight.
+- A docked Mac approval sits above the composer on a solid panel of the
+  same shape. It takes neither the composer's place nor its focus.
+- Every toast, Kit's or a plugin's, goes in one stack of cards in the
   window's top trailing corner: an icon, a title, a detail, actions at the
   bottom trailing corner, and a close button at the top trailing corner. A
   plugin's toast shows its tone's icon and its source capsule; only Kit's

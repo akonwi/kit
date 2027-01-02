@@ -1,8 +1,8 @@
 {
  "vellum": 2,
  "uses": [
-  "../../../../Users/akonwi/Developer/agent/vellum/projects/mica/mac/components.json",
-  "../../../../Users/akonwi/Developer/agent/vellum/projects/mica/ios/components.json"
+  "../../../../vellum/projects/mica/mac/components.json",
+  "../../../../vellum/projects/mica/ios/components.json"
  ],
  "icons": "../icons-mica",
  "tokens": {
@@ -1531,13 +1531,13 @@
        "id": "ndt",
        "name": "Title",
        "style": {"color": "$color-text", "size": 28, "weight": 700},
-       "text": "Palette, approval and toast in Mica's materials"
+       "text": "Floating palette and toasts, docked approval"
       },
       {
        "id": "ndu",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "Same homes as Evolved Mica boards 2, 3 and 7, with the dock as main has it now: the approval sits above the composer as a glass card of the same shape, without taking the composer's place or its focus. Click it or Tab into it to answer; a message sent from the composer declines only this request and steers the turn. The palette is a Mica glass menu: capsule rows tinted with ink on hover, accent only on the checked row. Every toast, Kit's or a plugin's, goes in one stack of glass cards in the window's top trailing corner, as the app does today: title, detail, an action at the bottom right, and close. A plugin's toast is marked by its source capsule."
+       "text": "The approval sits above the composer on a solid panel of the same shape. Click it or Tab into it to answer. Sending a message declines only this request and steers the turn. The palette, Kit menus and toasts use the 70% Panel when glass is on, solid otherwise. Highlight the active row with text colour (12% light, 18% dark). Keep the saved checkmark. Stack toasts at the top right with title, detail, action and close. A source capsule identifies a plugin’s toast."
       }
      ],
      "name": "Heading",
@@ -2266,7 +2266,7 @@
        "name": "5",
        "props": {
         "n": "5",
-        "now": "Window glass stays a Settings option (off in Mac 1, on in Mac 2). The composer, toolbar groups, menus and toasts are always glass, as macOS 26 draws them. Content stays opaque.",
+        "now": "Window glass covers the shared frame (including toolbar groups) and floating panels. The docked composer, queue, approvals and content stay solid. See apple/glass (ADR 0105).",
         "part": "Glass",
         "was": "Opaque everywhere; glass only as a Settings option."
        }
@@ -3425,7 +3425,7 @@
        "id": "nja",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "Mac 1 with window glass on, the Settings option. The desktop shows through the sidebar, the toolbar and the 8 pt gutters; every tile stays an opaque white sheet with its border, so code and prose never sit on glass."
+       "text": "Mac 1 with Window glass on. The sidebar, toolbar groups and 8 pt gutters share one frame, tinted at 50% by default. Tiles and the docked composer stay opaque. Tint with theme affects only the frame."
       }
      ],
      "name": "Heading",
@@ -5034,7 +5034,7 @@
        "id": "nvu",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "Tool calls are plain rows under their disclosure, so the transcript reads as continuous prose: no inset card, no hairlines. A row's highlight is a grey capsule on hover (Edit). An expanded row (Run) opens its well beneath it, indented to the verb, as the only bordered thing in the list; Mac 5 shows the wells. Plugin calls keep their source capsule (github)."
+       "text": "Tool calls are plain rows under their disclosure, so the transcript reads as continuous prose: no inset card, no hairlines. Hover highlights the row with a capsule at 4% of the text colour (Edit). An expanded row (Run) opens its well beneath it, indented to the verb, as the only bordered thing in the list; Mac 5 shows the wells. Plugin calls keep their source capsule (github)."
       }
      ],
      "name": "Heading",

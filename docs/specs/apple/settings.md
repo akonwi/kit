@@ -39,12 +39,11 @@ servers or going offline doesn't change them.
   saved theme can't load, show the built-in fallback as the selection
   and use it for the preview and active appearance. Don't show a warning
   or a disabled entry for the missing theme.
-- **Window glass** and **Tint with theme** default on where supported.
-  Tint covers the glass with the theme color at 50%. Without tint, use
-  system glass. Keep tiles and settings content opaque. With glass off
-  or Reduce Transparency on, use an opaque frame and disable tint without
-  clearing it. Explain the system override next to Window glass. Hide both
-  controls before macOS 26. See [ADR 0064](../../adrs/0064-draw-the-macos-window-frame-on-liquid-glass.md).
+- On macOS 26 or later, show **Window glass** and indent **Tint with theme**
+  beneath it. Explain that Window glass covers the frame and floating
+  panels, while tint affects only the frame. Name any active accessibility
+  override beside the switches. Follow the [glass standard](../../../.agents/skills/design/SKILL.md#glass-surfaces)
+  for defaults and fallbacks. Hide both switches on earlier versions.
 - **Typography:** Interface defaults to System at 13 pt (10–20). Code and
   technical text defaults to bundled JetBrains Mono at 12 pt (9–22).
   Offer installed families for the interface, fixed-pitch families and

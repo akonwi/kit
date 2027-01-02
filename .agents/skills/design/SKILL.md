@@ -141,7 +141,70 @@ Use semantic tokens rather than assuming a literal color:
 - Use `syntaxStyle()` for syntax-highlighted code.
 - Every `scrollbox` should use `style={scrollbarStyle()}` unless it deliberately has no visible scrollbar.
 - Header context usage uses `progressNormal` below 80%, `progressWarning` from 80% through 90%, and `progressCritical` above 90%.
-- macOS window glass ([ADR 0064](../../../docs/adrs/0064-draw-the-macos-window-frame-on-liquid-glass.md)): on macOS 26 the window frame (sidebar or top tabs, session bar, gaps between tiles) and the Settings section list are Liquid Glass under the theme colour at 50% (Tint with theme, on by default), or the system's own glass with Tint with theme off. Draw frame backgrounds with `WindowBackdrop`, never a raw glass effect or a tint of your own. Tiles, dialogs, and content surfaces stay opaque. Window glass off, Reduce Transparency, and macOS 15 draw the opaque frame.
+
+## Glass surfaces
+
+[ADR 0105](../../../docs/adrs/0105-choose-glass-by-surface.md) · Vellum `Kit/apple/glass`
+
+**Does anything actually pass behind the control?** Check the layout. A gap
+or opaque band stays solid. Switch to Panel only if content scrolls under it.
+
+| Surface | Treatment |
+| --- | --- |
+| Mac sidebar, top tabs, toolbar groups, gutters, Settings list | Share one **Frame**. |
+| Selected-text, diagram and browser comments; palette, custom menus, toasts, Latest | Floating Mac **Panel**. |
+| Mac composer, queue, approval dock, line comment in a gap | Solid **Panel fallback**. |
+| Section chooser | Plain in a solid header. Panel only as a floating transcript pill. |
+| iPhone composer, queue, find, recording and other floating controls | **Native** over scrolling content. |
+| System menus, toolbars, alerts, sheets | Leave to the OS. Keep Kit dialog and sheet bodies opaque. |
+| Tiles, cards, code, saved comments, Settings detail | Opaque. |
+| Terminal client | Semantic cell fills and separators, no imitation glass. |
+| Website, HTML previews and sign-in pages | Solid. Don’t restyle sites opened in Kit. |
+
+On macOS 26+, paint colour **over** regular glass in the same shape. Don’t
+use `.tint` (it greys the theme) or fade the text. No added stroke or shadow.
+
+- **Frame:** rectangular `WindowBackdrop(color:)`, `theme.frame` at **50%**
+  (`theme.raised` in Settings) to keep the desktop visible.
+- **Panel:** `theme.surface` in light, `theme.raised` in dark at **70%** to
+  quiet moving detail. Continuous 16 pt corners; capsule for a single row of
+  buttons, circle for one icon. Keep only the popover window’s own shadow.
+- **Panel fallback:** same shape and colour at **100%**, no material,
+  one 0.5 pt `border` edge.
+- **Native:** regular glass, no overlay, extra edge or shadow. Use the
+  component’s shape. Only standalone buttons get interactive glass.
+
+**Mac fills, glass or solid:** use `theme.text` behind controls, not opaque
+grey or another layer of glass. Keep labels full strength and primary actions
+solid. Use spacing instead of an inner frame.
+
+- Secondary button, rest → hover → press: **8 → 12 → 16% light**,
+  **12 → 18 → 24% dark**. Change only the fill. Press takes precedence.
+- Selection (sidebar, top session tab, current breadcrumb) and active custom
+  menu or palette highlight: **12% light / 18% dark**. Keep saved checkmarks.
+- Row or tab hover: **4% in both**. Selection replaces hover; never stack fills.
+- Plain controls: clear at rest, **4%** on hover, **8% light / 12% dark**
+  on press. No decorative outline. Keep keyboard focus visible.
+
+If a custom popup overlaps glass, make it solid. Keep `glassEffect` inside
+shared helpers: `WindowBackdrop` for Frame, `glassPanel` for Panel and
+`conversationGlass(in:)` on iPhone. If the helper doesn’t exist or isn’t
+reachable yet, add or expose it instead of writing the effect in a feature.
+
+**Window glass** and **Tint with theme** default on. Tint off removes only
+Frame’s overlay. Window glass off or macOS 15 makes both Mac surfaces solid;
+hide both settings on macOS 15. Disable Tint whenever Frame is opaque
+without clearing the preference.
+Reduce Transparency or Increase Contrast makes custom glass solid on both
+clients. For Increase Contrast use a 1 pt `strongBorder` on panels and
+strengthen focus. Reduce Motion skips custom transitions.
+
+Check native light, dark and custom themes over scrolling code, saturated
+charts, white and black pages and busy desktops. Require **4.5:1** for Panel
+and solid text (including muted labels and placeholders), **3:1** for icons
+and focus. Strengthen ink or use solid if needed. **Frame exception:** muted
+text can miss 4.5:1 even at 50%. Offer Window glass off, Reduce Transparency
+or Increase Contrast.
 
 ## Surface Taxonomy
 

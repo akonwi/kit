@@ -27,9 +27,10 @@ Follow [Diff](diff.md#opening-a-comment-iphone-1-mac-1) to reopen a
 comment’s original comparison. A failed lookup keeps the comment and
 offers Retry. It does not mean the file or lines are gone.
 
-Files and Diff use the same glass editor as the [composer](composer.md).
-On Mac the `CommentBox` sits under the selected lines. On iPhone the
-bottom composer changes mode so the keyboard doesn't cover the selection.
+On Mac the line `CommentBox` opens a gap under the selected lines. Use
+[the solid panel](../../../.agents/skills/design/SKILL.md#glass-surfaces) there
+and Panel for a selected-text popover. On iPhone the bottom composer changes
+mode so the keyboard doesn't cover the selection.
 Keep the accent on the selected lines. Saved notes stay opaque.
 
 ## Mac

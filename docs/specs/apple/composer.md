@@ -51,7 +51,9 @@ The rules on both apps:
 
 ### Writing a message (Mac 1)
 
-- The composer is a glass card at the bottom of the Agent tab: the row of
+- The composer, queue and approval dock occupy an opaque band below the
+  transcript. Use the [solid panel](../../../.agents/skills/design/SKILL.md#glass-surfaces).
+  Order the composer from top to bottom: the row of
   things going with the message, the text, then a row with the model pill
   at the left and, at the right, **+** and the mic sharing one pill, then
   Send. When the mic is hidden the pill holds **+** alone.
@@ -155,7 +157,7 @@ The rules on both apps:
   images the model can't read (with **Change Model**, the images marked),
   a comment on lines that changed, a comment still being written, or more
   than eight attachments.
-- Every such notice, a held queue's reason included, is a glass pill sized
+- Every such notice, a held queue's reason included, is a pill sized
   to its words, its actions as small buttons at its end. Red is for
   refusals and failures, amber for what holds Send. The pill saying what
   the agent is doing is the composer's width instead.
@@ -166,7 +168,8 @@ The rules on both apps:
 
 ### Writing (iPhone 1)
 
-- The composer is a glass field above the tab bar, with **+** before it.
+- Float the composer over the scrolling transcript above the tab bar,
+  with **+** before it. Use the [native treatment](../../../.agents/skills/design/SKILL.md#glass-surfaces).
   The keyboard covers the tab bar while you type. The field is 48 points
   tall with 24-point corners, so one line is a capsule. Long text wraps
   and the field grows upward, up to six lines, then scrolls; its corners
@@ -188,7 +191,7 @@ The rules on both apps:
   reattaching files or comments. Keep existing attachments and chips.
   × restores the draft and selection. With a hardware keyboard, ↑ in an
   empty field follows the Mac rules, including queue precedence.
-- Attachments wait above the capsule: images as tiles, other files as glass
+- Attachments wait above the capsule: images as tiles, other files as
   chips, each with ×. A row of more than four scrolls sideways. Photos are
   scaled to what models take.
 - [Share to Kit](share.md) can append a link, images or files to this
@@ -231,7 +234,7 @@ The rules on both apps:
 - While a turn or shell command runs and the field is empty, the button is
   **Stop**, and a pill above the capsule, as wide as the composer, says
   what the agent is doing. Words make it Send, which queues.
-- The queue is a glass card above the capsule, with the same header, rows
+- The queue is a card above the capsule, with the same header, rows
   and held state as the Mac. Send now is dimmed while the queue is held.
 - Dictation sends. Tap the mic, speak, and tap ↑: the words go as a
   message, with any attachments and comments waiting. Or hold the mic,

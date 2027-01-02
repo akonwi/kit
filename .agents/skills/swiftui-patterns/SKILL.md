@@ -31,7 +31,7 @@ Choose a track based on your goal:
 - Decide which state is app-wide, scene-scoped, or window-scoped before writing views.
 - Sketch file and module boundaries before writing the full UI. For any non-trivial app, create the folder structure first and split files by responsibility from the start.
 - Use a single Swift file only for tiny throwaway examples or snippets: roughly under 50 lines, one screen, no persistence, no networking/process client, and no reusable models. Anything beyond that should be multi-file immediately.
-- Use system-adaptive colors and materials by default (`Color.primary`, `Color.secondary`, semantic foreground styles, `.regularMaterial`, etc.) so the app follows Light/Dark mode automatically. Do not hardcode white or light backgrounds unless the user explicitly asks for a fixed theme, and do not reach for opaque `windowBackgroundColor` fills for root panes by default.
+- Use Kit’s semantic theme colours for custom surfaces. Before adding a background or choosing a material, follow [Glass surfaces](../design/SKILL.md#glass-surfaces). Let the system style its own controls.
 - Pick the references for the first feature surface you need: windowing, commands, split layouts, or settings.
 
 ## New App File Structure
@@ -69,7 +69,7 @@ Before writing the full UI:
 - For menu bar apps, keep `MenuBarExtra` item titles and action labels short and scannable. Cap visible menu item text at 30 characters; if source content is longer, truncate or summarize it before rendering and open the full content in a dedicated window or detail surface.
 - If a `MenuBarExtra` app should still behave like a regular Dock app with a visible main window/process, install an `NSApplicationDelegate` via `@NSApplicationDelegateAdaptor`, call `NSApp.setActivationPolicy(.regular)` during launch, and activate the app with `NSApp.activate(ignoringOtherApps: true)`. If the app is intentionally menu-bar-only, document that `.accessory` / no-Dock behavior is a deliberate product choice.
 - Prefer system-adaptive colors, materials, and semantic foreground styles. Avoid fixed white/light backgrounds in scaffolding and examples unless the requested design explicitly calls for a custom non-adaptive theme.
-- Do not paint `NavigationSplitView` sidebars or root window panes with opaque custom `Color(...)` or `Color(nsColor: .windowBackgroundColor)` fills by default. Prefer native macOS sidebar/window materials and system-provided backgrounds unless the user explicitly asks for a custom opaque surface. In sidebar-detail-inspector layouts, let the sidebar keep the standard source-list/material appearance and reserve custom backgrounds for detail or inspector content cards where needed.
+- Use `WindowBackdrop` for Kit’s Mac frame, including the Settings section list. Keep a system-managed sidebar’s native background; do not layer a second material over it.
 - Use `@SceneStorage` for per-window ephemeral state and `@AppStorage` for durable user preferences.
 - Keep selection state explicit and stable. macOS layouts often pivot around sidebar selection rather than push navigation.
 - Prefer `NavigationSplitView` or a deliberate manual split layout over iOS-style stacked flows when the app benefits from always-visible structure.
@@ -136,7 +136,7 @@ Choose the ownership location first, then the wrapper. Do not turn simple deskto
 - Hardcoding `.background(.white)`, `Color.white`, or a fixed light palette in a brand-new scaffold without an explicit design requirement.
 - Wrapping each sidebar item in large rounded custom cards inside a `.sidebar` list, which fights native source-list density, alignment, and selection behavior unless the user explicitly asked for a bespoke visual sidebar.
 - Building sidebar rows with multiple repeated icons, three or more text lines, or a dense strip of inline metadata counters/timestamps/models. Keep the sidebar row to one icon and one or two text lines, then move richer metadata into the detail pane.
-- Painting `NavigationSplitView` sidebars or root window panes with opaque custom color fills by default, instead of letting the sidebar use native source-list/material appearance and reserving custom backgrounds for actual content cards.
+- Giving a feature its own blur, glass effect or window-clearing code instead of using the [shared recipes](../design/SKILL.md#glass-surfaces).
 - Using push navigation for layouts that want stable sidebar selection and detail panes.
 - Reaching for AppKit before the SwiftUI scene and command APIs have been used properly.
 

@@ -17,6 +17,7 @@ project holds its tokens, components and boards.
 | Page | What it holds |
 |---|---|
 | `apple/mica-forward` | The accepted design for the Mac and iPhone apps ([ADR 0103](../docs/adrs/0103-draw-the-apple-apps-with-mica-components.md)). |
+| `apple/glass` | Where the apps use glass and how it's drawn ([ADR 0105](../docs/adrs/0105-choose-glass-by-surface.md)). Its native captures are in the library, not in this export. |
 | `apple/flows/*` | User flows for the Mac and iPhone apps, one page per area, each board a step or state with its behaviour written above it. Built on `apple/mica-forward`. |
 | `archive/*` | Earlier token and component experiments, kept for reference. Not the current system. |
 

@@ -109,12 +109,14 @@ page handling. The sample report is web content, not Kit styling.
   outlines a target and shows its label and dimensions. Hold ⌘ for the
   innermost element. A cross-origin frame selects as one element.
 - Click to select. Anchor the editor beside the selection, flipping and
-  clamping it to the visible pane. Use one glass surface behind the path,
-  screenshot toggle and comment controls. Maintain contrast over light and
-  dark sites. With Reduce Transparency, use an opaque surface instead.
-  Keep the outline aligned on scroll,
-  resize and zoom. Use the breadcrumb or ↑ and ↓ to select a parent or
-  child. Preserve typed text. Let the editor keep its own editing keys.
+  clamping it to the visible pane. Apply the [glass standard](../../../.agents/skills/design/SKILL.md#glass-surfaces)
+  to the path, screenshot toggle and comment controls as one unit.
+  Keep the target outline aligned on scroll, resize and zoom. Preserve
+  typed text and let the editor keep its own editing keys.
+- Give the current element chip the selection fill and a full-strength
+  label. Use plain, borderless controls for ancestor crumbs and the ↑ and ↓
+  parent and child buttons. Keep their hit areas and focus rings. Disabled
+  arrows dim and don’t respond to hover or press.
 - Use [Review’s](review.md) `CommentBox`, including dictation and multiline
   editing. **Comment** or Return saves nonempty text to the draft. Cancel
   or Escape drops the current selection. Done or Escape with no selection
