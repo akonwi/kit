@@ -173,7 +173,8 @@ owns where a file opens, [Review](review.md) owns comments and
 
 - Treat the first record as the header. Keep it and the original row
   numbers visible. Scroll horizontally rather than squeezing columns or
-  wrapping values. A column menu offers ascending, descending and file
+  wrapping values. On iPhone, a table narrower than the screen shares the
+  room left among its columns. A column menu offers ascending, descending and file
   order, sizing and freezing through that column. Leave room for at least
   one scrolling column. Preserve the sort indicator and frozen boundary.
 - Sorting changes display order only. Keep equal values in file order.

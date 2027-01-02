@@ -116,12 +116,19 @@ final class TableGridLayout: UICollectionViewLayout {
     }
 }
 
-/// The table's scroll view, which says when the height it shows changes.
+/// The table's scroll view, which says when the size it shows changes.
 private final class TableCollectionView: UICollectionView {
+    var widened: () -> Void = {}
     var resized: () -> Void = {}
+    private var shownWidth: CGFloat = 0
     private var shownHeight: CGFloat = 0
 
     override func layoutSubviews() {
+        let width = bounds.width - adjustedContentInset.left - adjustedContentInset.right
+        if width != shownWidth {
+            shownWidth = width
+            widened()
+        }
         super.layoutSubviews()
         let height = bounds.height - adjustedContentInset.top - adjustedContentInset.bottom
         guard height != shownHeight else { return }
@@ -163,7 +170,10 @@ private final class TableCollectionView: UICollectionView {
     let handle = TableSelectionHandle()
     /// File-order rows with comments.
     private(set) var noteRows: Set<Int> = []
+    /// Each column's own width; a table narrower than the view shows them wider.
     private(set) var widths: [CGFloat] = []
+    /// The columns the person sized.
+    private var sized: Set<Int> = []
 
     private var model: DelimitedTableModel? { input?.model }
     private var table: DelimitedTable? { input?.model.table }
@@ -172,6 +182,7 @@ private final class TableCollectionView: UICollectionView {
         let collection = TableCollectionView(frame: .zero, collectionViewLayout: layout)
         self.collection = collection
         super.init()
+        collection.widened = { [weak self] in self?.relayout() }
         collection.resized = { [weak self] in self?.showChosen() }
         collection.backgroundColor = UIColor(Theme.surface)
         collection.register(TableGridCell.self, forCellWithReuseIdentifier: TableGridCell.identifier)
@@ -246,6 +257,7 @@ private final class TableCollectionView: UICollectionView {
 
     /// Sizes each column from its title and the first rows' widest value.
     private func measure() {
+        sized = []
         guard let table, let model else { widths = []; relayout(); return }
         let character = ("0" as NSString).size(withAttributes: [.font: Self.font]).width
         widths = (0..<table.columnCount).map { column in
@@ -257,7 +269,13 @@ private final class TableCollectionView: UICollectionView {
     }
 
     private func titleWidth(_ column: Int) -> CGFloat {
-        ceil(Self.headerText(title(column), sort: nil).size().width) + Self.padding * 2
+        // Measured as the cell draws it, with whichever mark is widest.
+        let label = UILabel()
+        let marks: [DelimitedTable.Direction?] = [nil, .ascending, .descending]
+        return marks.map { sort in
+            label.attributedText = Self.headerText(title(column), sort: sort)
+            return ceil(label.intrinsicContentSize.width)
+        }.max()! + Self.padding * 2
     }
 
     /// A column's title and its menu's mark: a chevron, or the sort's arrow
@@ -283,7 +301,8 @@ private final class TableCollectionView: UICollectionView {
         let rows = model?.order.count ?? 0
         let character = ("0" as NSString).size(withAttributes: [.font: Self.font]).width
         let gutter = ceil(CGFloat(String(max(1, rows)).count) * character) + Self.numberLeading + Self.numberTrailing
-        layout.geometry = TableGridGeometry(widths: widths, gutter: gutter, rows: rows)
+        let filled = TableGridGeometry.filling(layout.viewWidth - gutter, widths: widths, sized: sized)
+        layout.geometry = TableGridGeometry(widths: filled, gutter: gutter, rows: rows)
         layout.invalidateLayout()
         placeIndicators()
     }
@@ -302,6 +321,7 @@ private final class TableCollectionView: UICollectionView {
     func setWidth(_ width: CGFloat, column: Int) {
         guard widths.indices.contains(column) else { return }
         widths[column] = min(Self.widestWidth, max(Self.minimumWidth, width))
+        sized.insert(column)
         relayout()
         reconfigureVisible()
     }
@@ -501,7 +521,7 @@ private final class TableCollectionView: UICollectionView {
             cell.accessibilityLabel = position < 0 ? nil : "Row \(label)"
         } else if position < 0 {
             let sort = model?.sort.flatMap { $0.column == column ? $0.direction : nil }
-            cell.configureHeader(title(column), sort: sort, edge: edge, menu: headerMenu(column))
+            cell.configureHeader(title(column), sort: sort, right: alignsRight(column), edge: edge, menu: headerMenu(column))
         } else {
             cell.configureValue(text(position: position, column: column), edge: edge)
             cell.accessibilityLabel = "\(title(column)), \(cell.valueText)"
@@ -565,7 +585,7 @@ private final class TableCollectionView: UICollectionView {
                                       preferredStyle: .alert)
         alert.addTextField { field in
             field.keyboardType = .numberPad
-            field.text = String(Int(self.widths[column]))
+            field.text = String(Int(self.layout.geometry.widths[column]))
             field.accessibilityIdentifier = "column-width"
         }
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
@@ -676,14 +696,17 @@ final class TableGridCell: UICollectionViewCell {
         bar.isHidden = !noted || chosen
         // A line under every row, as under the titles.
         rule.isHidden = false
+        label.textAlignment = .natural
         isAccessibilityElement = !header
         setNeedsLayout()
     }
 
-    func configureHeader(_ title: String, sort: DelimitedTable.Direction?, edge pinned: Bool, menu: UIMenu) {
+    /// `right` puts the title over values that align right.
+    func configureHeader(_ title: String, sort: DelimitedTable.Direction?, right: Bool, edge pinned: Bool, menu: UIMenu) {
         reset(background: Theme.raised)
         inset = (TableGridController.padding, TableGridController.padding)
         label.attributedText = TableGridController.headerText(title, sort: sort)
+        label.textAlignment = right ? .right : .natural
         rule.isHidden = false
         edge.isHidden = !pinned
         let button = UIButton(type: .system)
