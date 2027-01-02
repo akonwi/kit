@@ -104,7 +104,7 @@ struct DaemonCompatibilityTests {
         // A port nothing listens on, as a stopped server leaves behind.
         let stopped = try LoopbackHTTPServer()
         let gone = try await stopped.start()
-        stopped.stop()
+        await stopped.stopAndWait()
         func registry(_ url: URL) -> String {
             #"{"registryVersion":2,"protocolVersion":\#(kitWireVersion + 1),"kitVersion":"0.60.0","url":"\#(url.absoluteString)"}"#
         }
