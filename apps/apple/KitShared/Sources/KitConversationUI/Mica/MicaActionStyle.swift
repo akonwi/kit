@@ -2,12 +2,17 @@ import SwiftUI
 
 /// Compact on the Mac, a flexible touch target on iPhone. The host supplies
 /// both the ink and its contrasting surface, even in a custom theme.
-struct MicaActionStyle: ButtonStyle {
-    enum Kind { case primary, secondary, plain }
+public struct MicaActionStyle: ButtonStyle {
+    public enum Kind { case primary, secondary, plain }
     let kind: Kind
-    var busy = false
+    let busy: Bool
 
-    func makeBody(configuration: Configuration) -> some View {
+    public init(kind: Kind, busy: Bool = false) {
+        self.kind = kind
+        self.busy = busy
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
         Action(configuration: configuration, kind: kind, busy: busy)
     }
 

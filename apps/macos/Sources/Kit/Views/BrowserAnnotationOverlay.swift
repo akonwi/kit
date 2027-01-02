@@ -217,9 +217,9 @@ struct BrowserAnnotationCommentBox: View {
                     .lineLimit(1).fixedSize()
                 Spacer(minLength: 4)
                 if session.adding { KitSpinner() }
-                Button("Cancel", action: cancel).buttonStyle(SmallButtonStyle(bordered: true))
+                Button("Cancel", action: cancel).buttonStyle(MicaActionStyle(kind: .secondary))
                 Button("Save", action: add)
-                    .buttonStyle(SmallButtonStyle(prominent: true))
+                    .buttonStyle(MicaActionStyle(kind: .primary))
                     .disabled(session.comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || session.adding
                               || dictating)
             }

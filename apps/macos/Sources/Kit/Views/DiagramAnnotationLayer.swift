@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import KitDictation
 import KitMermaid
 import KitMermaidScene
@@ -273,9 +274,9 @@ struct DiagramCommentBox: View {
             if #available(macOS 26, *), dictation.hasNotice { DictationNotice(dictation: dictation) }
             HStack(spacing: 8) {
                 Spacer(minLength: 4)
-                Button("Cancel") { annotator.deselect() }.buttonStyle(SmallButtonStyle(bordered: true))
+                Button("Cancel") { annotator.deselect() }.buttonStyle(MicaActionStyle(kind: .secondary))
                 Button("Comment", action: submit)
-                    .buttonStyle(SmallButtonStyle(prominent: true))
+                    .buttonStyle(MicaActionStyle(kind: .primary))
                     .disabled(empty || dictating)
             }
         }
