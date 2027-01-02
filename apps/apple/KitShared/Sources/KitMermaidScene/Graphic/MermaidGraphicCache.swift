@@ -24,7 +24,17 @@ public final class MermaidGraphicCache: Sendable {
     // NSCache is thread-safe.
     nonisolated(unsafe) private let entries = NSCache<NSString, Entry>()
 
-    public init() {
+    /// How long a layout may take when its caller gives no budget.
+    private let limit: Duration
+
+    public convenience init() {
+        self.init(limit: LayoutBudget.standard)
+    }
+
+    /// A cache whose layouts may take limit, so tests don't depend on how
+    /// busy the machine is.
+    init(limit: Duration) {
+        self.limit = limit
         entries.countLimit = 64
         // Counted in elements and hit shapes.
         entries.totalCostLimit = 200_000
@@ -37,7 +47,7 @@ public final class MermaidGraphicCache: Sendable {
                         direction: DiagramDirection? = nil) -> Result<MermaidGraphic, NotDrawn> {
         layered(kind: Self.kind, source: source, fonts: fonts,
                 flow: LayeredGraphic.Direction(direction ?? diagram.direction), compact: false,
-                budget: LayoutBudget(), diagram: diagram).graphic
+                budget: LayoutBudget(limit), diagram: diagram).graphic
     }
 
     /// The diagram as a graphic no wider than width where it can be, its
@@ -56,7 +66,7 @@ public final class MermaidGraphicCache: Sendable {
     /// did.
     public func layOut(_ diagram: GraphDiagram, source: String, fonts: MermaidGraphic.Fonts,
                        fitting width: CGFloat?) -> Cached {
-        graphic(diagram, source: source, fonts: fonts, fitting: width, budget: LayoutBudget())
+        graphic(diagram, source: source, fonts: fonts, fitting: width, budget: LayoutBudget(limit))
     }
 
     /// What graphics are kept under: a source names its diagram's type.

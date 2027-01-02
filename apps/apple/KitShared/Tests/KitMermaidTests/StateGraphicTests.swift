@@ -183,7 +183,7 @@ struct StateGraphicTests {
     func nestedStatesFitANarrowCard(_ name: String, _ width: CGFloat, _ stacked: Bool) throws {
         let source = try StateDiagramTests.fixture(name)
         let diagram = try StateDiagramTests.read(source)
-        let cache = MermaidGraphicCache()
+        let cache = MermaidGraphicCache(limit: .seconds(30))
         let budget = LayoutBudget(.seconds(5))
         let natural = try cache.graphic(.state(diagram), source: source, fonts: Self.fonts, budget: budget).result.get()
         let fitted = try cache.graphic(.state(diagram), source: source, fonts: Self.fonts, fitting: width,
@@ -210,7 +210,7 @@ struct StateGraphicTests {
     @Test func turnsToFitANarrowColumn() throws {
         let source = try StateDiagramTests.fixture("state-issue-281-flat")
         let diagram = try StateDiagramTests.read(source)
-        let cache = MermaidGraphicCache()
+        let cache = MermaidGraphicCache(limit: .seconds(30))
         let natural = try cache.graphic(.state(diagram), source: source, fonts: Self.fonts).get()
         let down = try cache.graphic(.state(diagram), source: source, fonts: Self.fonts, direction: .down).get()
         #expect(natural.size.width > down.size.width)
@@ -224,7 +224,7 @@ struct StateGraphicTests {
     @Test func findsALayoutOnlyOnceLaidOut() throws {
         let source = try StateDiagramTests.fixture("state-issue-281-flat")
         let diagram = try StateDiagramTests.read(source)
-        let cache = MermaidGraphicCache()
+        let cache = MermaidGraphicCache(limit: .seconds(30))
         #expect(cache.cached(source: source, fonts: Self.fonts, fitting: 300) == nil)
         let fitted = cache.graphic(.state(diagram), source: source, fonts: Self.fonts, fitting: 300)
         let found = try #require(cache.cached(source: source, fonts: Self.fonts, fitting: 300))
@@ -242,7 +242,7 @@ struct StateGraphicTests {
     @Test func aLayoutThatRanOutOfTimeSaysWhenToTryAgain() throws {
         let source = try StateDiagramTests.fixture("state-issue-281-flat")
         let diagram = try StateDiagramTests.read(source)
-        let cache = MermaidGraphicCache()
+        let cache = MermaidGraphicCache(limit: .seconds(30))
         let before = ContinuousClock.now
         let laidOut = cache.graphic(.state(diagram), source: source, fonts: Self.fonts, budget: LayoutBudget(.zero))
         #expect(laidOut.result == .failure(LayoutBudget.overrun))
@@ -259,7 +259,7 @@ struct StateGraphicTests {
     @Test func aStandInForALayoutThatRanOutOfTimeIsTriedAgain() throws {
         let source = try StateDiagramTests.fixture("state-issue-281-flat")
         let diagram = try StateDiagramTests.read(source)
-        let cache = MermaidGraphicCache()
+        let cache = MermaidGraphicCache(limit: .seconds(30))
         // Laid out as its source asks, in time; then fitting a column, the
         // turned and compact layouts run out of time.
         let natural = try cache.graphic(.state(diagram), source: source, fonts: Self.fonts).get()
@@ -301,7 +301,7 @@ struct StateGraphicTests {
     @Test func aColumnTooNarrowScrollsTheTurnedDiagram() throws {
         let source = try StateDiagramTests.fixture("state-issue-281-flat")
         let diagram = try StateDiagramTests.read(source)
-        let cache = MermaidGraphicCache()
+        let cache = MermaidGraphicCache(limit: .seconds(30))
         let down = try cache.graphic(.state(diagram), source: source, fonts: Self.fonts, direction: .down).get()
         #expect(Self.column(320) == 252)
         for width: CGFloat in [Self.column(320), 200, 1] {
