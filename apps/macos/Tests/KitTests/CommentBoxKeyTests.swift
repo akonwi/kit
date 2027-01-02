@@ -24,7 +24,7 @@ import Testing
         annotator.start()
         annotator.click(Part(.node, 2))
         var added = 0
-        let box = try await HostedBox(DiagramCommentBox(annotator: annotator, summary: "node C \"Reject\" (box)",
+        let box = try await HostedBox(DiagramCommentBox(annotator: annotator, name: "Node · Reject",
                                                         add: { added += 1 }), width: DiagramCommentBox.width)
         defer { box.close() }
         try await box.checkLineBreaks(comment: { annotator.comment }, added: { added })

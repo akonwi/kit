@@ -4,8 +4,7 @@ import SwiftUI
 import UIKit
 
 // The pieces a field dictates with. The composer's mic takes a tap or a
-// hold, and either sends; the dock's and a comment's take a tap and fill
-// the field. While recording, a strip
+// hold, and either sends; the dock's takes a tap and fills the field. While recording, a strip
 // with a timer and level bars stands in the field's place, and the words
 // arrive when it stops.
 
@@ -187,16 +186,22 @@ struct DictationStrip: View {
     let hint: Hint
     /// The words are on their way to the server.
     var sending = false
-    /// The strip's text size: 17 in the composer, smaller in the dock and comments.
+    /// The strip's text size: 17 in the composer, smaller in the dock.
     var size: CGFloat = 17
 
     enum Hint: Equatable {
-        /// A tapped recording in the dock or a comment.
+        /// A tapped recording in the dock.
         case done
         /// A tapped recording in the composer.
         case send
         case slide
         case letGoToCancel
+
+        /// What a composer's recording suggests: ↑ for a tapped one,
+        /// sliding to cancel for a held one.
+        init(_ press: DictationPress) {
+            self = press.mode == .tap ? .send : press.cancelArmed ? .letGoToCancel : .slide
+        }
 
         var text: String {
             switch self {
@@ -277,8 +282,7 @@ struct DictationLevel: View {
     }
 }
 
-/// A mic inside a field that takes a tap: the dock's text answer and the
-/// comment box. While it records, the field shows a strip and a ✓.
+/// A mic inside a field that takes a tap, for the dock's text answer. While it records, the field shows a strip and a ✓.
 struct FieldDictation<Field: View>: View {
     @Environment(SessionDictation.self) private var sessions: SessionDictation?
     let dictation: Dictation

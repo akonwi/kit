@@ -133,18 +133,22 @@ on this iPhone until sent.
   removed lines.
 - A line that can't take a comment says so in a note at the top of the
   file.
-- Focus the bottom composer and bring up the keyboard. Above its field,
-  show the range (e.g. **Lines 29–30** or **Removed line 12**), **Cancel**
-  and **Comment**. Keep the selected lines in view. If space is tight,
-  move the range above the buttons rather than truncating it.
+- Focus the bottom composer and bring up the keyboard. It's the message
+  composer, with nothing added around it: the placeholder names the range
+  (e.g. **Comment on lines 29–30** or **Comment on removed line 12**), the
+  mic gives its place to Send once there's text, and ✕ at the start of the
+  pill drops the comment. The mic and Send follow the message box setting,
+  without its menu. Keep the selected lines in view above it.
 - Tapping a different line or adjusting the handles changes the range,
   not the text. Tapping a selected line does nothing. The composer stays
   put as the code scrolls. Dismissing the keyboard doesn't cancel the edit.
-- **Comment** saves to the session; **Save** updates an existing note.
-  Wait for text and any pending dictation. On failure keep the range and
-  text, with the error beside the field. **Cancel** drops just this edit.
-  After success or cancellation restore the message draft and attachments.
+- **Send** saves to the session, or updates an existing note. It waits for
+  text. Ending a dictation saves its words, as it sends a message's. On
+  failure keep the range and text, with the error above the field. **✕**
+  drops just this edit. After success or cancellation restore the message
+  draft and attachments.
 - Keep an unfinished comment with its file and range across tab switches.
+  Where its lines aren't shown, the placeholder names the file too.
   Return to that selection to resume. Don't send the message or start a
   second comment while one is unfinished. Tapping another chip returns to
   the existing edit without changing its target. Finish or cancel it before
@@ -199,14 +203,14 @@ on this iPhone until sent.
   in the bottom composer. Set aside the message, caret, attachments and
   chips while you type or dictate. As for lines, finish or cancel this
   edit before sending or starting another comment.
-- **Comment** adds a quoted chip; **Cancel** discards only the edit. Both
+- **Send** adds a quoted chip; **✕** discards only the edit. Both
   restore the message draft. Keep the source (“Assistant reply” or “Your
   message”) and the exact selection with the comment. Follow ADR 0070:
   keep up to 4 KiB of the quote, indicate a cut, and allow up to 16 text
   comments per message. Text comments don’t depend on file revisions.
 - Mark the words with an accent wash and underline until sent or removed.
-  Tap the chip to reveal the original selection and edit with **Save** or
-  **Cancel**. If the message is no longer loaded, edit from the captured
+  Tap the chip to reveal the original selection and edit it in the composer
+  again. If the message is no longer loaded, edit from the captured
   quote. A refused send keeps the comment and its chip.
 
 ## Changes from the shipped apps

@@ -4423,7 +4423,7 @@
       {
        "id": "n1qy",
        "name": "The file and Diff share the same",
-       "text": "On iPhone, the composer switches to the selected lines. Comment saves the note and brings back your draft. On Mac, write directly under the lines. Neither action sends a message.",
+       "text": "On iPhone, the composer switches to the selected lines. Send saves the note and brings back your draft. On Mac, write directly under the lines. Neither action sends a message.",
        "style": {
         "size": 15,
         "color": "$color-text-muted",
@@ -5142,9 +5142,9 @@
            "children": [
             {
              "id": "n24w",
-             "name": "LineCommentComposer",
-             "component": "LineCommentComposer",
-             "props": {"lines": "Lines 12–13", "text": "Only clear the draft after the server accepts it."}
+             "name": "CommentComposer",
+             "component": "CommentComposer",
+             "props": {"text": "Only clear the draft after the server accepts it."}
             },
             {"id": "n24x", "name": "IOSKeyboard", "component": "IOSKeyboard", "props": {}}
            ],

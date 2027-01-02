@@ -10,8 +10,8 @@ public final class DiagramAnnotationDraft {
     public struct Item: Identifiable, Equatable {
         public let id: UUID
         public let annotation: DiagramAnnotation
-        /// The part, as the model's text names it.
-        public let summary: String
+        /// What the apps call the part, such as `State · Sending`.
+        public let name: String
         /// What Kit read from the diagram about the part.
         public let facts: [String]
     }
@@ -36,12 +36,12 @@ public final class DiagramAnnotationDraft {
         }
         let annotation = DiagramAnnotation(comment: comment, source: source, part: part, nonce: nonce)
         guard let facts = try? DiagramAnnotationText.describe(source, part),
-              let summary = try? DiagramAnnotationText.summary(source, part) else {
+              let name = try? DiagramAnnotationText.name(source, part) else {
             error = "That part of the diagram can’t be annotated."
             return false
         }
         error = nil
-        items.append(Item(id: UUID(), annotation: annotation, summary: summary, facts: facts))
+        items.append(Item(id: UUID(), annotation: annotation, name: name, facts: facts))
         return true
     }
 

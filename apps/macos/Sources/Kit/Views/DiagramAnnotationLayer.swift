@@ -82,7 +82,7 @@ struct DiagramAnnotationLayer: View {
         guard let frame = anchor.screenFrame(of: bounds), let window = anchor.view?.window else { return }
         let roomBelow = frame.minY - (window.screen?.visibleFrame.minY ?? 0)
         let annotator = annotator, draft = draft, source = source
-        let content = DiagramCommentBox(annotator: annotator, summary: summary(selected),
+        let content = DiagramCommentBox(annotator: annotator, name: name(selected),
                                         add: { annotator.commit(to: draft, source: source) })
             .popoverCard(theme)
         popover.show(anchor: frame, parent: window, edge: roomBelow < Self.roomForComment ? .above : .below,
@@ -108,8 +108,8 @@ struct DiagramAnnotationLayer: View {
         graphic.part(at: point)
     }
 
-    private func summary(_ part: Part) -> String {
-        (try? DiagramAnnotationText.summary(source, part)) ?? ""
+    private func name(_ part: Part) -> String {
+        (try? DiagramAnnotationText.name(source, part)) ?? ""
     }
 
     /// The part the pointer is over, outlined; the picked part, outlined
@@ -250,7 +250,7 @@ final class DiagramPointerView: NSView {
 struct DiagramCommentBox: View {
     @Environment(\.mica) private var theme
     @Bindable var annotator: DiagramAnnotator
-    let summary: String
+    let name: String
     let add: () -> Void
     @State private var focused = false
     @State private var focusRequest = 0
@@ -261,7 +261,7 @@ struct DiagramCommentBox: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(summary)
+            Text(name)
                 .font(.kit(size: 11, design: .monospaced)).foregroundStyle(theme.muted)
                 .lineLimit(2).truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -192,7 +192,7 @@ struct DiagramAnnotationTests {
 
         #expect(annotator.commit(to: draft, source: Self.flowchart))
         try await settle(window)
-        #expect(draft.items.map(\.summary) == ["node C \"Reject\" (box)"])
+        #expect(draft.items.map(\.name) == ["Node · Reject"])
         #expect(scroll.overlay.pickedBoxes.path == nil)
         #expect(scroll.overlay.marks.path?.boundingBox
             == MermaidAnnotationOverlay.markRect(image.highlight(Part(.node, 2))).applying(margin))

@@ -87,112 +87,51 @@ enum DiffComments {
         return removed + " · goes with your next message"
     }
 
-    /// What the comment box says it's about: `Comment on lines 1671–1673`.
-    static func title(_ anchor: WireAnnotationAnchor) -> String {
-        if let lines = anchor.workspaceFile.map({ $0.startLine...$0.endLine }) ?? anchor.hostFile.map({ $0.startLine...$0.endLine }) {
-            if lines.lowerBound == lines.upperBound { return "Comment on line \(lines.lowerBound)" }
-            return "Comment on lines \(lines.lowerBound)–\(lines.upperBound)"
+    /// The composer's placeholder: `Comment on lines 1671–1673`. `named`
+    /// says which file, for a screen that shows another.
+    static func prompt(_ anchor: WireAnnotationAnchor, named: Bool = false) -> String {
+        let path: String, lines: ClosedRange<Int>
+        if let file = anchor.workspaceFile {
+            (path, lines) = (file.path, file.startLine...file.endLine)
+        } else if let host = anchor.hostFile {
+            (path, lines) = (host.path, host.startLine...host.endLine)
+        } else if let diff = anchor.workingTreeDiff {
+            (path, lines) = (diff.path, diff.startLine...diff.endLine)
+        } else {
+            return "Comment"
         }
-        guard let diff = anchor.workingTreeDiff else { return "Comment" }
-        let removed = diff.side == "old" ? "removed " : ""
-        if diff.startLine == diff.endLine { return "Comment on \(removed)line \(diff.startLine)" }
-        return "Comment on \(removed)lines \(diff.startLine)–\(diff.endLine)"
+        let file = named ? ChangesFormat.split(path).name + " " : ""
+        let removed = anchor.workingTreeDiff?.side == "old" ? "removed " : ""
+        let range = lines.count == 1 ? "line \(lines.lowerBound)" : "lines \(lines.lowerBound)–\(lines.upperBound)"
+        return "Comment on \(file)\(removed)\(range)"
     }
+
+    /// The anchor on the diff as it is now, while its file is unchanged.
+    static func current(_ anchor: WireAnnotationAnchor, in document: DiffDocument?) -> WireAnnotationAnchor {
+        guard let document, let side = anchor.workingTreeDiff?.side, let rows = rows(document, anchor) else { return anchor }
+        return document.anchor(rows: rows, side: side) ?? anchor
+    }
+
+    /// The end of the lines being commented on, to scroll to.
+    static let selectionID = "comment-selection"
 }
 
-/// The box under selected lines where a comment is written. Cancel drops
-/// it; Comment saves it to the session, to go with the next message.
-struct DiffCommentEditor: View {
+/// The composer while a comment on lines is written, in a diff or a file.
+/// Sending saves it to the session, to go with the next message.
+struct LineCommentComposer: View {
     @Bindable var annotations: AnnotationState
-    let anchor: WireAnnotationAnchor
+    let editor: AnnotationState.Editor
+    /// Whether the screen shows the lines; if not, the file is named.
+    let shown: Bool
     let save: () -> Void
-    @FocusState private var focused: Bool
-    @State private var dictation = Dictation(engine: DictationSupport.engine)
-
-    /// Comment waits for dictated words to arrive.
-    private var canSave: Bool {
-        !annotations.pending && !dictation.isActive && FileAnnotation.validBody(annotations.draft)
-    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(DiffComments.title(anchor))
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.muted)
-            FieldDictation(dictation: dictation, enabled: !annotations.pending, fill: fill) {
-                TextField("Add a comment", text: $annotations.draft, axis: .vertical)
-                    .font(.system(size: 16))
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1...8)
-                    .focused($focused)
-                    .disabled(annotations.pending)
-                    .padding(.vertical, 10)
-                    .accessibilityIdentifier("diff-comment-field")
-            }
-            .padding(.leading, 12)
-            .padding(.trailing, 4)
-            .frame(minHeight: 42)
-            .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
-            .overlay {
-                RoundedRectangle(cornerRadius: Theme.cardRadius)
-                    .strokeBorder(focused || dictation.isActive ? Theme.accent : Theme.border, lineWidth: 1)
-            }
-            if let problem = dictation.problem {
-                DictationProblemLine(problem: problem, dismiss: dictation.dismissProblem)
-            }
-            if let error = annotations.error {
-                Text(error)
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.warning)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            HStack(spacing: 8) {
-                Spacer()
-                Button("Cancel") { annotations.cancelEditor() }
-                    .buttonStyle(CommentButtonStyle(prominent: false))
-                    .disabled(annotations.pending)
-                    .accessibilityIdentifier("diff-comment-cancel")
-                Button(action: save) {
-                    if annotations.pending { ProgressView().controlSize(.small).tint(Theme.surface) } else { Text("Comment") }
-                }
-                .buttonStyle(CommentButtonStyle(prominent: true))
-                .disabled(!canSave)
-                .accessibilityIdentifier("diff-comment-save")
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.surface)
-        .onAppear { focused = true }
-        .dictationLifecycle(dictation)
-        .onChange(of: dictation.isActive) { _, active in
-            if active { focused = false }
-        }
-        .onChange(of: annotations.draft) { dictation.dismissProblem() }
-    }
-
-    /// Puts dictated words in the comment, after what's typed.
-    private func fill(_ text: String) {
-        let current = annotations.draft
-        annotations.draft = DictationText.join(
-            current.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "" : current, text)
-    }
-}
-
-/// Cancel and Comment: capsules, the second filled with the text color.
-struct CommentButtonStyle: ButtonStyle {
-    let prominent: Bool
-    @Environment(\.isEnabled) private var enabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(prominent ? Theme.surface : Theme.text)
-            .padding(.horizontal, 16)
-            .frame(minWidth: 72, minHeight: 36)
-            .background(prominent ? Theme.text : Theme.hover, in: Capsule())
-            .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
+        CommentComposer(prompt: DiffComments.prompt(editor.anchor, named: !shown), text: $annotations.draft,
+                        error: annotations.error, dismissError: annotations.acknowledgeUncertainty,
+                        // After an unclear answer, the error is read before another try.
+                        canSave: FileAnnotation.validBody(annotations.draft) && !annotations.uncertain,
+                        pending: annotations.pending, saveLabel: editor.editing == nil ? "Comment" : "Save",
+                        identifier: "diff-comment", cancel: annotations.cancelEditor, save: save)
     }
 }
 

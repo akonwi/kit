@@ -1,6 +1,9 @@
 {
  "vellum": 2,
- "uses": ["../../../vellum/projects/mica/mac/components.json", "../../../vellum/projects/mica/ios/components.json"],
+ "uses": [
+  "../../../../Users/akonwi/Developer/agent/vellum/projects/mica/mac/components.json",
+  "../../../../Users/akonwi/Developer/agent/vellum/projects/mica/ios/components.json"
+ ],
  "icons": "../icons-mica",
  "tokens": {
   "kit-user-turn": "$accent-3"
@@ -891,6 +894,22 @@
     {"when": {"placement": "header"}, "style": {"height": 44, "padding": 0}},
     {"when": {"placement": "header", "mode": "compact"}, "style": {"width": 44}}
    ]
+  },
+  "CommentComposer": {
+   "name": "CommentComposer",
+   "props": {"state": "typing", "text": "Comment on lines 29–30"},
+   "choices": {"state": ["idle", "typing"]},
+   "children": [
+    {
+     "children": [
+      {"fills": "chip", "icon": "x", "name": "Cancel", "style": {"color": "$color-text", "size": 17}}
+     ],
+     "component": "PhoneComposer",
+     "name": "PhoneComposer",
+     "props": {"lead": "none", "state": "{state}", "text": "{text}"}
+    }
+   ],
+   "style": {"align": "stretch", "layout": "column", "padding": [6, 16, 10, 16], "width": "full"}
   }
  },
  "boards": [

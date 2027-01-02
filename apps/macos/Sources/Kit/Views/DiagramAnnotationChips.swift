@@ -17,7 +17,7 @@ struct DiagramAnnotationChip: View {
             Button { inspecting = true } label: {
                 HStack(spacing: 6) {
                     IconView(.treeStructure, size: 12).foregroundStyle(theme.muted)
-                    Text(item.summary)
+                    Text(item.name)
                         .font(.kit(size: 11, design: .monospaced)).foregroundStyle(theme.muted)
                         .lineLimit(1).truncationMode(.tail).frame(maxWidth: 160, alignment: .leading).fixedSize()
                     Text(item.annotation.comment).lineLimit(1).truncationMode(.tail)
@@ -33,7 +33,7 @@ struct DiagramAnnotationChip: View {
                 IconView(.x, size: 10).frame(width: 18, height: 18).contentShape(Rectangle())
             }
             .buttonStyle(.plain).foregroundStyle(theme.muted)
-            .accessibilityLabel("Remove annotation on \(item.summary)")
+            .accessibilityLabel("Remove annotation on \(item.name)")
         }
         .font(.kit(size: 12))
         .padding(.leading, 6).padding(.trailing, 4).padding(.vertical, 4)
@@ -42,7 +42,7 @@ struct DiagramAnnotationChip: View {
         .onHover { hovering = $0 }
         .help(item.annotation.comment)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Diagram annotation on \(item.summary): \(item.annotation.comment)")
+        .accessibilityLabel("Diagram annotation on \(item.name): \(item.annotation.comment)")
     }
 }
 

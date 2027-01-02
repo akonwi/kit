@@ -116,6 +116,20 @@ final class TableGridLayout: UICollectionViewLayout {
     }
 }
 
+/// The table's scroll view, which says when the height it shows changes.
+private final class TableCollectionView: UICollectionView {
+    var resized: () -> Void = {}
+    private var shownHeight: CGFloat = 0
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let height = bounds.height - adjustedContentInset.top - adjustedContentInset.bottom
+        guard height != shownHeight else { return }
+        shownHeight = height
+        resized()
+    }
+}
+
 /// Runs a table's grid: its cells, menus, find marks and scrolling.
 @MainActor final class TableGridController: NSObject, UICollectionViewDataSource, UICollectionViewDelegate {
     static let minimumWidth: CGFloat = 56
@@ -155,8 +169,10 @@ final class TableGridLayout: UICollectionViewLayout {
     private var table: DelimitedTable? { input?.model.table }
 
     override init() {
-        collection = UICollectionView(frame: .zero, collectionViewLayout: layout)
+        let collection = TableCollectionView(frame: .zero, collectionViewLayout: layout)
+        self.collection = collection
         super.init()
+        collection.resized = { [weak self] in self?.showChosen() }
         collection.backgroundColor = UIColor(Theme.surface)
         collection.register(TableGridCell.self, forCellWithReuseIdentifier: TableGridCell.identifier)
         collection.dataSource = self
@@ -310,6 +326,14 @@ final class TableGridLayout: UICollectionViewLayout {
         let target = layout.geometry.scroll(toShow: position, column: column, from: layout.visible, size: size,
                                             frozen: layout.frozen, center: center)
         collection.setContentOffset(CGPoint(x: target.x - inset.left, y: target.y - inset.top), animated: animated)
+    }
+
+    /// Keeps the last row being commented on, and the one after it, which
+    /// the handle hangs over, in view as the keyboard, or a
+    /// comment taking another line, leaves the table less room.
+    private func showChosen() {
+        guard dragged == nil, let last = chosen?.upperBound else { return }
+        show(position: min(last + 1, layout.geometry.rows - 1), column: nil, center: false, animated: collection.window != nil)
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {

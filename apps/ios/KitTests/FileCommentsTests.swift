@@ -21,8 +21,8 @@ struct FileCommentsTests {
         #expect(anchor.workspaceFile?.path == "Sources/main.swift")
         #expect(anchor.workspaceFile?.fileRevision == "file_new")
         #expect(anchor.workspaceFile.map { $0.startLine...$0.endLine } == 2...3)
-        #expect(DiffComments.title(anchor) == "Comment on lines 2–3")
-        #expect(DiffComments.title(FileComments.anchor(file, lines: 3...3)) == "Comment on line 3")
+        #expect(DiffComments.prompt(anchor) == "Comment on lines 2–3")
+        #expect(DiffComments.prompt(FileComments.anchor(file, lines: 3...3)) == "Comment on line 3")
     }
 
     @Test func aSelectionGrowsDownToTwoHundredLinesOrTheFileEnd() {

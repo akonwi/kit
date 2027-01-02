@@ -19,6 +19,26 @@ struct ChangesScreen: View {
     @State private var orphan: FileAnnotation?
 
     private var session: String { feed.identity.session }
+    private var annotations: AnnotationState { composer.annotations }
+
+    /// Whether an anchor's file is in this diff.
+    private func shows(_ anchor: WireAnnotationAnchor) -> Bool {
+        anchor.workingTreeDiff.map { lines in diff.files.contains { $0.path == lines.path } } ?? false
+    }
+
+    private func save(_ editor: AnnotationState.Editor) {
+        let document = editor.anchor.workingTreeDiff.flatMap { diff.fileStates[$0.path]?.document }
+        Task {
+            await annotations.save(client: client, session: session, anchor: DiffComments.current(editor.anchor, in: document),
+                                   editing: editor.editing, replacing: editor.replacing)
+        }
+    }
+
+    /// Keeps the end of the lines being commented on above the composer.
+    private func showSelection(_ proxy: ScrollViewProxy) {
+        guard annotations.editor != nil else { return }
+        withAnimation(.snappy(duration: 0.25)) { proxy.scrollTo(DiffComments.selectionID) }
+    }
 
     var body: some View {
         content
@@ -33,8 +53,9 @@ struct ChangesScreen: View {
                 ToolbarItem(placement: .topBarTrailing) { viewMenu }
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {
-                // The comment box takes the keyboard while it's open.
-                if !feed.unavailable && composer.annotations.editor == nil {
+                if let editor = annotations.editor {
+                    LineCommentComposer(annotations: annotations, editor: editor, shown: shows(editor.anchor)) { save(editor) }
+                } else if !feed.unavailable {
                     ComposerBar(composer: composer, actions: actions, interactions: interactions, feed: feed,
                                 revealComment: { diff.reveal($0) }) { feed.reconnect() }
                 }
@@ -182,6 +203,9 @@ struct ChangesScreen: View {
     private var document: some View {
         ScrollViewReader { proxy in
             scroll
+                // The keyboard and a growing comment take room at the bottom.
+                .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.bottom } action: { _, _ in showSelection(proxy) }
+                .onChange(of: annotations.editor?.token) { showSelection(proxy) }
                 // A chip's comment: its target, then its file, then its card.
                 .task(id: "\(diff.navigationToken)|\(diff.observation?.target.id ?? "")|\(diff.files.count)") {
                     await reveal(proxy)

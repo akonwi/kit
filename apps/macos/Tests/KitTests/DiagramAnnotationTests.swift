@@ -143,7 +143,7 @@ private actor SendingClient: SessionMutationClient, ComposerClient {
         draft.add(comment: "One.", source: Self.flowchart, part: Part(.node, 1))
         draft.add(comment: "Two.", source: Self.flowchart, part: Part(.edge, 0))
         draft.add(comment: "Elsewhere.", source: "flowchart LR\nX --> Y", part: Part(.node, 0))
-        #expect(draft.items.map(\.summary) == ["node B \"Save\" (box)", "edge A -->|yes| B", "node X (box)"])
+        #expect(draft.items.map(\.name) == ["Node · Save", "Edge · Valid? → Save", "Node · X"])
         #expect(draft.items.first?.facts == ["Diagram: flowchart TD", "Target: node B \"Save\" (box)", "Edges in: A -->|yes| B",
                                             "Edges out: B --> D", "Neighbors: A \"Valid?\"; D \"Done\""])
         #expect(draft.parts(of: Self.flowchart) == [Part(.node, 1), Part(.edge, 0)])
@@ -234,7 +234,7 @@ private actor SendingClient: SessionMutationClient, ComposerClient {
         #expect(!annotator.commit(to: draft, source: Self.flowchart))
         annotator.comment = "Say why it was rejected."
         #expect(annotator.commit(to: draft, source: Self.flowchart))
-        #expect(draft.items.map(\.summary) == ["node C \"Reject\" (box)"])
+        #expect(draft.items.map(\.name) == ["Node · Reject"])
         #expect(draft.items.map(\.annotation.comment) == ["Say why it was rejected."])
         #expect(annotator.selected == nil && annotator.comment == "" && annotator.annotating)
     }
@@ -296,7 +296,7 @@ private actor SendingClient: SessionMutationClient, ComposerClient {
     init(annotator: DiagramAnnotator, add: @escaping () -> Void) async throws {
         _ = NSApplication.shared
         let theme = ThemeConfiguration.decode("").theme(dark: false)
-        let view = DiagramCommentBox(annotator: annotator, summary: "node C \"Reject\" (box)", add: add)
+        let view = DiagramCommentBox(annotator: annotator, name: "Node · Reject", add: add)
             .environment(\.mica, theme)
         host = NSHostingView(rootView: view)
         window = NSWindow(testContentRect: NSRect(x: 0, y: 0, width: DiagramCommentBox.width, height: 120))

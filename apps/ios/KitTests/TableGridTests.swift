@@ -226,4 +226,18 @@ struct TableGridTests {
         controller.handle.accessibilityIncrement()
         #expect(commented.count == 3)
     }
+
+    @Test func theRowBeingCommentedOnStaysInViewWhenTheKeyboardTakesRoom() async {
+        let source = "Order\n" + (1...40).map { "A-\($0)\n" }.joined()
+        let (controller, model) = await controller(source, comment: { _ in })
+        controller.collection.layoutIfNeeded()
+        controller.update(grid(model, comment: { _ in }, selected: 12...12, link: TableGridLink()))
+        #expect(controller.collection.contentOffset.y == 0)
+        controller.collection.frame.size.height = 300
+        controller.collection.layoutIfNeeded()
+        // Line 12 is the eleventh row. The twelfth's bottom edge meets the
+        // table's, leaving room for the handle.
+        #expect(controller.collection.contentOffset.y
+            == TableGridGeometry.headerHeight + 12 * TableGridGeometry.rowHeight - 300)
+    }
 }

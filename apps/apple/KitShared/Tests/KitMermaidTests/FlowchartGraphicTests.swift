@@ -230,7 +230,7 @@ struct FlowchartGraphicTests {
     @Test func fitsANarrowColumn() throws {
         let source = "flowchart LR\n  A[Start] --> B[Check the input] --> C{Valid?} -->|yes| D[Save it] --> E((Done))"
         let diagram = GraphDiagram.flowchart(try FlowchartDiagramTests.read(source))
-        let cache = MermaidGraphicCache()
+        let cache = MermaidGraphicCache(limit: .seconds(30))
         let natural = try cache.graphic(diagram, source: source, fonts: Self.fonts).get()
         let down = try cache.graphic(diagram, source: source, fonts: Self.fonts, direction: .down).get()
         #expect(down.size.width < natural.size.width)

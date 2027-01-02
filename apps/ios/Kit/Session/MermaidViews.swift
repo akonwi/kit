@@ -172,13 +172,15 @@ struct MermaidScreen: View {
                     .accessibilityIdentifier("mermaid-diagram")
                 if let annotations, let picked = annotator.selected {
                     DiagramCommentEditor(annotator: annotator,
-                                         summary: (try? DiagramAnnotationText.summary(diagram.source, picked)) ?? "",
+                                         words: (try? DiagramAnnotationText.words(diagram.source, picked)) ?? "this part",
                                          error: annotations.error) {
                         annotator.commit(to: annotations, source: diagram.source)
                     }
                     .id(picked)
                 }
             }
+            // Under the keyboard too, whose corners show what's behind it.
+            .background { Theme.card.ignoresSafeArea() }
             .navigationTitle("Diagram")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

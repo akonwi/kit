@@ -230,7 +230,7 @@ struct ComposerBar: View {
         let mic = dictation.isActive || (composer.canDictate && dictations.canStart(feed.identity))
         return HStack(alignment: .bottom, spacing: 4) {
             if listening {
-                DictationStrip(dictation: dictation, hint: hint, sending: sendingDictation)
+                DictationStrip(dictation: dictation, hint: DictationStrip.Hint(press), sending: sendingDictation)
             } else {
                 if dictation.isPreparing {
                     Button { dictation.cancel() } label: {
@@ -286,11 +286,7 @@ struct ComposerBar: View {
                                 stop: composer.stop, sendDictation: { sendDictation($0, declining: requestID) })
             }
         }
-        .padding(.leading, 8)
-        .padding(.trailing, 8)
-        .padding(.vertical, 8)
-        .frame(minHeight: 56)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .composerPill()
         .matchedTransitionSource(id: showsPill ? "composer" : Self.requestZoom, in: zoom) {
             $0.clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         }
@@ -464,13 +460,6 @@ struct ComposerBar: View {
         composer.sendDictation(text, declineInteractionID: requestID)
         // It didn't go, such as while offline; the words wait in the field.
         if composer.editable { sendingDictation = false }
-    }
-
-    /// What the recording strip suggests: ↑ for a tapped recording, sliding
-    /// to cancel for a held one.
-    private var hint: DictationStrip.Hint {
-        if press.mode == .tap { return .send }
-        return press.cancelArmed ? .letGoToCancel : .slide
     }
 }
 

@@ -391,44 +391,6 @@
      "when": {"state": "placing"}
     }
    ]
-  },
-  "LineCommentComposer": {
-   "name": "LineCommentComposer",
-   "props": {"lines": "Lines 29–30", "action": "Comment", "text": "Add a comment…"},
-   "children": [
-    {
-     "name": "Comment actions",
-     "children": [
-      {
-       "name": "Range",
-       "text": "Lines 29–30",
-       "style": {"size": 15, "color": "$color-text", "weight": 500, "grow": 1, "basis": 0, "wrap": true},
-       "slot": "lines"
-      },
-      {"name": "Cancel", "component": "IOSPill", "props": {"label": "Cancel", "size": "small"}},
-      {
-       "name": "{action}",
-       "component": "IOSPill",
-       "props": {"label": "{action}", "size": "small", "variant": "primary"}
-      }
-     ],
-     "style": {"layout": "row", "align": "center", "gap": 8}
-    },
-    {
-     "name": "PhoneComposer",
-     "component": "PhoneComposer",
-     "props": {"text": "{text}", "state": "typing", "lead": "none"},
-     "parts": {"Send": {"hidden": true}}
-    }
-   ],
-   "style": {
-    "layout": "column",
-    "align": "stretch",
-    "padding": [6, 16, 10, 16],
-    "gap": 8,
-    "fill": "$color-surface",
-    "width": "full"
-   }
   }
  },
  "boards": [
@@ -1423,7 +1385,7 @@
        "id": "n2b3",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "Tap a line in Diff or Files, then drag the handles to adjust the range. Write in the bottom composer. Comment saves a note under the lines and restores your message draft with a chip. Cancel restores the draft without saving. Tap a chip to return to its lines. If the lines change, choose new lines or delete the comment before sending."
+       "text": "Tap a line in Diff or Files, then drag the handles to adjust the range. Write in the bottom composer, which names the lines until you type. Send saves a note under the lines and restores your message draft with a chip. ✕ restores the draft without saving. Tap a chip to return to its lines. If the lines change, choose new lines or delete the comment before sending."
       }
      ],
      "name": "Heading",
@@ -1751,9 +1713,9 @@
            "children": [
             {
              "id": "n17",
-             "name": "LineCommentComposer",
-             "component": "LineCommentComposer",
-             "props": {"lines": "Lines 29–30", "text": "Say it clamps out-of-gamut values per channel."}
+             "name": "CommentComposer",
+             "component": "CommentComposer",
+             "props": {"text": "Say it clamps out-of-gamut values per channel."}
             },
             {"id": "n2tg", "component": "IOSKeyboard", "name": "Keyboard"}
            ]
@@ -5725,7 +5687,7 @@
        "id": "n1k",
        "name": "Body",
        "style": {"color": "$color-text-muted", "line_height": 22, "size": 15, "width": "full", "wrap": true},
-       "text": "Long-press a reply or your own message and choose Select Text. Select the words, then choose Comment beside Copy. Write or dictate without changing your message. Comment restores your draft with a quoted chip; Cancel restores it without a chip. Tap the chip to find the words and edit your comment. × removes it. Only this phone sees the comment until you send."
+       "text": "Long-press a reply or your own message and choose Select Text. Select the words, then choose Comment beside Copy. Write or dictate without changing your message. Send restores your draft with a quoted chip; ✕ restores it without a chip. Tap the chip to find the words and edit your comment. × removes it. Only this phone sees the comment until you send."
       }
      ],
      "name": "Heading",
@@ -6395,8 +6357,8 @@
             {
              "id": "n51",
              "name": "Quoted comment",
-             "component": "LineCommentComposer",
-             "props": {"lines": "“The test failed before the fix.”", "text": "Can you show the failing output?"}
+             "component": "CommentComposer",
+             "props": {"text": "Can you show the failing output?"}
             },
             {"id": "n52", "component": "IOSKeyboard", "name": "Keyboard"}
            ]
