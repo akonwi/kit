@@ -303,24 +303,3 @@ struct DiagramCommentBox: View {
         return false
     }
 }
-
-/// The button that turns a diagram's Annotate mode on and off, as a card's
-/// or pane's header shows it.
-struct DiagramAnnotateButton: View {
-    @Environment(\.mica) private var theme
-    /// The session's server can't take comments now.
-    @Environment(\.sessionReadOnly) private var readOnly
-    let annotator: DiagramAnnotator
-
-    var body: some View {
-        Button(annotator.annotating ? "Done" : "Annotate", icon: .cursorClick, size: 10) {
-            annotator.toggle()
-        }
-        .buttonStyle(HoverFillButtonStyle())
-        .disabled(readOnly && !annotator.annotating)
-        .font(.kit(size: 10))
-        .foregroundStyle(annotator.annotating ? theme.accent : theme.muted)
-        .help(annotator.annotating ? "Stop annotating" : "Annotate parts of the diagram")
-        .accessibilityLabel(annotator.annotating ? "Stop annotating the diagram" : "Annotate the diagram")
-    }
-}

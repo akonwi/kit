@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import KitMermaid
 import KitMermaidScene
 import KitTranscript
@@ -6,7 +7,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// A transcript's Mermaid diagram on its own: fitted to its pane, zoomable,
-/// and pannable, with Copy and Save As PNG in the header. It's drawn from
+/// and pannable, with its card's controls in the header and Copy Image and
+/// Save As PNG in their More menu. It's drawn from
 /// the same graphic as the transcript's card, again at each zoom it settles
 /// on, so it stays sharp.
 struct DiagramPane: View {
@@ -20,6 +22,8 @@ struct DiagramPane: View {
     @State private var error: String?
     @State private var annotator = DiagramAnnotator()
     @Environment(\.diagramAnnotations) private var annotations
+    /// The session's server can't take comments now.
+    @Environment(\.sessionReadOnly) private var readOnly
 
     /// Zoom shortcuts apply only to the diagram in the focused tile.
     private var focused: Bool { workspace.selected == pane && workspace.isVisible(pane) }
@@ -33,7 +37,7 @@ struct DiagramPane: View {
                 header(picture)
                 Rule()
                 if let error {
-                    Text(error).font(.kit(size: 11)).foregroundStyle(theme.muted).padding(12)
+                    Text(error).font(.kit(size: 13)).foregroundStyle(theme.muted).padding(12)
                     Rule()
                 }
                 ZStack {
@@ -53,7 +57,7 @@ struct DiagramPane: View {
                 }
             case .failure(let notDrawn):
                 Text("Diagram not drawn: \(notDrawn.reason)")
-                    .font(.kit(size: 12)).italic().foregroundStyle(theme.muted)
+                    .font(.kit(size: 13)).italic().foregroundStyle(theme.muted)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -67,17 +71,20 @@ struct DiagramPane: View {
 
     private func header(_ picture: DiagramPicture) -> some View {
         HStack(spacing: 12) {
-            Text(picture.description).font(.kit(size: 11, design: .monospaced)).lineLimit(1).truncationMode(.middle)
-            Spacer(minLength: 8)
-            if annotations != nil { DiagramAnnotateButton(annotator: annotator) }
-            ZoomControls(zoom: zoom)
-            Button { copy(picture) } label: { IconView(.copy, size: 12) }
-                .buttonStyle(.plain).foregroundStyle(theme.muted)
-                .help("Copy image").accessibilityLabel("Copy image")
-            Button("Save As…") { save(picture) }.buttonStyle(.plain).font(.kit(size: 11))
+            Text(picture.description).font(.kit(size: 12, weight: .medium, design: .monospaced))
+                .foregroundStyle(theme.muted).lineLimit(1)
+            Spacer(minLength: 0)
+            DiagramToolbar(annotating: annotator.annotating,
+                           zoomOut: { zoom.zoomOut() }, zoomIn: { zoom.zoomIn() }, fit: { zoom.fit() },
+                           annotate: annotations != nil && (!readOnly || annotator.annotating) ? { annotator.toggle() } : nil,
+                           open: nil) {
+                Button("Actual Size") { zoom.actualSize() }
+                Divider()
+                Button("Copy Image") { copy(picture) }
+                Button("Save As…") { save(picture) }
+            }
         }
-        .foregroundStyle(theme.text)
-        .padding(.horizontal, 20).frame(height: 38)
+        .padding(.leading, 14).padding(.trailing, 2).frame(height: 44)
     }
 
     /// Annotate mode and waiting annotations' marks, over the diagram.
@@ -149,9 +156,16 @@ struct DiagramPicture: Equatable {
     /// The header's description: the kind of diagram and its size.
     var description: String {
         let kind = switch diagram.graph {
-        case .success(.flowchart): "flowchart"
-        case .success(.sequence): "sequence diagram"
-        default: "state diagram"
+        case .success(.flowchart): "Flowchart"
+        case .success(.sequence): "Sequence diagram"
+        case .success(.classDiagram): "Class diagram"
+        case .success(.erDiagram): "ER diagram"
+        case .success(.mindmap): "Mindmap"
+        case .success(.pie): "Pie chart"
+        case .success(.gantt): "Gantt chart"
+        case .success(.timeline): "Timeline"
+        case .success(.state): "State diagram"
+        case .failure: "Diagram"
         }
         return "\(kind) · \(Int(size.width.rounded())) × \(Int(size.height.rounded()))"
     }

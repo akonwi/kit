@@ -1,6 +1,6 @@
 import AppKit
 import KitMermaid
-import KitMermaidScene
+@testable import KitMermaidScene
 import KitTranscript
 import Testing
 @testable import Kit
@@ -15,7 +15,12 @@ struct DiagramPaneTests {
     /// The source's diagram as the pane draws it, at a Retina screen's scale.
     private func drawn(_ source: String, dark: Bool = true) throws -> DiagramPicture {
         let diagram = MermaidDiagram(source: source)
-        return DiagramPicture(diagram: diagram, content: try DiagramContent.of(diagram).get(),
+        let fonts = MermaidGraphic.Fonts.app()
+        // Long enough for a busy machine; the app's own limit is a fraction
+        // of a second.
+        let graphic = try MermaidGraphicCache().graphic(diagram.graph.get(), source: source, fonts: fonts,
+                                                        budget: LayoutBudget(.seconds(30))).result.get()
+        return DiagramPicture(diagram: diagram, content: DiagramContent(graphic: graphic, fonts: fonts),
                               theme: MicaTheme(dark: dark), displayScale: 2)
     }
 
@@ -64,7 +69,7 @@ struct DiagramPaneTests {
 
     @Test func drawsSharpAtEachZoomWithinTheImageLimits() throws {
         let picture = try drawn(flow)
-        #expect(picture.description == "flowchart · \(Int(picture.size.width.rounded())) × \(Int(picture.size.height.rounded()))")
+        #expect(picture.description == "Flowchart · \(Int(picture.size.width.rounded())) × \(Int(picture.size.height.rounded()))")
         #expect(picture.renderScale(zoom: 0.5) == 2)
         #expect(picture.renderScale(zoom: 1) == 2)
         #expect(picture.renderScale(zoom: 1.25) == 3)
@@ -126,7 +131,7 @@ struct DiagramPaneTests {
         let picture = DiagramPicture(diagram: diagram, content: content, theme: MicaTheme(dark: true), displayScale: 2)
         #expect(picture.size == graphic.size)
         #expect(picture.description
-            == "state diagram · \(Int(graphic.size.width.rounded())) × \(Int(graphic.size.height.rounded()))")
+            == "State diagram · \(Int(graphic.size.width.rounded())) × \(Int(graphic.size.height.rounded()))")
         for case .node(.box, let rect) in graphic.elements {
             #expect(graphic.part(at: CGPoint(x: rect.midX, y: rect.midY))?.target == .state)
         }
@@ -150,7 +155,7 @@ struct DiagramPaneTests {
         let graphic = content.graphic
         let picture = DiagramPicture(diagram: diagram, content: content, theme: MicaTheme(dark: false), displayScale: 2)
         #expect(picture.description
-            == "sequence diagram · \(Int(graphic.size.width.rounded())) × \(Int(graphic.size.height.rounded()))")
+            == "Sequence diagram · \(Int(graphic.size.width.rounded())) × \(Int(graphic.size.height.rounded()))")
         var shapes: [Part] = []
         for case .node(_, let rect) in graphic.elements {
             if let part = graphic.part(at: CGPoint(x: rect.midX, y: rect.midY)) { shapes.append(part) }
@@ -171,7 +176,7 @@ struct DiagramPaneTests {
         let picture = DiagramPicture(diagram: diagram, content: content, theme: MicaTheme(dark: false), displayScale: 2)
         #expect(picture.size == graphic.size)
         #expect(picture.description
-            == "flowchart · \(Int(graphic.size.width.rounded())) × \(Int(graphic.size.height.rounded()))")
+            == "Flowchart · \(Int(graphic.size.width.rounded())) × \(Int(graphic.size.height.rounded()))")
         var nodes: [Part] = []
         for case .node(_, let rect) in graphic.elements {
             if let part = graphic.part(at: CGPoint(x: rect.midX, y: rect.midY)) { nodes.append(part) }
@@ -187,7 +192,7 @@ struct DiagramPaneTests {
         let groupedGraphic = framed.graphic
         let groupedPicture = DiagramPicture(diagram: grouped, content: framed, theme: MicaTheme(dark: false),
                                             displayScale: 2)
-        #expect(groupedPicture.description.hasPrefix("flowchart · "))
+        #expect(groupedPicture.description.hasPrefix("Flowchart · "))
         var titles: [Part] = []
         for case .text(_, let point, .group) in groupedGraphic.elements {
             if let part = groupedGraphic.part(at: point) { titles.append(part) }

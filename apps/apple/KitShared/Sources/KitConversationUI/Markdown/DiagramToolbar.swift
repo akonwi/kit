@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The controls in a diagram's card: zoom, fit, annotate and open. They keep
-/// this order, before the card's Copy. In a card too narrow for them all,
-/// Open stays and the rest move into More.
-public struct DiagramToolbar: View {
+/// A diagram's controls, in its card and where it's opened alone: zoom, fit,
+/// annotate and open, in this order, then More when the diagram has other
+/// actions. Where they don't all fit, Open stays and the rest move into More.
+public struct DiagramToolbar<Extra: View>: View {
     @Environment(\.conversationTheme) private var theme
     private let annotating: Bool
     private let zoomOut: () -> Void
@@ -11,20 +11,24 @@ public struct DiagramToolbar: View {
     private let fit: () -> Void
     private let annotate: (() -> Void)?
     private let open: (() -> Void)?
+    private let extra: Extra
 
     /// - Parameters:
     ///   - annotating: Whether a click picks a part to comment on.
     ///   - annotate: Starts or stops picking parts; nil offers no Annotate,
     ///     for a diagram outside a session that takes comments.
     ///   - open: Opens the diagram on its own; nil offers no Open.
+    ///   - extra: Menu items for the diagram's other actions.
     public init(annotating: Bool = false, zoomOut: @escaping () -> Void, zoomIn: @escaping () -> Void,
-                fit: @escaping () -> Void, annotate: (() -> Void)?, open: (() -> Void)?) {
+                fit: @escaping () -> Void, annotate: (() -> Void)?, open: (() -> Void)?,
+                @ViewBuilder extra: () -> Extra) {
         self.annotating = annotating
         self.zoomOut = zoomOut
         self.zoomIn = zoomIn
         self.fit = fit
         self.annotate = annotate
         self.open = open
+        self.extra = extra()
     }
 
     public var body: some View {
@@ -37,24 +41,33 @@ public struct DiagramToolbar: View {
                     .accessibilityLabel("Zoom to fit")
                 if let annotate { button(annotateTitle, .chatCircle, selected: annotating, action: annotate) }
                 openButton
+                if Extra.self != EmptyView.self { more { extra } }
             }
             HStack(spacing: 0) {
                 openButton
-                Menu {
+                more {
                     Button("Zoom Out", action: zoomOut)
                     Button("Zoom In", action: zoomIn)
                     Button("Zoom to Fit", action: fit)
                     if let annotate { Button(annotating ? "Stop Annotating" : "Annotate", action: annotate) }
-                } label: {
-                    ConversationIconView(.dotsThree, size: 15).foregroundStyle(theme.muted)
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                    if Extra.self != EmptyView.self {
+                        Divider()
+                        extra
+                    }
                 }
-                .menuIndicator(.hidden)
-                .buttonStyle(.plain)
-                .accessibilityLabel("More diagram actions")
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func more(@ViewBuilder _ items: () -> some View) -> some View {
+        Menu(content: items) {
+            ConversationIconView(.dotsThree, size: 15).foregroundStyle(theme.muted)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .menuIndicator(.hidden)
+        .buttonStyle(.plain)
+        .accessibilityLabel("More diagram actions")
     }
 
     private var annotateTitle: String { annotating ? "Stop annotating the diagram" : "Annotate the diagram" }
@@ -67,6 +80,14 @@ public struct DiagramToolbar: View {
         Button(action: action) { ConversationIconView(icon, size: 15, label: title) }
             .buttonStyle(ToolStyle(selected: selected, title: title))
             .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+extension DiagramToolbar where Extra == EmptyView {
+    public init(annotating: Bool = false, zoomOut: @escaping () -> Void, zoomIn: @escaping () -> Void,
+                fit: @escaping () -> Void, annotate: (() -> Void)?, open: (() -> Void)?) {
+        self.init(annotating: annotating, zoomOut: zoomOut, zoomIn: zoomIn, fit: fit, annotate: annotate, open: open,
+                  extra: { EmptyView() })
     }
 }
 

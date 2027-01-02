@@ -161,7 +161,9 @@ label and value, put them over it; the boards don't draw this.
 
 - **compare:** centre options, keep criteria leading and tint the preferred
   column as a band. Use a check for yes and muted dash for no. If the grid
-  overflows, pin the criteria column (up to 140 pt) while options scroll. Use a 30 pt
+  overflows, pin the criteria column (up to 140 pt) while options scroll. On
+  iPhone, shade each edge that has more options past it, so the scroll shows
+  even where no column is cut. Use a 30 pt
   header and 32 pt rows at standard size.
 - **decision:** put status and date above the options. A filled dot marks
   the choice, a cross a ruled-out option and a ring an alternative. Keep
@@ -207,6 +209,10 @@ the diagram kind, title when present, source and named controls to VoiceOver.
   Wheel scrolling and one-finger swipes stay with the transcript.
 - Open the original direction in a tab beside Agent or a full-screen
   viewer in Chat. Offer image copy and PNG export from the viewer.
+- Give the Mac viewer the card's toolbar without Open, and a More menu with
+  **Actual Size**, **Copy Image** and **Save As…**. Put it on the header
+  beside the diagram's kind and size, without the glass group board 08
+  draws, as in the other panes.
 
 ### Inspect a part (08)
 
