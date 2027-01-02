@@ -85,7 +85,7 @@ struct DiagramAnnotationLayer: View {
         let annotator = annotator, draft = draft, source = source
         let content = DiagramCommentBox(annotator: annotator, name: name(selected),
                                         add: { annotator.commit(to: draft, source: source) })
-            .popoverCard(theme)
+            .glassPopover(theme)
         popover.show(anchor: frame, parent: window, edge: roomBelow < Self.roomForComment ? .above : .below,
                      content: content) {
             if annotator.selected == selected { annotator.deselect() }
@@ -261,7 +261,7 @@ struct DiagramCommentBox: View {
     static let width: CGFloat = 340
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CommentBoxStyle.spacing) {
             Text(name)
                 .font(.kit(size: 11, design: .monospaced)).foregroundStyle(theme.muted)
                 .lineLimit(2).truncationMode(.tail)
@@ -280,9 +280,8 @@ struct DiagramCommentBox: View {
                     .disabled(empty || dictating)
             }
         }
-        .padding(.horizontal, 12).padding(.vertical, 10)
+        .padding(CommentBoxStyle.padding)
         .frame(width: Self.width)
-        .background(theme.surface)
         .onAppear { focusRequest += 1 }
         .onDisappear { dictationSlot.reset() }
     }

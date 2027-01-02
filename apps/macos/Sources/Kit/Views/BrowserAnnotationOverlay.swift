@@ -200,34 +200,34 @@ struct BrowserAnnotationCommentBox: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             crumbs.disabled(dictating)
-            DictatedCommentField(text: $session.comment, focused: $focused, focusRequest: focusRequest,
-                                 prompt: "Comment on this element…",
-                                 accessibilityLabel: "Comment on the selected element", submit: add, cancel: cancel,
-                                 up: { stepIfEmpty(.parent) }, down: { stepIfEmpty(.child) })
-                .environment(\.dictationSlot, dictationSlot)
-            if #available(macOS 26, *), dictation.hasNotice { DictationNotice(dictation: dictation) }
-            if let error = session.error {
-                Text(error).font(.kit(size: 11)).foregroundStyle(theme.danger)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            HStack(spacing: 8) {
-                Toggle("Attach screenshot", isOn: $session.attachScreenshot)
-                    .toggleStyle(.checkbox)
-                    .font(.kit(size: 12)).foregroundStyle(theme.muted)
-                    .lineLimit(1).fixedSize()
-                Spacer(minLength: 4)
-                if session.adding { KitSpinner() }
-                Button("Cancel", action: cancel).buttonStyle(MicaActionStyle(kind: .secondary))
-                Button("Save", action: add)
-                    .buttonStyle(MicaActionStyle(kind: .primary))
-                    .disabled(session.comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || session.adding
-                              || dictating)
+            Toggle("Attach screenshot", isOn: $session.attachScreenshot)
+                .toggleStyle(.checkbox)
+                .font(.kit(size: 13)).foregroundStyle(theme.text)
+                .lineLimit(1).fixedSize()
+            VStack(alignment: .leading, spacing: CommentBoxStyle.spacing) {
+                DictatedCommentField(text: $session.comment, focused: $focused, focusRequest: focusRequest,
+                                     prompt: "Comment on this element…",
+                                     accessibilityLabel: "Comment on the selected element", submit: add, cancel: cancel,
+                                     up: { stepIfEmpty(.parent) }, down: { stepIfEmpty(.child) })
+                    .environment(\.dictationSlot, dictationSlot)
+                if #available(macOS 26, *), dictation.hasNotice { DictationNotice(dictation: dictation) }
+                if let error = session.error {
+                    Text(error).font(.kit(size: 11)).foregroundStyle(theme.danger)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                HStack(spacing: 8) {
+                    Spacer(minLength: 4)
+                    if session.adding { KitSpinner() }
+                    Button("Cancel", action: cancel).buttonStyle(MicaActionStyle(kind: .secondary))
+                    Button("Comment", action: add)
+                        .buttonStyle(MicaActionStyle(kind: .primary))
+                        .disabled(session.comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || session.adding
+                                  || dictating)
+                }
             }
         }
-        .padding(.horizontal, 12).padding(.vertical, 10)
-        .background(theme.surface, in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(theme.strongBorder, lineWidth: 1))
-        .shadow(color: .black.opacity(0.14), radius: 12, y: 4)
+        .padding(CommentBoxStyle.padding)
+        .glassPanel(theme)
         .onAppear { focusRequest += 1 }
         .onDisappear { dictationSlot.reset() }
         // Words said about one element don't go to another.
@@ -296,10 +296,8 @@ struct BrowserAnnotationCommentBox: View {
                     Text(crumb)
                         .foregroundStyle(current ? theme.text : theme.muted)
                         .padding(.horizontal, 4).padding(.vertical, 1)
-                        .background(current ? theme.hover : .clear, in: RoundedRectangle(cornerRadius: 3))
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(InkButtonStyle(selected: current))
                 .disabled(current)
                 .help(current ? "Selected" : "Select \(crumb)")
             }
@@ -315,20 +313,15 @@ private struct StepButton: View {
     let icon: Icon
     let help: String
     let action: () -> Void
-    @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
             IconView(icon, size: 11)
                 .foregroundStyle(theme.text)
                 .frame(width: 20, height: 18)
-                .background(hovering && enabled ? theme.hover : .clear, in: RoundedRectangle(cornerRadius: 3))
-                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(theme.border))
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(InkButtonStyle())
         .opacity(enabled ? 1 : 0.4)
-        .onHover { hovering = $0 }
         .help(help)
         .accessibilityLabel(help)
     }

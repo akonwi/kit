@@ -18,7 +18,7 @@ struct AnnotationInput: View {
     @Environment(\.sessionReadOnly) private var readOnly
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CommentBoxStyle.spacing) {
             if #available(macOS 26, *), dictation.listening {
                 HStack(spacing: 8) {
                     DictationStrip(dictation: dictation, done: finishDictation, cancelled: focusEditorAtEnd, size: 13)
@@ -50,9 +50,8 @@ struct AnnotationInput: View {
                     .buttonStyle(MicaActionStyle(kind: .primary))
                     .disabled(!FileAnnotation.validBody(annotations.draft) || annotations.uncertain || dictating || readOnly)
             }
-        }.padding(.horizontal, 12).padding(.vertical, 10)
-            .background(theme.raised, in: RoundedRectangle(cornerRadius: 4))
-            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(focused || dictating ? theme.accent.opacity(0.6) : theme.strongBorder, lineWidth: 1))
+        }.padding(CommentBoxStyle.padding)
+            .solidPanel(theme)
             .disabled(annotations.pending)
             .onAppear { focusRequest += 1 }
             .onDisappear { dictationSlot.reset() }

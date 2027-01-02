@@ -19,6 +19,7 @@ public struct MicaActionStyle: ButtonStyle {
     private struct Action: View {
         @Environment(\.conversationTheme) private var theme
         @Environment(\.isEnabled) private var enabled
+        @Environment(\.colorScheme) private var scheme
         @State private var hovering = false
         #if os(iOS)
         @ScaledMetric(relativeTo: .body) private var labelSize = 17.0
@@ -64,14 +65,23 @@ public struct MicaActionStyle: ButtonStyle {
                 return theme.text.opacity(pressed ? 0.84 : hovered ? 0.92 : 1)
             case .secondary:
                 #if os(macOS)
-                // Mica's active fill sits between the hover and border neutrals.
-                return theme.hover.mix(with: theme.border, by: pressed ? 0.8 : hovered ? 0.6 : 1.0 / 3)
+                return ink(pressed ? .secondaryPress : hovered ? .secondaryHover : .secondary)
                 #else
                 return theme.text.opacity(pressed ? 0.12 : 0.06)
                 #endif
             case .plain:
-                return pressed || hovered ? theme.hover : .clear
+                #if os(macOS)
+                return pressed ? ink(.press) : hovered ? ink(.hover) : .clear
+                #else
+                return pressed ? theme.hover : .clear
+                #endif
             }
         }
+
+        #if os(macOS)
+        private func ink(_ fill: InkFill) -> Color {
+            theme.text.opacity(fill.opacity(dark: theme.dark ?? (scheme == .dark)))
+        }
+        #endif
     }
 }

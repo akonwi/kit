@@ -32,7 +32,7 @@ struct TextCommentBox: View {
     static let width: CGFloat = 340
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CommentBoxStyle.spacing) {
             TextCommentQuote(text: quote, lineLimit: 2)
             DictatedCommentField(text: $editor.comment, focused: $focused, focusRequest: focusRequest, prompt: "Add a comment…",
                                  accessibilityLabel: "Comment on the selected text", submit: add, cancel: cancel)
@@ -42,7 +42,6 @@ struct TextCommentBox: View {
                 if let delete {
                     Button("Delete", action: delete).buttonStyle(.plain)
                         .font(.kit(size: 13)).foregroundStyle(theme.danger)
-                        .padding(.horizontal, 8)
                 }
                 Spacer(minLength: 4)
                 Button("Cancel", action: cancel).buttonStyle(MicaActionStyle(kind: .secondary))
@@ -51,9 +50,8 @@ struct TextCommentBox: View {
                     .disabled(empty || dictating)
             }
         }
-        .padding(.horizontal, 12).padding(.vertical, 10)
+        .padding(CommentBoxStyle.padding)
         .frame(width: Self.width)
-        .background(theme.surface)
         .onAppear { focusRequest += 1 }
         .onDisappear { dictationSlot.reset() }
     }
