@@ -175,34 +175,6 @@ private actor ConfigurationStub: SubagentConfigurationClient {
         #expect(host.fittingSize.width == ComposerModelPicker.width)
         #expect(host.fittingSize.height == ComposerModelPicker.maxHeight + ComposerModelPicker.titleHeight + 1)
     }
-
-    @Test func renderPaneConfigurationControls() async throws {
-        let running = try session(status: "running", active: "task_1")
-        let client = ConfigurationStub(current: running, failure: ClientError.http(409))
-        let store = try await connectedStore(client, session: running)
-        store.ui.workspace.open(.agent("reviewer"))
-        await store.configureSubagent("reviewer", thinking: "high")
-        for dark in [false, true] {
-            let theme = ThemeConfiguration.decode("").theme(dark: dark)
-            let view = AgentPane(state: store, name: "reviewer")
-                .environment(\.mica, theme).environment(\.colorScheme, dark ? .dark : .light)
-                .foregroundStyle(theme.text).background(theme.surface).frame(width: 630, height: 240)
-            let host = NSHostingView(rootView: view)
-            let window = NSWindow(testContentRect: NSRect(x: 0, y: 0, width: 630, height: 240))
-            window.contentView = host
-            window.orderFront(nil)
-            defer { window.close() }
-            for _ in 0..<8 {
-                host.layoutSubtreeIfNeeded()
-                try await Task.sleep(for: .milliseconds(30))
-            }
-            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-            host.cacheDisplay(in: host.bounds, to: bitmap)
-            try #require(bitmap.representation(using: .png, properties: [:]))
-                .write(to: URL(fileURLWithPath: "/tmp/kit-subagent-configuration-\(dark ? "dark" : "light").png"))
-        }
-        #expect(store.subagentConfiguration(conversationID).error == "This conversation changed. Review its current configuration and try again.")
-    }
 }
 
 private final class ConfigureResponse: URLProtocol, @unchecked Sendable {

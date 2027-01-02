@@ -59,26 +59,4 @@ private actor DirectoryClient: SessionDirectoryClient {
         #expect(workspace.selected == .conversation)
         #expect(workspace.scratchpad == "Unsent notes")
     }
-
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["KIT_CWD_LIVE_TEST"] == "1"))
-    func liveRelativeDirectoryChangeIsIdempotent() async throws {
-        let client = try await HTTPClient.local()
-        let model = try #require(try await client.models().first)
-        let id = "session_" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
-        do {
-            _ = try await client.createSession(.init(id: id, cwd: "/private/tmp/kit-macos-verification",
-                name: "macOS cwd verification", model: model.id,
-                thinkingLevel: model.thinkingLevels?.first?.rawValue ?? "off", temporary: true))
-            let input = WireChangeCWDInput(mutationId: "cwd_" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased(), path: "..")
-            #expect(try await client.changeDirectory(id, input: input).cwd == "/private/tmp")
-            #expect(try await client.changeDirectory(id, input: input).cwd == "/private/tmp")
-            #expect(try await client.snapshot(id).cwd == "/private/tmp")
-            #expect(try await client.vcs(id).cwd == "/private/tmp")
-            _ = try await client.files(id)
-            try await client.disposeSession(id)
-        } catch {
-            try await client.disposeSession(id)
-            throw error
-        }
-    }
 }

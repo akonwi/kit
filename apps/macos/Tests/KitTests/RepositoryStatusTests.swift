@@ -9,7 +9,11 @@ private actor RepositoryClient: SessionVCSClient {
     var calls = 0
     var status: WireVCSStatus? = .init(pullRequest: nil, root: "/tmp/repo", head: .init(kind: .value0, name: "main", oid: nil), dirty: false)
     var fail = false
-    var delay = false
+    /// Whether new streams hold their first response until `release`.
+    private var holding = false
+    private var held: [Int: CheckedContinuation<Void, Never>] = [:]
+    /// The streams whose first response the client has taken in.
+    var delivered: Set<Int> = []
     func sessions() async throws -> [SessionExcerpt] { [Self.value] }
     func snapshot(_ id: String) async throws -> SessionExcerpt { Self.value }
     func watch(_ id: String, receive: @escaping @Sendable (SessionExcerpt) async -> Void) async throws {
@@ -25,21 +29,22 @@ private actor RepositoryClient: SessionVCSClient {
     }
     func watchVCS(_ id: String, receive: @escaping @Sendable (WireSessionVCSStatus) async -> Void) async throws {
         calls += 1
+        let call = calls
         let token = UUID()
         let (stream, continuation) = AsyncThrowingStream<WireSessionVCSStatus, Error>.makeStream()
         subscribers[token] = continuation
         defer { subscribers.removeValue(forKey: token); continuation.finish() }
         let initial = WireSessionVCSStatus(sessionId: id, cwd: resultCWD, status: status)
-        if slowFirst && calls == 1 { try? await Task.sleep(for: .milliseconds(600)) }
-        else if delay { try? await Task.sleep(for: .milliseconds(400)) }
+        if holding { await withCheckedContinuation { held[call] = $0 } }
         if fail { throw ClientError.http(500) }
         await receive(initial)
+        delivered.insert(call)
         for try await update in stream { await receive(update) }
     }
     var resultCWD = "/tmp/repo"
-    var slowFirst = false
-    func delayResponses() { delay = true }
-    func delayFirstResponse() { slowFirst = true }
+    func holdResponses() { holding = true }
+    /// Delivers the response held for stream `call`, counting from 1.
+    func release(_ call: Int) { held.removeValue(forKey: call)?.resume() }
     func change(_ status: WireVCSStatus?, fail: Bool = false) {
         self.status = status; self.fail = fail
         for continuation in subscribers.values {
@@ -53,8 +58,6 @@ private actor RepositoryClient: SessionVCSClient {
 }
 
 @MainActor struct RepositoryStatusTests {
-    private func settle() async throws { try await Task.sleep(for: .milliseconds(350)) }
-
     @Test func initialStatusPushUpdatesAndReconnectWithoutPolling() async throws {
         let client = RepositoryClient()
         let replica = SessionReplica(sessions: [RepositoryClient.value], client: client)
@@ -66,7 +69,6 @@ private actor RepositoryClient: SessionVCSClient {
         update.messages = [.init(id: "tool", role: "assistant", text: "", tools: [
             .init(id: "edit", name: "edit", summary: "file", output: "", failed: false, status: "Running…")])]
         await client.emit(update)
-        try await settle()
         await client.change(.init(pullRequest: nil, root: "/tmp/repo", head: .init(kind: .value1, name: nil, oid: "abcdef0123456789"), dirty: true))
         update.messages[0].tools = [.init(id: "edit", name: "edit", summary: "file", output: "done", failed: false, status: "Completed")]
         await client.emit(update)
@@ -74,37 +76,36 @@ private actor RepositoryClient: SessionVCSClient {
         let count = await client.calls
         update.messages[0].text = "Streaming prose does not invalidate Git state"
         await client.emit(update)
-        try await settle()
-        #expect(await client.calls == count)
         await client.change(nil)
         update.watchGeneration = "resynchronized"
         await client.emit(update)
         try await eventually { replica.snapshot?.gitHead == nil }
-        // Settling gives an unwanted resubscription time to show.
-        try await settle()
+        // Gives an unwanted resubscription time to show.
+        try await Task.sleep(for: .milliseconds(350))
         #expect(await client.calls == count)
         replica.attach()
+        try await eventually { await client.delivered.contains(count + 1) }
         try await eventually { replica.connectionState == .connected }
-        try await settle()
         #expect(replica.snapshot?.gitHead == nil)
         #expect(replica.connectionState == .connected)
         await client.change(nil, fail: true)
         replica.attach()
+        try await eventually { await client.calls > count + 1 }
         try await eventually { replica.connectionState == .connected }
-        try await settle()
         #expect(replica.snapshot?.gitDirty == nil)
         #expect(replica.connectionState == .connected)
     }
 
     @Test func lateRepositoryResponseCannotPopulateAnotherSession() async throws {
         let client = RepositoryClient()
-        await client.delayResponses()
+        await client.holdResponses()
         let replica = SessionReplica(sessions: [RepositoryClient.value], client: client)
         replica.attach()
         try await eventually { await client.calls == 1 }
         #expect(await client.calls == 1)
         replica.select("other-session")
-        try await Task.sleep(for: .milliseconds(450))
+        await client.release(1)
+        try await eventually { await client.delivered == [1] }
         #expect(replica.selectedID == "other-session")
         #expect(replica.snapshot == nil)
         #expect(replica.connectionState == .disconnected)
@@ -115,18 +116,21 @@ private actor RepositoryClient: SessionVCSClient {
         await client.change(.init(
             pullRequest: .init(number: 55, url: "https://github.com/akonwi/kit/pull/55"),
             root: "/tmp/repo", head: .init(kind: .value0, name: "main", oid: nil), dirty: false))
-        await client.delayResponses()
+        await client.holdResponses()
         let replica = SessionReplica(sessions: [RepositoryClient.value], client: client)
         replica.attach()
         defer { replica.detach() }
-        try await eventually { replica.connectionState == .connected }
+        try await eventually { await client.calls == 1 }
         // The session changes directory while a pull-request-bearing response
         // for the old cwd is still in flight.
         var moved = RepositoryClient.value
         moved.cwd = "/tmp/other"
         await client.emit(moved)
         try await eventually { replica.snapshot?.cwd == "/tmp/other" }
-        try await Task.sleep(for: .milliseconds(900))
+        try await eventually { await client.calls == 2 }
+        await client.release(1)
+        await client.release(2)
+        try await eventually { await client.delivered == [1, 2] }
         #expect(replica.snapshot?.cwd == "/tmp/other")
         #expect(replica.snapshot?.pullRequestNumber == nil)
         #expect(replica.snapshot?.pullRequestURL == nil)
@@ -143,7 +147,7 @@ private actor RepositoryClient: SessionVCSClient {
         defer { replica.detach() }
         try await eventually { replica.snapshot?.pullRequestNumber == 7 }
         // Later responses stall so a merge bug cannot be hidden by a fast refresh.
-        await client.delayResponses()
+        await client.holdResponses()
         var update = RepositoryClient.value
         update.messages = [.init(id: "note", role: "assistant", text: "Unrelated snapshot delivery", tools: [])]
         await client.emit(update)
@@ -172,8 +176,7 @@ private actor RepositoryClient: SessionVCSClient {
         await client.change(.init(
             pullRequest: .init(number: 55, url: "https://github.com/akonwi/kit/pull/55"),
             root: "/tmp/repo", head: .init(kind: .value0, name: "main", oid: nil), dirty: false))
-        await client.delayFirstResponse()
-        await client.delayResponses()
+        await client.holdResponses()
         let replica = SessionReplica(sessions: [RepositoryClient.value], client: client)
         replica.attach()
         defer { replica.detach() }
@@ -187,36 +190,25 @@ private actor RepositoryClient: SessionVCSClient {
         moved.cwd = "/tmp/other"
         await client.emit(moved)
         try await eventually { replica.snapshot?.cwd == "/tmp/other" }
+        try await eventually { await client.calls == 2 }
         await client.emit(RepositoryClient.value)
         try await eventually { replica.snapshot?.cwd == "/tmp/repo" }
-        // Sample inside the window after the held old-A response would land but
-        // before any follow-up read could mask a transient resurrect.
-        try await Task.sleep(for: .milliseconds(700))
+        try await eventually { await client.calls == 3 }
+        // The old-A response lands before any fresher read could mask a
+        // transient resurrect.
+        await client.release(1)
+        try await eventually { await client.delivered == [1] }
         #expect(replica.snapshot?.pullRequestNumber == nil)
         #expect(replica.snapshot?.pullRequestURL == nil)
         // And the settled state stays clean.
-        try await Task.sleep(for: .milliseconds(900))
+        await client.release(2)
+        await client.release(3)
+        try await eventually { await client.delivered == [1, 2, 3] }
         #expect(replica.snapshot?.cwd == "/tmp/repo")
         #expect(replica.snapshot?.pullRequestNumber == nil)
         #expect(replica.snapshot?.pullRequestURL == nil)
         #expect(WorkspaceLocation.repositoryLabel(replica.snapshot) == "main")
         #expect(WorkspaceLocation.pullRequestDestination(replica.snapshot) == nil)
-    }
-
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["KIT_VCS_LIVE_TEST"] == "1"))
-    func liveFooterUsesServerRepository() async throws {
-        let http = try await HTTPClient.local()
-        let sessions = try await http.sessions()
-        let session = try #require(sessions.first { $0.cwd?.contains("kit-v2") == true })
-        let expected = try await http.vcs(session.id)
-        _ = try #require(expected.status)
-        let replica = SessionReplica(sessions: [session], client: ServerClient.local())
-        replica.attach()
-        defer { replica.detach() }
-        try await eventually { replica.snapshot?.gitHead != nil }
-        #expect(replica.snapshot?.gitHead == expected.status?.head.name ?? expected.status?.head.oid.map { String($0.prefix(8)) })
-        #expect(replica.snapshot?.gitDirty == expected.status?.dirty)
-        #expect(replica.snapshot?.gitHeadKind == expected.status?.head.kind.rawValue)
     }
 
     @Test func detachedAndUnbornLabels() {

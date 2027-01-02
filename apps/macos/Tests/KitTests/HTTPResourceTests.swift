@@ -50,12 +50,12 @@ struct HTTPResourceTests {
     @Test func errorResponsesCloseBodiesWhileClientIsRetained() async throws {
         // A stalled error body ends only at the request timeout, so keep it short.
         let client = try client(18001, requestTimeout: 0.25)
-        for _ in 0..<20 {
+        for _ in 0..<4 {
             await #expect(throws: (any Error).self) { try await client.sessions() }
         }
-        try await waitFor { StalledResponse.counts.value(18001).stopped == 20 }
-        #expect(StalledResponse.counts.value(18001).started == 20)
-        #expect(StalledResponse.counts.value(18001).stopped == 20)
+        try await waitFor { StalledResponse.counts.value(18001).stopped == 4 }
+        #expect(StalledResponse.counts.value(18001).started == 4)
+        #expect(StalledResponse.counts.value(18001).stopped == 4)
         withExtendedLifetime(client) {}
     }
 

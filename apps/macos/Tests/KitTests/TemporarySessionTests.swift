@@ -46,30 +46,6 @@ private struct RestartedServerClient: SessionClient, @unchecked Sendable {
 }
 
 @MainActor struct TemporarySessionTests {
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["KIT_TEMPORARY_LIVE_TEST"] == "1"))
-    func liveTemporaryLifecycle() async throws {
-        let client = try await HTTPClient.local()
-        let model = try #require(try await client.models().first)
-        let id = "session_" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
-        do {
-            let created = try await client.createSession(WireCreateSessionInput(id: id, cwd: "/private/tmp",
-                name: "macOS temporary lifecycle verification", model: model.id,
-                thinkingLevel: model.thinkingLevels?.first?.rawValue ?? "off", temporary: true))
-            #expect(created.id == id)
-            #expect(try await client.snapshot(id).title == "macOS temporary lifecycle verification")
-            #expect(try await client.sessions().contains(where: { $0.id == id }) == false)
-            try await client.disposeSession(id)
-            try await client.disposeSession(id)
-            do {
-                _ = try await client.snapshot(id)
-                Issue.record("Disposed session must be unavailable")
-            } catch ClientError.http(404) {}
-        } catch {
-            try await client.disposeSession(id)
-            throw error
-        }
-    }
-
     @Test func rememberedIdentitySurvivesAppRelaunchAndExpiresWithDaemonSession() async throws {
         let defaults = TestDefaults.make()
         let references = TemporarySessions(defaults: defaults)

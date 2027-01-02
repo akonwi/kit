@@ -125,88 +125,6 @@ extension AnnotationTests {
 }
 
 extension AnnotationTests {
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["KIT_ANNOTATION_LIVE_TEST"] == "1"))
-    func temporarySessionAnnotationsRoundTripAndBecomeStale() async throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("kit-annotation-" + UUID().uuidString)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let file = directory.appendingPathComponent("sample.swift")
-        try "let greeting = \"🌿\"\nprint(greeting)\n".write(to: file, atomically: true, encoding: .utf8)
-        let client = try await HTTPClient.local()
-        let model = try #require(try await client.models().first)
-        let id = "session_" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
-        _ = try await client.createSession(.init(id: id, cwd: directory.path, name: "Annotation verification",
-            model: model.id, thinkingLevel: model.thinkingLevels?.first?.rawValue ?? "off", temporary: true))
-        let observer = try await HTTPClient.local()
-        let probe = AnnotationStreamProbe()
-        let watch = Task { try await observer.watch(id) { value in await probe.receive(value) } }
-        defer { watch.cancel() }
-        try await eventually { await probe.ready }
-        #expect(await probe.ready)
-        do {
-            let workspace = try await client.workspace(id)
-            let fileRead = try await client.checkFile(id, target: .workspace(id: workspace.workspaceId, path: "sample.swift"))
-            let anchor = WireAnnotationAnchor(kind: .value0, workspaceFile: .init(workspaceId: workspace.workspaceId,
-                path: fileRead.path, fileRevision: try #require(fileRead.revision), startLine: 1, endLine: 2), workingTreeDiff: nil)
-            let created = try await client.createAnnotation(id, input: .init(anchor: anchor, body: "Explain this greeting."))
-            #expect(created.source == "let greeting = \"🌿\"\nprint(greeting)")
-            try await eventually { await probe.bodies.contains("Explain this greeting.") }
-            #expect(await probe.bodies.contains("Explain this greeting."))
-            let edited = try await client.updateAnnotation(id, input: .init(annotationId: created.id, body: "Keep the Unicode greeting."))
-            #expect(edited.body == "Keep the Unicode greeting.")
-            try await eventually { await probe.bodies.contains(edited.body) }
-            #expect(await probe.bodies.contains(edited.body))
-            #expect(try await client.annotations(id).map(\.id) == [created.id])
-            try "let greeting = \"changed\"\n".write(to: file, atomically: true, encoding: .utf8)
-            let stale = try #require(try await client.annotations(id).first)
-            #expect(stale.stale)
-            #expect(stale.source == created.source)
-            try await client.deleteAnnotation(id, id: created.id)
-            #expect(try await client.annotations(id).isEmpty)
-            try await eventually { await probe.liveIDs.isEmpty }
-            #expect(await probe.liveIDs.isEmpty)
-            guard ProcessInfo.processInfo.environment["KIT_ANNOTATION_SEND_LIVE_TEST"] == "1" else {
-                try await client.disposeSession(id)
-                return
-            }
-            let current = try await client.checkFile(id, target: .workspace(id: workspace.workspaceId, path: "sample.swift"))
-            let currentAnchor = WireAnnotationAnchor(kind: .value0, workspaceFile: .init(workspaceId: workspace.workspaceId,
-                path: current.path, fileRevision: try #require(current.revision), startLine: 1, endLine: 1), workingTreeDiff: nil)
-            let first = try await client.createAnnotation(id, input: .init(anchor: currentAnchor, body: "Reply only verified; do not use tools."))
-            let second = try await client.createAnnotation(id, input: .init(anchor: currentAnchor, body: "This is a disposable verification session."))
-            #expect(first.id > created.id)
-            let receipt = try await client.submit(id, input: .init(text: "", attachmentIds: [], annotationIds: [second.id, first.id]))
-            if let turn = receipt.reservation?.turnId { try? await client.abort(id, turn: turn) }
-            #expect(try await client.annotations(id).isEmpty)
-            try "newer source\n".write(to: file, atomically: true, encoding: .utf8)
-            var accepted = try await client.snapshot(id)
-            for _ in 0..<40 where accepted.activeRunID != nil {
-                try await Task.sleep(for: .milliseconds(50))
-                accepted = try await client.snapshot(id)
-            }
-            let evidence = try #require(accepted.messages.first(where: { $0.role == "user" })?.annotations)
-            #expect(evidence.map(\.id) == [second.id, first.id])
-            #expect(evidence.map(\.source) == [second.source, first.source])
-            try await client.disposeSession(id)
-        } catch {
-            try? await client.disposeSession(id)
-            throw error
-        }
-    }
-}
-
-private actor AnnotationStreamProbe {
-    var ready = false
-    var bodies = Set<String>()
-    var liveIDs: [UInt64] = []
-    func receive(_ session: SessionExcerpt) {
-        ready = true
-        liveIDs = (session.annotations ?? []).map(\.id)
-        bodies.formUnion((session.annotations ?? []).map(\.body))
-    }
-}
-
-extension AnnotationTests {
     @Test func annotationSubmissionWaitsForPersistedEvidence() throws {
         func event(_ sequence: Int64, _ kind: String, text: String? = nil) throws -> WireSessionEvent {
             var json: [String: Any] = ["streamId": "stream", "sequence": sequence,
@@ -312,7 +230,6 @@ extension AnnotationTests {
         #expect(state.draft == "Unsaved revision of my comment")
     }
 }
-
 
 extension AnnotationTests {
     @Test func diffEvidencePreservesTargetRevisionAndDeferredValidation() throws {

@@ -187,8 +187,16 @@ struct TabStripRevealTests {
 
     func resize(width: CGFloat) { window.setContentSize(NSSize(width: width, height: 300)) }
 
-    func settle(passes: Int = 15) async throws {
-        for _ in 0..<passes { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(30)) }
+    /// Lays the workspace out until the strip's tabs have held still.
+    func settle() async throws {
+        var last: [CGRect] = [], still = 0
+        try await eventually {
+            host.layoutSubtreeIfNeeded()
+            let now = (try? [viewport, strip.contentView.bounds, CGRect(x: 0, y: 0, width: contentWidth, height: 0), addButton]) ?? []
+            still = now.isEmpty || now != last ? 0 : still + 1
+            last = now
+            return still >= 8
+        }
     }
 
     private var views: [NSView] {
@@ -317,7 +325,7 @@ struct TileTabStripPresentationTests {
         // stays put as it narrows, until another tab is selected.
         for _ in 0..<40 where try strip.offset <= 442 {
             _ = region.redirect(try strip.wheel(at: CGPoint(x: 700, y: 17)))
-            try await strip.settle(passes: 2)
+            try await strip.settle()
         }
         let scrolled = try strip.offset
         #expect(scrolled > 442)

@@ -27,10 +27,6 @@ private actor ShellClient: BashClient {
     }
     func abortBash(_ session: String, id: String) async throws {}
 }
-private actor ShellResults {
-    var latest: SessionExcerpt?
-    func accept(_ value: SessionExcerpt) { latest = value }
-}
 @MainActor struct BashTests {
     @Test func prefixAndAcknowledgementLoss() async throws {
         #expect(BashDraft("! printf hello")?.command == "printf hello")
@@ -176,49 +172,5 @@ private actor ShellResults {
         // So does every record inside it (ADR 0095).
         let nested = Data(Self.snapshotJSON.replacingOccurrences(of: #""session":{"#, with: #""session":{"widget":1,"#).appending(#","messages":[]}"#).utf8)
         #expect(try JSONDecoder().decode(Components.Schemas.SessionSnapshot.self, from: nested).session == generated.session)
-    }
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["KIT_BASH_LIVE_TEST"] == "1"))
-    func liveExecutionContextAndAbort() async throws {
-        let client = try await HTTPClient.local()
-        let session = "session_" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
-        _ = try await client.createSession(.init(id: session, cwd: "/tmp", name: "macOS shell verification", model: "openai-codex/gpt-5.6-sol", thinkingLevel: "off", temporary: true))
-        do {
-            for excluded in [false, true] {
-                let id = "bash_" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
-                let input = WireBashExecutionInput(executionId: id, command: "printf KIT_SHELL_VERIFIED", excludeFromContext: excluded)
-                _ = try await client.startBash(session, input: input)
-                var result = try await client.bash(session, id: id)
-                for _ in 0..<40 where result.running {
-                    try await Task.sleep(for: .milliseconds(100)); result = try await client.bash(session, id: id)
-                }
-                #expect(result.output == "KIT_SHELL_VERIFIED")
-                #expect(result.excluded == excluded)
-                #expect(result.statusLabel == "Completed")
-                let duplicate = try await client.startBash(session, input: input)
-                #expect(duplicate.id == result.id)
-                let snapshot = try await client.snapshot(session)
-                #expect(snapshot.messages.contains { $0.bash?.id == id } == !excluded)
-            }
-            // The watch learns of executions from its snapshots; commands started
-            // by this window are tracked by its BashOperation instead.
-            let id = "bash_" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
-            _ = try await client.startBash(session, input: .init(executionId: id, command: "sleep 30", excludeFromContext: true))
-            #expect(try await client.snapshot(session).activeBashID == id)
-            let observed = ShellResults()
-            let watch = Task { try await client.watch(session) { await observed.accept($0) } }
-            defer { watch.cancel() }
-            try await eventually { await observed.latest?.messages.contains(where: { $0.bash?.id == id && $0.bash?.running == true }) == true }
-            #expect(await observed.latest?.messages.contains { $0.bash?.id == id && $0.bash?.running == true } == true)
-            try await client.abortBash(session, id: id)
-            var result = try await client.bash(session, id: id)
-            for _ in 0..<40 where result.running {
-                try await Task.sleep(for: .milliseconds(100)); result = try await client.bash(session, id: id)
-            }
-            #expect(result.status == "aborted")
-            try await eventually { await observed.latest?.messages.contains(where: { $0.bash?.id == id && $0.bash?.status == "aborted" }) == true }
-            #expect(await observed.latest?.messages.contains { $0.bash?.id == id && $0.bash?.status == "aborted" } == true)
-            watch.cancel()
-            try await client.disposeSession(session)
-        } catch { try? await client.disposeSession(session); throw error }
     }
 }

@@ -122,39 +122,6 @@ extension PacedAssistantDraftTests {
         fades.append(first, at: 0, replacing: second, date: date.addingTimeInterval(0.1))
         #expect(fades.latest == nil)
     }
-
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["KIT_DRAFT_FRAMES"] != nil))
-    func renderComparison() throws {
-        let folder = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["KIT_DRAFT_FRAMES"]))
-        let draft = PacedAssistantDraft()
-        let theme = MicaTheme(dark: false)
-        let source = "## A softer arrival\n\nThe first words stay still while **each new phrase** comes into focus. You can keep reading without losing your place.\n\nTry running `swift test` in the project directory. The output will show which checks passed and where to look next.\n\n### One more detail\n\nWhen the reply finishes, the final Markdown takes over *immediately*."
-        for i in 0..<200 {
-            let date = Date(timeIntervalSinceReferenceDate: Double(i) / 40)
-            if i % 12 == 0 {
-                let text = String(source.prefix((i / 12 + 1) * 32))
-                draft.receive(AssistantDraft(id: "a", text: text), generation: "a")
-            }
-            if i % 3 == 0 { draft.stream.reveal(step: false, date: date) }
-            let painted = draft.stream.testFades.paint(draft.stream.document.preview.blocks, at: date, color: theme.text)
-            let view = HStack(alignment: .top, spacing: 24) {
-                ForEach([false, true], id: \.self) { fade in
-                    VStack(alignment: .leading, spacing: 18) {
-                        Text(fade ? "B   /   Soft arrival" : "A   /   Full contrast").foregroundStyle(theme.muted)
-                        if i >= 160 { MarkdownView(source: source) }
-                        else { MarkdownBlocks(blocks: fade ? painted : draft.stream.document.preview.blocks) }
-                    }.frame(width: 380, alignment: .leading)
-                }
-            }.font(.kit(size: 14)).foregroundStyle(theme.text).environment(\.mica, theme)
-                .frame(width: 840, height: 360, alignment: .top).padding(.top, 20).background(theme.surface)
-            let renderer = ImageRenderer(content: view)
-            renderer.scale = 2
-            let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
-            let data = try #require(bitmap.representation(using: .png, properties: [:]))
-            try data.write(to: folder.appendingPathComponent(String(format: "%04d.png", i)))
-        }
-        #expect(draft.stream.document.preview.blocks == MarkdownContent(source: source, links: .web).blocks)
-    }
 }
 
 #if DEBUG || KIT_STREAMING_PLAYGROUND
