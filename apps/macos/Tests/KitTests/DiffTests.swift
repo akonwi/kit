@@ -524,6 +524,28 @@ struct DiffTests {
         #expect(model.loading == false)
     }
 
+    /// A view that goes away cancels its file's load. Anything else that
+    /// wanted the file meanwhile, as prefetching does, still gets it.
+    @MainActor @Test func aFileLoadsForOneReaderAfterAnotherCancelsItsLoad() async throws {
+        let client = DiffTestClient()
+        await client.setTallFiles()
+        let model = DiffState()
+        await model.refresh(client: client, session: "session_test")
+        let file = model.files[3]
+        await client.holdReads(of: file.path)
+        let view = Task { await model.loadFile(file, client: client, session: "session_test") }
+        try await eventually { await client.reads.contains { $0.path == file.path } }
+        var asked = false
+        let prefetch = Task { asked = true; await model.loadFile(file, client: client, session: "session_test") }
+        // Once this holds, the second load has found the first under way.
+        try await eventually { asked }
+        view.cancel()
+        await view.value
+        await client.holdReads(of: nil)
+        await prefetch.value
+        #expect(model.fileStates[file.path]?.document != nil)
+    }
+
     @MainActor @Test func prefetchLoadsFilesInOrderUntilTheBudgetIsSpent() async throws {
         let client = DiffTestClient()
         await client.setTallFiles()
