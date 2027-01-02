@@ -41,13 +41,13 @@ struct TextCommentBox: View {
             HStack(spacing: 8) {
                 if let delete {
                     Button("Delete", action: delete).buttonStyle(.plain)
-                        .font(.kit(size: 12)).foregroundStyle(theme.danger)
+                        .font(.kit(size: 13)).foregroundStyle(theme.danger)
                         .padding(.horizontal, 8)
                 }
                 Spacer(minLength: 4)
-                Button("Cancel", action: cancel).buttonStyle(SmallButtonStyle(bordered: true))
+                Button("Cancel", action: cancel).buttonStyle(MicaActionStyle(kind: .secondary))
                 Button(editor.editing == nil ? "Comment" : "Save", action: add)
-                    .buttonStyle(SmallButtonStyle(prominent: true))
+                    .buttonStyle(MicaActionStyle(kind: .primary))
                     .disabled(empty || dictating)
             }
         }

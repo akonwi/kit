@@ -45,9 +45,9 @@ struct AnnotationInput: View {
             HStack(spacing: 8) {
                 if annotations.pending { KitSpinner() }
                 Spacer()
-                Button("Cancel", action: cancel).buttonStyle(SmallButtonStyle(bordered: true))
+                Button("Cancel", action: cancel).buttonStyle(MicaActionStyle(kind: .secondary))
                 Button(annotations.editor?.editing == nil ? "Comment" : "Save", action: save)
-                    .buttonStyle(SmallButtonStyle(prominent: true))
+                    .buttonStyle(MicaActionStyle(kind: .primary))
                     .disabled(!FileAnnotation.validBody(annotations.draft) || annotations.uncertain || dictating || readOnly)
             }
         }.padding(.horizontal, 12).padding(.vertical, 10)
