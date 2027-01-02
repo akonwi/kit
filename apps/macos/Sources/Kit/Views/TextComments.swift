@@ -52,7 +52,6 @@ struct TextCommentBox: View {
         }
         .padding(CommentBoxStyle.padding)
         .frame(width: Self.width)
-        .background(theme.surface)
         .onAppear { focusRequest += 1 }
         .onDisappear { dictationSlot.reset() }
     }

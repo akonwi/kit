@@ -25,6 +25,9 @@ struct MicaTheme: Equatable {
     var warning: Color { token("warningText", fallback: Self.oklch(dark ? 0.80 : 0.42, 0.162, 48)) }
     var danger: Color { token("errorText", fallback: Self.oklch(dark ? 0.80 : 0.44, 0.162, 25)) }
 
+    /// A control's fill, on glass or a solid surface.
+    func ink(_ fill: InkFill) -> Color { text.opacity(fill.opacity(dark: dark)) }
+
     private func neutral(_ light: Double, _ dark: Double) -> Color {
         Self.oklch(self.dark ? dark : light, 0, 263)
     }
@@ -131,6 +134,37 @@ struct HoverFillButtonStyle: ButtonStyle {
                 configuration.label
             }
             .onHover { hovering = $0 }
+        }
+    }
+}
+
+/// A small plain control on a panel: clear at rest, with the ink fills
+/// under the pointer, while pressed, and while it's the current one.
+struct InkButtonStyle: ButtonStyle {
+    var selected = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        Tracked(configuration: configuration, selected: selected)
+    }
+
+    private struct Tracked: View {
+        @Environment(\.mica) private var theme
+        @Environment(\.isEnabled) private var enabled
+        @State private var hovering = false
+        let configuration: Configuration
+        let selected: Bool
+
+        var body: some View {
+            configuration.label
+                .background(fill, in: RoundedRectangle(cornerRadius: 3))
+                .contentShape(Rectangle())
+                .onHover { hovering = $0 }
+        }
+
+        private var fill: Color {
+            if selected { return theme.ink(.selection) }
+            guard enabled else { return .clear }
+            return configuration.isPressed ? theme.ink(.press) : hovering ? theme.ink(.hover) : .clear
         }
     }
 }

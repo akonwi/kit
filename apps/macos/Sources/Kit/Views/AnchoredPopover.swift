@@ -126,12 +126,10 @@ import SwiftUI
 }
 
 extension View {
-    /// The popover's surface: a hairline border, and 4 pt corners unless
-    /// it says otherwise, as a comment box does.
-    func popoverCard(_ theme: MicaTheme, cornerRadius: CGFloat = 4) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        return clipShape(shape)
-            .overlay(shape.strokeBorder(theme.border))
+    /// The popover's surface: 4 pt corners and a hairline border.
+    func popoverCard(_ theme: MicaTheme) -> some View {
+        clipShape(RoundedRectangle(cornerRadius: 4))
+            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(theme.border))
             .environment(\.mica, theme)
             .preferredColorScheme(theme.dark ? .dark : .light)
     }

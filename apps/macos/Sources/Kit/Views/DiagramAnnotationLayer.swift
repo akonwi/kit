@@ -85,7 +85,7 @@ struct DiagramAnnotationLayer: View {
         let annotator = annotator, draft = draft, source = source
         let content = DiagramCommentBox(annotator: annotator, name: name(selected),
                                         add: { annotator.commit(to: draft, source: source) })
-            .popoverCard(theme, cornerRadius: CommentBoxStyle.cornerRadius)
+            .glassPopover(theme)
         popover.show(anchor: frame, parent: window, edge: roomBelow < Self.roomForComment ? .above : .below,
                      content: content) {
             if annotator.selected == selected { annotator.deselect() }
@@ -282,7 +282,6 @@ struct DiagramCommentBox: View {
         }
         .padding(CommentBoxStyle.padding)
         .frame(width: Self.width)
-        .background(theme.surface)
         .onAppear { focusRequest += 1 }
         .onDisappear { dictationSlot.reset() }
     }

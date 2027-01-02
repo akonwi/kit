@@ -51,7 +51,7 @@ struct AnnotationInput: View {
                     .disabled(!FileAnnotation.validBody(annotations.draft) || annotations.uncertain || dictating || readOnly)
             }
         }.padding(CommentBoxStyle.padding)
-            .commentBoxCard(theme)
+            .solidPanel(theme)
             .disabled(annotations.pending)
             .onAppear { focusRequest += 1 }
             .onDisappear { dictationSlot.reset() }

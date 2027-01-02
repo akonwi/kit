@@ -186,8 +186,7 @@ extension TextCommentDraft {
         }, cancel: { popover.dismiss() }, delete: editing.map { id in { [weak self] in
             self?.remove(id); popover.dismiss()
         } })
-            .popoverCard(theme, cornerRadius: CommentBoxStyle.cornerRadius)
-            .environment(\.mica, theme)
+            .glassPopover(theme)
         popover.show(anchor: rect, parent: window, edge: roomBelow < 180 ? .above : .below, content: box) {}
     }
 }

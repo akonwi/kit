@@ -225,11 +225,9 @@ struct BrowserAnnotationCommentBox: View {
                                   || dictating)
                 }
             }
-            .padding(CommentBoxStyle.padding)
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.border))
         }
-        .padding(12)
-        .commentBoxCard(theme)
+        .padding(CommentBoxStyle.padding)
+        .glassPanel(theme)
         .onAppear { focusRequest += 1 }
         .onDisappear { dictationSlot.reset() }
         // Words said about one element don't go to another.
@@ -298,10 +296,8 @@ struct BrowserAnnotationCommentBox: View {
                     Text(crumb)
                         .foregroundStyle(current ? theme.text : theme.muted)
                         .padding(.horizontal, 4).padding(.vertical, 1)
-                        .background(current ? theme.hover : .clear, in: RoundedRectangle(cornerRadius: 3))
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(InkButtonStyle(selected: current))
                 .disabled(current)
                 .help(current ? "Selected" : "Select \(crumb)")
             }
@@ -317,20 +313,15 @@ private struct StepButton: View {
     let icon: Icon
     let help: String
     let action: () -> Void
-    @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
             IconView(icon, size: 11)
                 .foregroundStyle(theme.text)
                 .frame(width: 20, height: 18)
-                .background(hovering && enabled ? theme.hover : .clear, in: RoundedRectangle(cornerRadius: 3))
-                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(theme.border))
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(InkButtonStyle())
         .opacity(enabled ? 1 : 0.4)
-        .onHover { hovering = $0 }
         .help(help)
         .accessibilityLabel(help)
     }

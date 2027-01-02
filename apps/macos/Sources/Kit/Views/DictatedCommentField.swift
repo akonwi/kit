@@ -110,19 +110,6 @@ struct DictatedCommentField: View {
 /// The surface every comment box shares: one rounded card around the words
 /// and their buttons.
 enum CommentBoxStyle {
-    static let cornerRadius: CGFloat = 16
     static let padding = EdgeInsets(top: 12, leading: 14, bottom: 10, trailing: 10)
     static let spacing: CGFloat = 10
-}
-
-extension View {
-    /// A comment box drawn over content, rather than in a popover of its own.
-    func commentBoxCard(_ theme: MicaTheme) -> some View {
-        let shape = RoundedRectangle(cornerRadius: CommentBoxStyle.cornerRadius, style: .continuous)
-        return background {
-            shape.fill(theme.dark ? theme.raised : theme.surface)
-                .shadow(color: .black.opacity(theme.dark ? 0.4 : 0.1), radius: 12, y: 4)
-        }
-        .overlay(shape.strokeBorder(theme.border))
-    }
 }
