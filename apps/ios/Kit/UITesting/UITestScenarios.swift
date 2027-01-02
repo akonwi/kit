@@ -445,6 +445,9 @@ enum UITestScenarios {
             configurationRevision: 1
         )
         let server = StubServer(
+            // Longer than a screen, for commenting on lines the keyboard covers.
+            files: [("Sources/Long.swift", .init(text: (1...80).map { "let value\($0) = \($0)\n" }.joined(),
+                                                 revision: StubServer.fileRevision(1)))],
             diffTargets: makeDiffTargets(sessionID: sessionID),
             sessions: [session],
             onPrompt: { server, id, _ in

@@ -47,11 +47,14 @@ struct DiffCommentsTests {
         #expect(DiffComments.extend(document, from: 5, toward: 7, side: "new") == nil)
     }
 
-    @Test func theBoxSaysWhichLinesItsCommentIsOn() throws {
+    @Test func theComposerSaysWhichLinesItsCommentIsOn() throws {
         let document = try Self.document()
-        #expect(DiffComments.title(try #require(document.anchor(rows: 2...4, side: "new"))) == "Comment on lines 2–4")
-        #expect(DiffComments.title(try #require(document.anchor(rows: 6...6, side: "new"))) == "Comment on line 11")
-        #expect(DiffComments.title(try #require(document.anchor(rows: 1...1, side: "old"))) == "Comment on removed line 2")
+        #expect(DiffComments.prompt(try #require(document.anchor(rows: 2...4, side: "new"))) == "Comment on lines 2–4")
+        #expect(DiffComments.prompt(try #require(document.anchor(rows: 6...6, side: "new"))) == "Comment on line 11")
+        #expect(DiffComments.prompt(try #require(document.anchor(rows: 1...1, side: "old"))) == "Comment on removed line 2")
+        // On a screen that shows another file, it says which.
+        #expect(DiffComments.prompt(try #require(document.anchor(rows: 2...4, side: "new")), named: true)
+            == "Comment on greet.swift lines 2–4")
     }
 
     @Test func aCommentKeepsItsRowsWhileItsFileIsUnchanged() throws {

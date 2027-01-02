@@ -62,9 +62,13 @@ struct ComposerMore {
 struct ComposerControl: View {
     let style: ComposerControlStyle
     let main: ComposerMain
-    let more: ComposerMore
+    /// The menu's actions; a comment has none, and so no menu.
+    let more: ComposerMore?
     let dictation: Dictation
     @Binding var press: DictationPress
+    /// What Send is to accessibility, when it isn't a message it sends.
+    var sendLabel: String?
+    var sendIdentifier = "composer-action"
     let send: () -> Void
     let stop: () -> Void
     /// Sends dictated words.
@@ -93,10 +97,10 @@ struct ComposerControl: View {
             .disabled(!mainEnabled)
             .contentShape(.contextMenuPreview, Circle())
             .contextMenu {
-                if !dictation.isActive { ComposerMoreItems(more: more) }
+                if let more, !dictation.isActive { ComposerMoreItems(more: more) }
             }
             .accessibilityLabel(label)
-            .accessibilityHint(dictation.isActive ? "" : "Press and hold for attachments and commands")
+            .accessibilityHint(dictation.isActive || more == nil ? "" : "Press and hold for attachments and commands")
             .accessibilityIdentifier(identifier)
     }
 
@@ -128,12 +132,13 @@ struct ComposerControl: View {
     private var label: String {
         switch main {
         case .mic: DictationButtonState(phase: dictation.phase, mode: press.mode, cancelArmed: press.cancelArmed).label
+        case .action(.send): sendLabel ?? ComposerAction.send(enabled: true).label
         case .action(let action): action.label
         }
     }
 
     private var identifier: String {
-        main == .mic ? "dictate" : "composer-action"
+        main == .mic ? "dictate" : sendIdentifier
     }
 
     // MARK: Split
@@ -146,9 +151,9 @@ struct ComposerControl: View {
             case .mic:
                 DictationButton(dictation: dictation, look: .filled, press: $press, send: sendDictation)
             case .action(let action):
-                ComposerActionButton(action: action, send: send, stop: stop)
+                ComposerActionButton(action: action, label: sendLabel.flatMap { action == .waiting ? nil : $0 }, send: send, stop: stop)
             }
-            if !dictation.isActive {
+            if let more, !dictation.isActive {
                 Rectangle()
                     .fill(Theme.surface.opacity(0.25))
                     .frame(width: 1, height: 20)
@@ -168,7 +173,7 @@ struct ComposerControl: View {
             }
         }
         .background {
-            if !dictation.isActive { Capsule().fill(splitFill) }
+            if more != nil, !dictation.isActive { Capsule().fill(splitFill) }
         }
     }
 

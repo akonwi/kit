@@ -219,11 +219,15 @@ the diagram kind, title when present, source and named controls to VoiceOver.
 In a session that accepts comments, offer **Annotate** both inline and
 in the viewer. On iPhone the inline button opens the viewer ready to pick a
 part, since taps and swipes on the card belong to the transcript. Preview a part on hover. Click or tap to select the smallest
-enclosing part or an unambiguous nearby line. Keep the accent outline attached through pan and zoom. Show
-the target summary before the comment field. Typing and dictation share
-that field. **Cancel** discards the draft; **Comment** queues it above the
-composer for the next message. See [review](review.md) for sending. Leaving
-the viewer returns to the same place in the transcript.
+enclosing part or an unambiguous nearby line. Keep the accent outline
+attached through pan and zoom. Show what the part is with the comment field.
+On Mac, name its kind and words above the field, as in **State · Sending**.
+On iPhone, write it in the [composer](review.md#comment-on-lines-iphone-1),
+whose placeholder names it, as in **Comment on Sending**. The waiting chip
+shows the kind and words on both. Typing and dictation share that field.
+Cancelling discards the draft; **Comment**, or Send on iPhone, queues it
+above the composer for the next message. See [review](review.md) for
+sending. Leaving the viewer returns to the same place in the transcript.
 
 ## Streaming and fallback (09)
 

@@ -65,6 +65,9 @@ struct MermaidFixtureTests {
             let part = Part(try #require(Target(rawValue: fields[5])), try #require(Int(fields[6])))
             let summary = (try? DiagramAnnotationText.summary(source, part)) ?? "?"
             #expect(summary == fields[7], "\(name): \(part)")
+            // A title can't be annotated, so it has no name either.
+            let shown = (try? DiagramAnnotationText.name(source, part)) ?? "?"
+            #expect(!shown.isEmpty && (shown == "?") == (summary == "?"), "\(name): \(part) is \(shown)")
         }
     }
 

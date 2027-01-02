@@ -99,83 +99,17 @@ final class MermaidAnnotationOverlay: UIView {
     }
 }
 
-/// The box under the diagram where a picked part's comment is written:
-/// what the part is, the comment, which can be dictated, then Cancel and
-/// Comment.
+/// Where a picked part's comment is written, under the diagram.
 struct DiagramCommentEditor: View {
     @Bindable var annotator: DiagramAnnotator
-    let summary: String
+    /// What the part says.
+    let words: String
     let error: String?
     let commit: () -> Void
-    @FocusState private var focused: Bool
-    @State private var dictation = Dictation(engine: DictationSupport.engine)
-
-    /// Comment waits for dictated words to arrive.
-    private var canSave: Bool { annotator.canCommit && !dictation.isActive }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(summary)
-                .font(.system(size: 13, design: .monospaced))
-                .foregroundStyle(Theme.muted)
-                .lineLimit(2)
-                .truncationMode(.tail)
-                .accessibilityIdentifier("diagram-comment-target")
-            FieldDictation(dictation: dictation, enabled: true, fill: fill) {
-                TextField("Add a comment", text: $annotator.comment, axis: .vertical)
-                    .font(.system(size: 16))
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1...6)
-                    .focused($focused)
-                    .padding(.vertical, 10)
-                    .accessibilityIdentifier("diagram-comment-field")
-            }
-            .padding(.leading, 12)
-            .padding(.trailing, 4)
-            .frame(minHeight: 42)
-            .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
-            .overlay {
-                RoundedRectangle(cornerRadius: Theme.cardRadius)
-                    .strokeBorder(focused || dictation.isActive ? Theme.accent : Theme.border, lineWidth: 1)
-            }
-            if let problem = dictation.problem {
-                DictationProblemLine(problem: problem, dismiss: dictation.dismissProblem)
-            }
-            if let error {
-                Text(error)
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.warning)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            HStack(spacing: 8) {
-                Spacer()
-                Button("Cancel") { annotator.deselect() }
-                    .buttonStyle(CommentButtonStyle(prominent: false))
-                    .accessibilityIdentifier("diagram-comment-cancel")
-                Button("Comment", action: commit)
-                    .buttonStyle(CommentButtonStyle(prominent: true))
-                    .disabled(!canSave)
-                    .accessibilityIdentifier("diagram-comment-save")
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.surface)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.border).frame(height: 0.5) }
-        .onAppear { focused = true }
-        .dictationLifecycle(dictation)
-        .onChange(of: dictation.isActive) { _, active in
-            if active { focused = false }
-        }
-        .onChange(of: annotator.comment) { dictation.dismissProblem() }
-    }
-
-    /// Puts dictated words in the comment, after what's typed.
-    private func fill(_ text: String) {
-        let current = annotator.comment
-        annotator.comment = DictationText.join(
-            current.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "" : current, text)
+        CommentComposer(prompt: "Comment on \(words)", text: $annotator.comment, error: error, canSave: annotator.canCommit,
+                        identifier: "diagram-comment", cancel: { annotator.deselect() }, save: commit)
     }
 }
 
@@ -216,7 +150,7 @@ private struct DiagramChip: View {
                     Image(systemName: "point.3.connected.trianglepath.dotted")
                         .font(.system(size: 13))
                         .foregroundStyle(Theme.accent)
-                    Text(item.summary)
+                    Text(item.name)
                         .font(.system(size: 13, design: .monospaced))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
@@ -229,7 +163,7 @@ private struct DiagramChip: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Comment on \(item.summary), \(item.annotation.comment)")
+            .accessibilityLabel("Comment on \(item.name), \(item.annotation.comment)")
             .accessibilityHint("Shows the comment")
             .accessibilityIdentifier("diagram-chip")
             .popover(isPresented: $inspecting) {
@@ -245,7 +179,7 @@ private struct DiagramChip: View {
             }
             .buttonStyle(.plain)
             .disabled(!enabled)
-            .accessibilityLabel("Delete comment on \(item.summary)")
+            .accessibilityLabel("Delete comment on \(item.name)")
             .accessibilityIdentifier("diagram-chip-delete")
         }
         .padding(.trailing, 4)

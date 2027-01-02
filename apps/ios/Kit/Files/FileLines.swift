@@ -81,6 +81,11 @@ struct FileLines<Below: View>: View {
                 viewport?.visible = visible
                 viewport?.topLine = line(at: visible.minY - Self.inset + 1)
             }
+            // The keyboard and a growing comment take room at the bottom.
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.bottom } action: { _, _ in
+                showSelection(width: width, proxy: proxy)
+            }
+            .onChange(of: selected) { showSelection(width: width, proxy: proxy) }
             .onChange(of: reveal) { _, reveal in
                 guard let reveal else { return }
                 show(reveal, gutter: gutter, width: width, proxy: proxy)
@@ -113,6 +118,14 @@ struct FileLines<Below: View>: View {
         withAnimation(.snappy(duration: 0.25)) {
             proxy.scrollTo(reveal.line, anchor: UnitPoint(x: across, y: 0.4))
         }
+    }
+
+    /// Keeps the end of the lines being commented on above the composer.
+    private func showSelection(width: CGFloat?, proxy: ScrollViewProxy) {
+        guard let handle, let bottom = bottoms[handle], let visible = viewport?.visible,
+              bottom + Self.inset + SelectionHandle.size > visible.maxY || bottom - Self.rowHeight < visible.minY else { return }
+        let across = width.map { $0 > screenWidth ? offset / ($0 - screenWidth) : 0 } ?? 0
+        withAnimation(.snappy(duration: 0.25)) { proxy.scrollTo(handle, anchor: UnitPoint(x: across, y: 0.7)) }
     }
 
     /// The lines, each with what sits under it. `width` is the code's

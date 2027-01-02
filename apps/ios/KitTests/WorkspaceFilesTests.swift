@@ -288,7 +288,7 @@ struct HostFileReaderTests {
                                                                 startLine: 2, endLine: 3))
         #expect(FileComments.lines(anchor, path: "/home/me/notes.md") == 2...3)
         #expect(FileComments.lines(anchor, path: "~/notes.md") == nil)
-        #expect(DiffComments.title(anchor) == "Comment on lines 2–3")
+        #expect(DiffComments.prompt(anchor) == "Comment on lines 2–3")
     }
 
     @Test func aFileElsewhereThatKeepsChangingTakesNoComments() async throws {

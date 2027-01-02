@@ -7595,10 +7595,9 @@
              "children": [
               {
                "id": "n128",
-               "name": "DiagramComment",
-               "component": "DiagramComment",
-               "props": {},
-               "style": {"width": 340}
+               "name": "CommentComposer",
+               "component": "CommentComposer",
+               "props": {"text": "What if the request times out?"}
               }
              ],
              "style": {"layout": "row", "align": "center", "justify": "center", "padding": [0, 0, 14, 0]}

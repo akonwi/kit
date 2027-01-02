@@ -44,11 +44,11 @@ enum FileComments {
     }
 }
 
-/// A file's lines with its comments under them, and the one being written
-/// under its selection. A tap on a line number selects that line; the
-/// handle under the selection drags it longer. While the handle moves,
-/// what sits below the selection steps aside, so the lines stay put under
-/// the finger.
+/// A file's lines with its comments under them. A tap on a line number
+/// selects that line for a comment, written in the composer; the handle
+/// under the selection drags it longer. While the handle moves, the
+/// comments below the selection step aside, so the lines stay put under the
+/// finger.
 struct CommentableFile: View {
     /// The file as read, which comments anchor to.
     let file: AnnotationDocument
@@ -65,7 +65,6 @@ struct CommentableFile: View {
     var reveal: FindReveal?
     var viewport: FindViewport?
     let annotations: AnnotationState
-    let save: (WireAnnotationAnchor, AnnotationState.Editor) -> Void
     let remove: (FileAnnotation) -> Void
     /// A comment with its whole text; a snapshot carries only its start.
     let complete: (FileAnnotation) async -> FileAnnotation?
@@ -93,11 +92,6 @@ struct CommentableFile: View {
             if dragged == nil || line < (selected?.lowerBound ?? 0) {
                 VStack(spacing: 0) {
                     ForEach(placed[line] ?? []) { note in card(note) }
-                    if dragged == nil, let editor, let selected, selected.upperBound == line {
-                        DiffCommentEditor(annotations: annotations, anchor: editor.anchor) {
-                            save(FileComments.anchor(file, lines: selected), editor)
-                        }
-                    }
                 }
             }
         }
@@ -138,7 +132,7 @@ struct CommentableFile: View {
         move(to: FileComments.anchor(file, lines: dragged))
     }
 
-    /// Opens the box on new lines, keeping what was written.
+    /// Moves the comment to new lines, keeping what was written.
     private func move(to anchor: WireAnnotationAnchor) {
         if annotations.editor != nil { annotations.reselectEditor() }
         annotations.begin(anchor: anchor)

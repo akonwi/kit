@@ -15,8 +15,7 @@ import SwiftUI
 /// images from either location use the image viewer instead of the line view.
 ///
 /// A CSV or TSV file shows as a table (`TableGrid`), or as its lines with
-/// the reason when it won't parse. A comment on a row docks its box at the
-/// bottom.
+/// the reason when it won't parse.
 ///
 /// The magnifier, or ⌘F, puts a find bar in the composer's place. It
 /// searches what shows: the lines, the rendered Markdown's text, or the
@@ -111,21 +110,9 @@ struct FileScreen: View {
                 }
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {
-                // The comment box takes the keyboard while it's open: a
-                // table's docks here, as its rows have no room under them.
-                if let editor = tableComment, let file = reader.commentable {
-                    VStack(spacing: 0) {
-                        Divider().overlay(Theme.border)
-                        DiffCommentEditor(annotations: annotations, anchor: editor.anchor) {
-                            guard let lines = FileComments.lines(editor.anchor, path: file.path) else { return }
-                            Task {
-                                await annotations.save(client: client, session: session,
-                                                       anchor: FileComments.anchor(file, lines: lines),
-                                                       editing: editor.editing, replacing: editor.replacing)
-                            }
-                        }
-                    }
-                } else if annotations.editor == nil {
+                if let editor = annotations.editor {
+                    LineCommentComposer(annotations: annotations, editor: editor, shown: commentLines(editor) != nil) { save(editor) }
+                } else {
                     if find.isOpen {
                         FileFindBar(find: find, close: closeFind)
                     } else if !feed.unavailable {
@@ -219,6 +206,8 @@ struct FileScreen: View {
                 .foregroundStyle(Theme.text)
         }
         .keyboardShortcut("f", modifiers: .command)
+        // Find takes the composer's place, which has an unfinished comment.
+        .disabled(annotations.editor != nil)
         .accessibilityLabel("Find in File")
         .accessibilityIdentifier("file-find")
     }
@@ -304,17 +293,19 @@ struct FileScreen: View {
     /// Whether the file's first parse is still under way.
     private var tableParsing: Bool { tableInput != nil && table.failure == nil && table.table == nil }
 
-    /// The comment being written on this table's rows.
-    private var tableComment: AnnotationState.Editor? {
-        guard showsTable, let editor = annotations.editor, let file = reader.commentable,
-              FileComments.lines(editor.anchor, path: file.path) != nil else { return nil }
-        return editor
+    /// The source lines the comment being written is on, when they're in this file.
+    private func commentLines(_ editor: AnnotationState.Editor) -> ClosedRange<Int>? {
+        reader.commentable.flatMap { FileComments.lines(editor.anchor, path: $0.path) }
     }
 
-    /// The source lines the comment being written on this table is on.
-    private var tableCommentLines: ClosedRange<Int>? {
-        guard let editor = tableComment, let file = reader.commentable else { return nil }
-        return FileComments.lines(editor.anchor, path: file.path)
+    /// Saves the comment, on the file as read when its lines are here.
+    private func save(_ editor: AnnotationState.Editor) {
+        var anchor = editor.anchor
+        if let file = reader.commentable, let lines = commentLines(editor) { anchor = FileComments.anchor(file, lines: lines) }
+        Task {
+            await annotations.save(client: client, session: session, anchor: anchor,
+                                   editing: editor.editing, replacing: editor.replacing)
+        }
     }
 
     /// The path this file's comments name: its workspace path, or the
@@ -326,7 +317,7 @@ struct FileScreen: View {
         annotations.records.filter { !$0.isDiff && $0.path == commentPath }.map { $0.startLine...max($0.startLine, $0.endLine) }
     }
 
-    /// Opens the comment box on a row's source lines, for a file as read with a revision.
+    /// Starts a comment on a row's source lines, for a file as read with a revision.
     private var commentOnRow: ((ClosedRange<Int>) -> Void)? {
         guard let file = reader.commentable else { return nil }
         return { lines in
@@ -351,7 +342,7 @@ struct FileScreen: View {
                       find: TableGridFind(searches: find.searches, current: find.current, open: find.isOpen, kept: kept),
                       marks: marking(.rendered) ? { findMarks($0) } : { _ in [] },
                       notes: tableNotes, comment: commentOnRow,
-                      selected: tableCommentLines, link: tableLink)
+                      selected: annotations.editor.flatMap(commentLines), link: tableLink)
             if let note = table.partialNote { FileNote(text: note) }
             if let notice = reader.notice { FileNote(text: notice) }
         }
@@ -507,12 +498,7 @@ struct FileScreen: View {
                                         colored: colored?.revision == file.revision ? colored?.lines : nil,
                                         wrap: wrapLines || markdown, marked: focus, flagged: failedLine,
                                         findMarks: marking(.source) ? { findMarks($0) } : { _ in [] },
-                                        reveal: findReveal, viewport: viewport, annotations: annotations) { anchor, editor in
-                            Task {
-                                await annotations.save(client: client, session: session, anchor: anchor,
-                                                       editing: editor.editing, replacing: editor.replacing)
-                            }
-                        } remove: { note in
+                                        reveal: findReveal, viewport: viewport, annotations: annotations) { note in
                             Task { await annotations.remove(client: client, session: session, id: note.id) }
                         } complete: { note in
                             if note.complete { return note }

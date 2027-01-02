@@ -66,12 +66,7 @@ struct DiffFileBody: View {
             if !textual {
                 DiffNote(text: ChangesFormat.contentNote(file))
             } else if let reader, let document = reader.document, !document.rows.isEmpty {
-                CommentableDiff(document: document, wrap: diff.wrapLines, annotations: annotations) { anchor, editor in
-                    Task {
-                        await annotations.save(client: client, session: session, anchor: anchor,
-                                               editing: editor.editing, replacing: editor.replacing)
-                    }
-                } remove: { note in
+                CommentableDiff(document: document, wrap: diff.wrapLines, annotations: annotations) { note in
                     Task { await annotations.remove(client: client, session: session, id: note.id) }
                 } complete: { note in
                     if note.complete { return note }
@@ -114,16 +109,15 @@ struct DiffFileBody: View {
     }
 }
 
-/// A file's rows with its comments under their lines, and the one being
-/// written under its selection. A tap on a line number selects that line;
-/// the handle under the selection drags it longer. While the handle moves,
-/// what sits below the selection steps aside, so the rows stay put under
-/// the finger.
+/// A file's rows with its comments under their lines. A tap on a line
+/// number selects that line for a comment, written in the composer; the
+/// handle under the selection drags it longer. While the handle moves, the
+/// comments below the selection step aside, so the rows stay put under the
+/// finger.
 struct CommentableDiff: View {
     let document: DiffDocument
     let wrap: Bool
     let annotations: AnnotationState
-    let save: (WireAnnotationAnchor, AnnotationState.Editor) -> Void
     let remove: (FileAnnotation) -> Void
     /// A comment with its whole text; a snapshot carries only its start.
     let complete: (FileAnnotation) async -> FileAnnotation?
@@ -143,7 +137,7 @@ struct CommentableDiff: View {
         dragged ?? editor.flatMap { DiffComments.rows(document, $0.anchor) }
     }
     /// The file's comments here, and the rows each sits under. One being
-    /// edited shows as the box instead. One whose code changed sits under
+    /// edited shows in the composer instead. One whose code changed sits under
     /// the rows that now carry its line numbers.
     private var placed: [(note: FileAnnotation, rows: ClosedRange<Int>)] {
         annotations.records.compactMap { note in
@@ -163,9 +157,7 @@ struct CommentableDiff: View {
     var body: some View {
         let selected = selected
         let placed = placed
-        let boxEnd = dragged == nil && editor != nil ? selected?.upperBound : nil
         var breaks = Set(placed.map(\.rows.upperBound))
-        if let boxEnd { breaks.insert(boxEnd) }
         if dragged != nil, let start = selected?.lowerBound { breaks = breaks.filter { $0 < start } }
         let segments = DiffComments.segments(count: document.rows.count, after: breaks)
         return VStack(alignment: .leading, spacing: 0) {
@@ -182,11 +174,6 @@ struct CommentableDiff: View {
                 if breaks.contains(last) {
                     ForEach(placed.filter { $0.rows.upperBound == last }, id: \.note.id) { item in
                         card(item.note)
-                    }
-                    if boxEnd == last, let editor, let selected, let side {
-                        DiffCommentEditor(annotations: annotations, anchor: editor.anchor) {
-                            save(document.anchor(rows: selected, side: side) ?? editor.anchor, editor)
-                        }
                     }
                 }
             }
@@ -242,7 +229,7 @@ struct CommentableDiff: View {
         move(to: anchor)
     }
 
-    /// Opens the box on new lines, keeping what was written.
+    /// Moves the comment to new lines, keeping what was written.
     private func move(to anchor: WireAnnotationAnchor) {
         if annotations.editor != nil { annotations.reselectEditor() }
         annotations.begin(anchor: anchor)
@@ -345,6 +332,16 @@ struct DiffLines: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.accessibilityText(document, rows: rows))
         .accessibilityIdentifier("diff-lines")
+        // The last selected row and the handle under it, to scroll to.
+        .overlay(alignment: .topLeading) {
+            if let last = selected?.upperBound, rows.contains(last) {
+                Color.clear
+                    .frame(width: 1, height: Self.rowHeight + SelectionHandle.size)
+                    .id(DiffComments.selectionID)
+                    .padding(.top, max(0, bottom(of: last) - Self.rowHeight))
+                    .allowsHitTesting(false)
+            }
+        }
         .overlay(alignment: .topLeading) {
             if let handle, rows.contains(handle) {
                 SelectionHandle()
