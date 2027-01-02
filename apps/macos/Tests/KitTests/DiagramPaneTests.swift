@@ -1,6 +1,6 @@
 import AppKit
 import KitMermaid
-import KitMermaidScene
+@testable import KitMermaidScene
 import KitTranscript
 import Testing
 @testable import Kit
@@ -15,7 +15,12 @@ struct DiagramPaneTests {
     /// The source's diagram as the pane draws it, at a Retina screen's scale.
     private func drawn(_ source: String, dark: Bool = true) throws -> DiagramPicture {
         let diagram = MermaidDiagram(source: source)
-        return DiagramPicture(diagram: diagram, content: try DiagramContent.of(diagram).get(),
+        let fonts = MermaidGraphic.Fonts.app()
+        // Long enough for a busy machine; the app's own limit is a fraction
+        // of a second.
+        let graphic = try MermaidGraphicCache().graphic(diagram.graph.get(), source: source, fonts: fonts,
+                                                        budget: LayoutBudget(.seconds(30))).result.get()
+        return DiagramPicture(diagram: diagram, content: DiagramContent(graphic: graphic, fonts: fonts),
                               theme: MicaTheme(dark: dark), displayScale: 2)
     }
 

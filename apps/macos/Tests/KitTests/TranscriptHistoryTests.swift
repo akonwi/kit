@@ -9,10 +9,12 @@ private actor HistoryClient: TranscriptPagingClient {
     var receiver: (@Sendable (SessionExcerpt) async -> Void)?
     var pending: CheckedContinuation<TranscriptHistoryPage, any Error>?
     var requests: [String] = []
+    private(set) var watches = 0
     func sessions() async throws -> [SessionExcerpt] { [] }
     func snapshot(_ id: String) async throws -> SessionExcerpt { throw ClientError.missingSession }
     func watch(_ id: String, receive: @escaping @Sendable (SessionExcerpt) async -> Void) async throws {
         receiver = receive
+        watches += 1
         while !Task.isCancelled { try await Task.sleep(for: .seconds(1)) }
     }
     func history(_ id: String, before: String) async throws -> TranscriptHistoryPage {
@@ -109,7 +111,8 @@ private final class TranscriptPageResponse: URLProtocol, @unchecked Sendable {
         state.loadHistory()
         try await wait { await client.waiting() }
         await client.fail(.http(409))
-        try await Task.sleep(for: .milliseconds(50))
+        // It attaches again, and takes the next snapshot from there.
+        try await wait { await client.watches == 2 }
         await client.emit(snapshot(100..<120))
         #expect(state.messages.map { $0.id } == (100..<120).map { "m\($0)" })
         #expect(state.selected?.historyCursor == "100")
