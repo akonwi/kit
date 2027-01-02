@@ -208,7 +208,7 @@ struct BrowserMouseButtonTests {
         // A server that has stopped refuses the connection.
         let server = try LoopbackHTTPServer()
         let gone = try await server.start()
-        server.stop()
+        await server.stopAndWait()
         tab.load(gone)
         try await eventually { tab.failure != nil }
         #expect(tab.failure?.title == "Can’t reach " + BrowserAddress.hostLabel(gone))

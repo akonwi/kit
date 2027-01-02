@@ -82,6 +82,14 @@ public struct DelimitedTable: Sendable {
         return lowerBound { $0.lines.upperBound >= lines.lowerBound } ..< lowerBound { $0.lines.lowerBound > lines.upperBound }
     }
 
+    /// The row numbers shown beside the records on a source range, counted
+    /// from 1 after the header. Nil when the range touches the header.
+    public func rowNumbers(on lines: ClosedRange<Int>) -> ClosedRange<Int>? {
+        let records = records(intersecting: lines)
+        guard let first = records.first, let last = records.last, first > 0 else { return nil }
+        return first...last
+    }
+
     /// The download can already be truncated at a physical line boundary, which
     /// need not be a complete quoted record. Only publish complete records.
     public static func parse(_ source: String, as format: Format, truncated: Bool = false,

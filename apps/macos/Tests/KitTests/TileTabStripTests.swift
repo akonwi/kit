@@ -304,39 +304,34 @@ struct TileTabStripPresentationTests {
         // once selected 440–600 pt in, scrolls until it clears the
         // trailing fade.
         strip.workspace.select(strip.panes[0])
-        try await strip.settle()
-        #expect(try strip.offset == 0)
+        try await eventually { (try? strip.offset) == 0 }
         strip.workspace.select(strip.panes[5])
+        try await eventually { (try? strip.offset) == 600 + TileTabFade.trailing - viewport.width }
         try await strip.settle()
-        #expect(try strip.offset == 600 + TileTabFade.trailing - viewport.width)
 
         // A mouse wheel over the strip scrolls it across; elsewhere the
         // event scrolls as it is.
-        let before = try strip.offset
         let region = try strip.wheelRegion
-        let over = try strip.wheel(at: CGPoint(x: 700, y: 17))
-        #expect(region.redirect(over) == nil)
         let below = try strip.wheel(at: CGPoint(x: 700, y: 150))
         #expect(region.redirect(below) === below)
-        // The system animates a wheel's scroll, and may take a moment to start.
-        try await eventually { (try? strip.offset).map { $0 > before } ?? false }
-        try await strip.settle()
+        // The system applies turns on a screen refresh, which CI's Mac can
+        // hold up, then apply several at once. Turning until the strip is at
+        // its end leaves late ones nothing to scroll.
+        let end = 952 - viewport.width
+        try await eventually {
+            guard let offset = try? strip.offset, offset < end else { return true }
+            if let over = try? strip.wheel(at: CGPoint(x: 700, y: 17)) { #expect(region.redirect(over) == nil) }
+            return false
+        }
 
         // Once the selected tab is scrolled out of view by hand, the strip
         // stays put as it narrows, until another tab is selected.
-        for _ in 0..<40 where try strip.offset <= 442 {
-            _ = region.redirect(try strip.wheel(at: CGPoint(x: 700, y: 17)))
-            try await strip.settle()
-        }
-        let scrolled = try strip.offset
-        #expect(scrolled > 442)
         strip.resize(width: 1150)
+        try await eventually { (try? strip.viewport.width) == viewport.width - 25 }
         try await strip.settle()
-        #expect(try strip.viewport.width == viewport.width - 25)
-        #expect(try strip.offset == scrolled)
+        #expect(try strip.offset == end)
         let narrowed = try strip.viewport
         strip.workspace.select(strip.panes[9])
-        try await strip.settle()
-        #expect(try strip.offset == 952 - narrowed.width)
+        try await eventually { (try? strip.offset) == 952 - narrowed.width }
     }
 }

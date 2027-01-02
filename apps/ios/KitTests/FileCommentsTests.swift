@@ -25,6 +25,21 @@ struct FileCommentsTests {
         #expect(DiffComments.prompt(FileComments.anchor(file, lines: 3...3)) == "Comment on line 3")
     }
 
+    /// The header is the file's first line, and a quoted value can hold a
+    /// line break, so a table's rows aren't the file's lines.
+    @Test func aCommentInATableNamesTheRowsItShows() async throws {
+        let source = "name,note\na,\"one\ntwo\"\nb,fine\n"
+        let table = try await DelimitedTable.parse(source, as: .csv)
+        let file = try FakeFileClient.file("data.csv", source, revision: "file_new")
+        func prompt(_ lines: ClosedRange<Int>) -> String {
+            DiffComments.prompt(FileComments.anchor(file, lines: lines), rows: table.rowNumbers(on: lines))
+        }
+        #expect(prompt(2...3) == "Comment on row 1")
+        #expect(prompt(4...4) == "Comment on row 2")
+        #expect(prompt(2...4) == "Comment on rows 1–2")
+        #expect(prompt(1...1) == "Comment on line 1")
+    }
+
     @Test func aSelectionGrowsDownToTwoHundredLinesOrTheFileEnd() {
         #expect(FileComments.extend(from: 10, toward: 14, count: 500) == 10...14)
         #expect(FileComments.extend(from: 10, toward: 4, count: 500) == 10...10)

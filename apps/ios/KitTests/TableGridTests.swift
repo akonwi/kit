@@ -39,6 +39,26 @@ struct TableGridTests {
         #expect(geometry.zIndex(IndexPath(item: 2, section: 4), frozen: 0) == 0)
     }
 
+    @Test func aNarrowTableSharesTheRoomLeftAmongItsColumns() {
+        #expect(Geometry.filling(300, widths: [50, 100, 50]) == [75, 150, 75])
+        // Whole points, with what's over in the last.
+        #expect(Geometry.filling(100, widths: [30, 30, 30]) == [33, 33, 34])
+        // A column the person sized stays so, unless they've sized them all.
+        #expect(Geometry.filling(300, widths: [50, 100, 50], sized: [1]) == [100, 100, 100])
+        #expect(Geometry.filling(300, widths: [50, 100, 50], sized: [0, 1, 2]) == [50, 100, 150])
+        // One that's as wide as the view, or wider, scrolls at its own widths.
+        #expect(Geometry.filling(150, widths: [50, 100, 50]) == [50, 100, 50])
+    }
+
+    @Test func aTableFillsItsViewAndFillsItAgainWhenTurned() async {
+        let (controller, _) = await controller("name,count,note\nitem 1,1,fine\nitem 2,2,fine\n")
+        for width: CGFloat in [402, 874, 402] {
+            controller.collection.frame = CGRect(x: 0, y: 0, width: width, height: 600)
+            controller.collection.layoutIfNeeded()
+            #expect(controller.layout.geometry.contentSize.width == controller.layout.viewWidth)
+        }
+    }
+
     @Test func onlyWhatShowsIsLaidOutWithTheHeaderAndRowNumbers() {
         let geometry = geometry(rows: 100_000)
         #expect(geometry.columns(crossing: 0, 99) == 0..<1)
@@ -148,7 +168,7 @@ struct TableGridTests {
         #expect(controller.collection.horizontalScrollIndicatorInsets.left == geometry.gutter)
         model.freezeColumns(1)
         controller.update(grid(model, link: TableGridLink()))
-        #expect(controller.collection.horizontalScrollIndicatorInsets.left == geometry.gutter + controller.widths[0])
+        #expect(controller.collection.horizontalScrollIndicatorInsets.left == geometry.lefts[1])
 
         controller.setWidth(10_000, column: 2)
         #expect(controller.widths[2] == TableGridController.widestWidth)

@@ -173,14 +173,16 @@ owns where a file opens, [Review](review.md) owns comments and
 
 - Treat the first record as the header. Keep it and the original row
   numbers visible. Scroll horizontally rather than squeezing columns or
-  wrapping values. A column menu offers ascending, descending and file
+  wrapping values. On iPhone, a table narrower than the screen shares the
+  room left among its columns. A column menu offers ascending, descending and file
   order, sizing and freezing through that column. Leave room for at least
   one scrolling column. Preserve the sort indicator and frozen boundary.
 - Sorting changes display order only. Keep equal values in file order.
   Copy Cell takes the value; Copy Row takes the record. A comment on row 5
   can refer to line 6, or several lines if a quoted field spans lines.
-  Show its row and actual lines together. In a sorted grid extend only
-  through consecutive records in file order, still capped at 200 lines.
+  On iPhone, name its row while you write it, as in **Comment on row 5**;
+  its chip names the file's lines. In a sorted grid extend only through
+  consecutive records in file order, still capped at 200 lines.
 - Use the shared parser limits: 8 MiB, 100,000 data rows, 512 columns,
   1,000,000 stored cells and 64 KiB per field. Label partial results and
   keep only complete records. Malformed input shows source with the first

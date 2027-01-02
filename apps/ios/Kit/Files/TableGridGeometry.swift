@@ -31,6 +31,24 @@ struct TableGridGeometry: Equatable {
         self.lefts = lefts
     }
 
+    /// `widths` with the room a narrow table leaves in `width` shared out,
+    /// so the table fills it. Columns the person `sized` keep their width,
+    /// unless they've sized them all: then the last takes the room.
+    static func filling(_ width: CGFloat, widths: [CGFloat], sized: Set<Int> = []) -> [CGFloat] {
+        let room = width - widths.reduce(0, +)
+        guard room > 0, let last = widths.indices.last else { return widths }
+        let free = widths.indices.filter { !sized.contains($0) }
+        let sharing = free.isEmpty ? [last] : free
+        let total = sharing.reduce(0) { $0 + widths[$1] }
+        var filled = widths, left = room
+        for column in sharing {
+            let share = column == sharing[sharing.count - 1] ? left : floor(room * widths[column] / total)
+            filled[column] += share
+            left -= share
+        }
+        return filled
+    }
+
     var contentSize: CGSize {
         CGSize(width: lefts[lefts.count - 1], height: Self.headerHeight + CGFloat(rows) * Self.rowHeight)
     }
