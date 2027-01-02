@@ -318,8 +318,9 @@ struct TileTabStripPresentationTests {
         #expect(region.redirect(over) == nil)
         let below = try strip.wheel(at: CGPoint(x: 700, y: 150))
         #expect(region.redirect(below) === below)
+        // The system animates a wheel's scroll, and may take a moment to start.
+        try await eventually { (try? strip.offset).map { $0 > before } ?? false }
         try await strip.settle()
-        #expect(try strip.offset > before)
 
         // Once the selected tab is scrolled out of view by hand, the strip
         // stays put as it narrows, until another tab is selected.
